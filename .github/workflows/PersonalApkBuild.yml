@@ -1,0 +1,65 @@
+name: Personal APK Build
+
+on:
+  push:
+    branches:
+      - feature/splash-until-home-rendered
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: personal-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build installable Dev APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Grant Gradle wrapper permission
+        run: chmod +x ./gradlew
+
+      - name: Build APK
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew --no-daemon --max-workers=4 :app:assembleDev
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          APK_DIR="app/build/outputs/bilipai/dev"
+          APK="$(find "$APK_DIR" -maxdepth 1 -type f -name 'BiliPai-*.apk' -print -quit)"
+          if [[ -z "$APK" ]]; then
+            echo "No installable APK found in $APK_DIR" >&2
+            exit 1
+          fi
+          echo "APK: $APK"
+          sha256sum "$APK" | tee "$APK_DIR/checksums.txt"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BiliPai-home-splash-dev
+          path: |
+            app/build/outputs/bilipai/dev/*.apk
+            app/build/outputs/bilipai/dev/checksums.txt
+          if-no-files-found: error
+          retention-days: 14
