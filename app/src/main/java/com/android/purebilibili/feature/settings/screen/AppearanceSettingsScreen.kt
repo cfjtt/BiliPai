@@ -2527,82 +2527,18 @@ private fun AppearanceSettingsContent(
                 }
             }
         }
-        if (page == SettingsDetail.Modules) {
-            //  内容与推荐流
-            item(key = "home_recommendation_title") {
-                Box(modifier = Modifier.entrance()) {
-                    AppPreferenceSectionTitle(context.getString(R.string.appearance_content_feed_section))
-                }
-            }
-            item(key = "home_recommendation") {
-                Box(modifier = Modifier.entrance()) {
-                    AppPreferenceGroup {
-                        if (!pinPreview) {
-                            HomeCardSettingsPreview(homeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
-                            AppPreferenceDivider()
-                        }
-                        SettingsItemAnchor("appearance.home_hero_carousel_enabled") {
-                            AppSwitchPreference(
-                                icon = rememberSettingsSemanticIcon(SettingsIconRole.HOME_HERO_CAROUSEL),
-                                title = settingItemTitle("appearance.home_hero_carousel_enabled"),
-                                subtitle = if (homeHeroCarouselEnabled) {
-                                    context.getString(R.string.appearance_feed_carousel_on)
-                                } else {
-                                    context.getString(R.string.appearance_feed_carousel_off)
-                                },
-                                checked = homeHeroCarouselEnabled,
-                                onCheckedChange = {
-                                    scope.launch {
-                                        SettingsManager.setHomeHeroCarouselEnabled(context, it)
-                                    }
-                                },
-                                iconTint = AppContentColors.secondaryText()
-                            )
-                        }
-
-                        AnimatedVisibility(visible = homeHeroCarouselEnabled) {
-                            Column {
-                                AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
-                                SettingsItemAnchor("appearance.home_hero_carousel_autoplay_enabled") {
-                                    AppSwitchPreference(
-                                        icon = rememberSettingsSemanticIcon(SettingsIconRole.HOME_HERO_AUTOPLAY),
-                                        title = settingItemTitle("appearance.home_hero_carousel_autoplay_enabled"),
-                                        subtitle = if (homeHeroCarouselAutoplayEnabled) {
-                                            context.getString(R.string.appearance_feed_autoplay_on)
-                                        } else {
-                                            context.getString(R.string.appearance_feed_autoplay_off)
-                                        },
-                                        checked = homeHeroCarouselAutoplayEnabled,
-                                        onCheckedChange = {
-                                            scope.launch {
-                                                SettingsManager.setHomeHeroCarouselAutoplayEnabled(context, it)
-                                            }
-                                        },
-                                        iconTint = AppContentColors.secondaryText()
-                                    )
-                                }
-                            }
-                        }
-
-                        AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
-                        SettingsItemAnchor("appearance.show_pgc_timeline") {
-                            AppSwitchPreference(
-                                icon = rememberSettingsSemanticIcon(SettingsIconRole.PGC_TIMELINE),
-                                title = settingItemTitle("appearance.show_pgc_timeline"),
-                                subtitle = context.getString(R.string.appearance_pgc_timeline),
-                                checked = showPgcTimeline,
-                                onCheckedChange = { value ->
-                                    scope.launch {
-                                        SettingsManager.setShowPgcTimeline(context, value)
-                                    }
-                                },
-                                iconTint = AppContentColors.secondaryText()
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        AppearanceSettingsModulesItems(
+            page = page,
+            context = context,
+            pinPreview = pinPreview,
+            homeHeroCarouselEnabled = homeHeroCarouselEnabled,
+            homeHeroCarouselAutoplayEnabled = homeHeroCarouselAutoplayEnabled,
+            showPgcTimeline = showPgcTimeline,
+            scope = scope,
+            homeCardPreview = {
+                HomeCardSettingsPreview(homeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
+            },
+        )
         if (page == SettingsDetail.Browse) {
             //  浏览交互与手势
             item(key = "home_browsing_title") {
@@ -2764,14 +2700,8 @@ private fun AppearanceSettingsContent(
                 }
             }
         }
-        if (page == SettingsDetail.Dynamic) {
-            item(key = "home_options") {
-                Column {
-                    AppPreferenceSectionTitle(context.getString(R.string.appearance_recommend_dynamic_section))
-                    HomeFeedSettingsSection()
-                }
-            }
-        }
+        AppearanceSettingsDynamicItems(page = page, context = context)
+
 
     }
     }
@@ -2858,6 +2788,106 @@ private fun AppearanceSettingsContent(
             }
         )
     }
+}
+
+
+private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsModulesItems(
+    page: SettingsDetail?,
+    context: android.content.Context,
+    pinPreview: Boolean,
+    homeHeroCarouselEnabled: Boolean,
+    homeHeroCarouselAutoplayEnabled: Boolean,
+    showPgcTimeline: Boolean,
+    scope: kotlinx.coroutines.CoroutineScope,
+    homeCardPreview: @Composable () -> Unit,
+) {
+                //  内容与推荐流
+                item(key = "home_recommendation_title") {
+                    Box(modifier = Modifier.entrance()) {
+                        AppPreferenceSectionTitle(context.getString(R.string.appearance_content_feed_section))
+                    }
+                }
+                item(key = "home_recommendation") {
+                    Box(modifier = Modifier.entrance()) {
+                        AppPreferenceGroup {
+                            if (!pinPreview) {
+                                homeCardPreview()
+                                AppPreferenceDivider()
+                            }
+                            SettingsItemAnchor("appearance.home_hero_carousel_enabled") {
+                                AppSwitchPreference(
+                                    icon = rememberSettingsSemanticIcon(SettingsIconRole.HOME_HERO_CAROUSEL),
+                                    title = settingItemTitle("appearance.home_hero_carousel_enabled"),
+                                    subtitle = if (homeHeroCarouselEnabled) {
+                                        context.getString(R.string.appearance_feed_carousel_on)
+                                    } else {
+                                        context.getString(R.string.appearance_feed_carousel_off)
+                                    },
+                                    checked = homeHeroCarouselEnabled,
+                                    onCheckedChange = {
+                                        scope.launch {
+                                            SettingsManager.setHomeHeroCarouselEnabled(context, it)
+                                        }
+                                    },
+                                    iconTint = AppContentColors.secondaryText()
+                                )
+                            }
+    
+                            AnimatedVisibility(visible = homeHeroCarouselEnabled) {
+                                Column {
+                                    AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                                    SettingsItemAnchor("appearance.home_hero_carousel_autoplay_enabled") {
+                                        AppSwitchPreference(
+                                            icon = rememberSettingsSemanticIcon(SettingsIconRole.HOME_HERO_AUTOPLAY),
+                                            title = settingItemTitle("appearance.home_hero_carousel_autoplay_enabled"),
+                                            subtitle = if (homeHeroCarouselAutoplayEnabled) {
+                                                context.getString(R.string.appearance_feed_autoplay_on)
+                                            } else {
+                                                context.getString(R.string.appearance_feed_autoplay_off)
+                                            },
+                                            checked = homeHeroCarouselAutoplayEnabled,
+                                            onCheckedChange = {
+                                                scope.launch {
+                                                    SettingsManager.setHomeHeroCarouselAutoplayEnabled(context, it)
+                                                }
+                                            },
+                                            iconTint = AppContentColors.secondaryText()
+                                        )
+                                    }
+                                }
+                            }
+    
+                            AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                            SettingsItemAnchor("appearance.show_pgc_timeline") {
+                                AppSwitchPreference(
+                                    icon = rememberSettingsSemanticIcon(SettingsIconRole.PGC_TIMELINE),
+                                    title = settingItemTitle("appearance.show_pgc_timeline"),
+                                    subtitle = context.getString(R.string.appearance_pgc_timeline),
+                                    checked = showPgcTimeline,
+                                    onCheckedChange = { value ->
+                                        scope.launch {
+                                            SettingsManager.setShowPgcTimeline(context, value)
+                                        }
+                                    },
+                                    iconTint = AppContentColors.secondaryText()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsDynamicItems(
+    page: SettingsDetail?,
+    context: android.content.Context,
+) {
+                item(key = "home_options") {
+                    Column {
+                        AppPreferenceSectionTitle(context.getString(R.string.appearance_recommend_dynamic_section))
+                        HomeFeedSettingsSection()
+                    }
+                }
 }
 
 internal enum class ThemeRoleColorTarget(val labelRes: Int) {
