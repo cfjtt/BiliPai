@@ -122,6 +122,20 @@ val composeRuntimeTracingEnabled = providers.gradleProperty("bili.compose.runtim
     .map(String::toBoolean)
     .orElse(false)
     .get()
+// A personal updater build may override both values. Keep these base values
+// explicit so CI can derive a monotonically increasing versionCode from upstream updates.
+val defaultBiliAppVersionCode = 685
+val defaultBiliAppVersionName = "0.14.4"
+val biliAppVersionCode = providers.gradleProperty("bili.versionCode")
+    .orNull
+    ?.toIntOrNull()
+    ?: defaultBiliAppVersionCode
+val biliAppVersionName = providers.gradleProperty("bili.versionName")
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: defaultBiliAppVersionName
+
 val buildCommitSha = providers.gradleProperty("bili.build.commitSha")
     .orElse("local")
     .get()
@@ -157,8 +171,8 @@ android {
         targetSdk = 37
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
         // 规范：docs/wiki/VERSIONING.md · 更新日志：CHANGELOG.md
-        versionCode = 685
-        versionName = "0.14.4"
+        versionCode = biliAppVersionCode
+        versionName = biliAppVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -192,6 +206,23 @@ android {
             storePassword = releaseStorePassword
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
+        }
+    }
+
+    // CI personal Dev APKs must use one stable key so Android accepts in-place updates.
+    // Local builds without these variables continue to use the normal debug keystore.
+    val personalDevStoreFile = providers.environmentVariable("BILI_DEV_STORE_FILE").orNull
+    val personalDevStorePassword = providers.environmentVariable("BILI_DEV_STORE_PASSWORD").orNull
+    val personalDevKeyAlias = providers.environmentVariable("BILI_DEV_KEY_ALIAS").orNull
+    val personalDevKeyPassword = providers.environmentVariable("BILI_DEV_KEY_PASSWORD").orNull
+    if (listOf(personalDevStoreFile, personalDevStorePassword, personalDevKeyAlias, personalDevKeyPassword)
+            .all { !it.isNullOrBlank() }
+    ) {
+        signingConfigs.create("personalDev") {
+            storeFile = file(requireNotNull(personalDevStoreFile))
+            storePassword = personalDevStorePassword
+            keyAlias = personalDevKeyAlias
+            keyPassword = personalDevKeyPassword
         }
     }
 
@@ -236,7 +267,8 @@ android {
             buildConfigField("boolean", "ALLOW_HARDCODED_DNS_FALLBACK", "true")
             buildConfigField("boolean", "ENABLE_VERBOSE_DEBUG_LOGS", "false")
             buildConfigField("boolean", "ENABLE_VERBOSE_RUNTIME_LOG_PERSISTENCE", "false")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("personalDev")
+                ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
         create("smooth") {
