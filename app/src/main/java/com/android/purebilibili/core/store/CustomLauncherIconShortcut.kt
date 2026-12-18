@@ -44,8 +44,10 @@ suspend fun saveCustomLauncherIcon(context: Context, uri: Uri): Boolean =
         var normalized: Bitmap? = null
         val tempFile = File(context.filesDir, "$CUSTOM_LAUNCHER_ICON_FILE.tmp")
         try {
-            source = decodeCustomLauncherIconSource(context, uri) ?: return@withContext false
-            val normalizedBitmap = centerCropCustomLauncherIcon(source)
+            val decodedSource = decodeCustomLauncherIconSource(context, uri)
+                ?: return@withContext false
+            source = decodedSource
+            val normalizedBitmap = centerCropCustomLauncherIcon(decodedSource)
             normalized = normalizedBitmap
             FileOutputStream(tempFile).use { output ->
                 if (!normalizedBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
@@ -122,7 +124,7 @@ suspend fun applyCustomLauncherIconShortcut(context: Context): CustomLauncherSho
                 if (ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)) {
                     CustomLauncherShortcutResult.PIN_REQUESTED
                 } else {
-                    CustomLauncherShortcutResult.NOT_SUPPORTED
+                    CustomLauncherShortcutResult.FAILED
                 }
             }
         } catch (_: Exception) {
