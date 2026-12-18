@@ -31,7 +31,7 @@ class AppUpdateCheckerTest {
             if (url == personalApi) throw IOException("offline")
             releases
         }
-        assertEquals(listOf(officialApi, mirror.customPrefix + officialApi), requests)
+        assertEquals(listOf(personalApi, mirror.customPrefix + personalApi), requests)
         val result = requireNotNull(release)
         assertEquals(personalApk, result.assets.single().downloadUrl)
         assertEquals("https://github.com/cfjtt/BiliPai/releases/tag/v1.2.3", result.releaseUrl)
@@ -42,12 +42,12 @@ class AppUpdateCheckerTest {
     @Test
     fun `mirror cannot substitute another download origin or override an official response`() = runTest {
         val direct = AppUpdateChecker.loadReleaseCandidate(mirror, false) { url ->
-            assertEquals(officialApi, url)
+            assertEquals(personalApi, url)
             releases
         }
         assertTrue(requireNotNull(direct).isImmutable)
         val invalid = AppUpdateChecker.loadReleaseCandidate(mirror, false) { url ->
-            if (url == officialApi) "not JSON" else releases.replace("github.com", "other.example")
+            if (url == personalApi) "not JSON" else releases.replace("github.com", "other.example")
         }
         assertTrue(invalid == null)
     }
@@ -67,7 +67,7 @@ class AppUpdateCheckerTest {
                 throw CancellationException("cancelled")
             }
         }
-        assertEquals(listOf(officialApi, officialApi), requests)
+        assertEquals(listOf(personalApi, personalApi), requests)
     }
 
     @Test
