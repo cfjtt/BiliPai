@@ -525,7 +525,7 @@ private fun CustomLauncherIconSection(context: Context) {
                     modifier = Modifier
                         .size(68.dp)
                         .clip(AppShapes.container(ContainerLevel.Dialog))
-                        .background(AppSurfaceTokens.subtleContainer()),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(
