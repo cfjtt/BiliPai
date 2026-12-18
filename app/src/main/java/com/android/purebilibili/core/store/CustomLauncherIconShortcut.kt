@@ -45,9 +45,10 @@ suspend fun saveCustomLauncherIcon(context: Context, uri: Uri): Boolean =
         val tempFile = File(context.filesDir, "$CUSTOM_LAUNCHER_ICON_FILE.tmp")
         try {
             source = decodeCustomLauncherIconSource(context, uri) ?: return@withContext false
-            normalized = centerCropCustomLauncherIcon(source)
+            val normalizedBitmap = centerCropCustomLauncherIcon(source)
+            normalized = normalizedBitmap
             FileOutputStream(tempFile).use { output ->
-                if (!normalized.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                if (!normalizedBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                     return@withContext false
                 }
                 output.fd.sync()
@@ -62,6 +63,7 @@ suspend fun saveCustomLauncherIcon(context: Context, uri: Uri): Boolean =
             tempFile.delete()
             false
         } finally {
+            tempFile.delete()
             source?.takeUnless(Bitmap::isRecycled)?.recycle()
             normalized?.takeUnless(Bitmap::isRecycled)?.recycle()
         }
