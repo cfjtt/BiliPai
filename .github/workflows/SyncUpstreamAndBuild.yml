@@ -1,6 +1,9 @@
 name: Sync Upstream and Build Personal APK
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     # Daily check (02:30 Pacific Standard Time / 03:30 Pacific Daylight Time).
     - cron: "30 10 * * *"
