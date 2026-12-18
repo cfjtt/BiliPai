@@ -132,7 +132,7 @@ class StartupSplashPolicyTest {
     @Test
     fun startupSplashWaitsForHomeOnlyOnNormalColdLauncherEntry() {
         assertTrue(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = true,
                 explicitNavigation = false,
@@ -141,7 +141,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertTrue(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = true,
                 explicitNavigation = false,
@@ -150,7 +150,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertFalse(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = false,
                 userAgreementAccepted = true,
                 explicitNavigation = false,
@@ -159,7 +159,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertFalse(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = false,
                 explicitNavigation = false,
@@ -168,7 +168,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertFalse(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = true,
                 explicitNavigation = true,
@@ -177,7 +177,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertFalse(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = true,
                 explicitNavigation = false,
@@ -186,7 +186,7 @@ class StartupSplashPolicyTest {
             )
         )
         assertFalse(
-            shouldWaitForHomeFirstCardBeforeSplashExit(
+            shouldWaitForHomeContentBeforeSplashExit(
                 coldStartSplash = true,
                 userAgreementAccepted = true,
                 explicitNavigation = false,
@@ -197,32 +197,32 @@ class StartupSplashPolicyTest {
     }
 
     @Test
-    fun startupSplashStaysUntilFirstHomeCardDrawsOrFallbackTimesOut() {
+    fun startupSplashStaysUntilEntireHomeScreenDrawsOrFallbackTimesOut() {
         assertTrue(
-            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+            shouldKeepSplashOnScreenUntilHomeContentDrawn(
                 shouldWaitForHome = true,
-                homeFirstCardDrawn = false,
+                homeContentDrawn = false,
                 fallbackTimedOut = false,
             )
         )
         assertFalse(
-            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+            shouldKeepSplashOnScreenUntilHomeContentDrawn(
                 shouldWaitForHome = true,
-                homeFirstCardDrawn = true,
+                homeContentDrawn = true,
                 fallbackTimedOut = false,
             )
         )
         assertFalse(
-            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+            shouldKeepSplashOnScreenUntilHomeContentDrawn(
                 shouldWaitForHome = true,
-                homeFirstCardDrawn = false,
+                homeContentDrawn = false,
                 fallbackTimedOut = true,
             )
         )
         assertFalse(
-            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+            shouldKeepSplashOnScreenUntilHomeContentDrawn(
                 shouldWaitForHome = false,
-                homeFirstCardDrawn = false,
+                homeContentDrawn = false,
                 fallbackTimedOut = false,
             )
         )
