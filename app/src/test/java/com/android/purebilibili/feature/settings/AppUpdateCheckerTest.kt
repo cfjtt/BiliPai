@@ -11,30 +11,30 @@ import org.junit.Test
 
 class AppUpdateCheckerTest {
 
-    private val officialApi = "https://api.github.com/repos/jay3-yy/BiliPai/releases"
+    private val personalApi = "https://api.github.com/repos/cfjtt/BiliPai/releases"
     private val mirror = AppUpdateMirrorPreference(
         enabled = true,
         source = AppUpdateMirror.CUSTOM,
         customPrefix = "https://mirror.example/github/",
     )
-    private val officialApk = "https://github.com/jay3-yy/BiliPai/releases/download/v1.2.3/BiliPai.apk"
+    private val personalApk = "https://github.com/cfjtt/BiliPai/releases/download/v1.2.3/BiliPai.apk"
     private val releases = """
         [{"tag_name":"v1.2.3","immutable":true,"html_url":"https://example.com/",
-          "assets":[{"name":"BiliPai.apk","browser_download_url":"$officialApk","digest":"sha256:123"}]}]
+          "assets":[{"name":"BiliPai.apk","browser_download_url":"$personalApk","digest":"sha256:123"}]}]
     """.trimIndent()
 
     @Test
-    fun `release lookup falls back only for this project and keeps official download links`() = runTest {
+    fun `release lookup falls back only for this project and keeps personal Fork download links`() = runTest {
         val requests = mutableListOf<String>()
         val release = AppUpdateChecker.loadReleaseCandidate(mirror, false) { url ->
             requests += url
-            if (url == officialApi) throw IOException("offline")
+            if (url == personalApi) throw IOException("offline")
             releases
         }
         assertEquals(listOf(officialApi, mirror.customPrefix + officialApi), requests)
         val result = requireNotNull(release)
-        assertEquals(officialApk, result.assets.single().downloadUrl)
-        assertEquals("https://github.com/jay3-yy/BiliPai/releases/tag/v1.2.3", result.releaseUrl)
+        assertEquals(personalApk, result.assets.single().downloadUrl)
+        assertEquals("https://github.com/cfjtt/BiliPai/releases/tag/v1.2.3", result.releaseUrl)
         assertTrue(result.assets.single().sha256Digest == null)
         assertFalse(result.isImmutable)
     }
@@ -423,7 +423,7 @@ class AppUpdateCheckerTest {
               "gitCommitSha": "abcdef1234567890",
               "gitRef": "refs/tags/v7.3.3",
               "workflowRunId": "123456789",
-              "workflowRunUrl": "https://github.com/jay3-yy/BiliPai/actions/runs/123456789",
+              "workflowRunUrl": "https://github.com/cfjtt/BiliPai/actions/runs/123456789",
               "releaseTag": "v7.3.3",
               "generatedAt": "2026-04-03T10:00:00Z",
               "artifacts": [
@@ -448,7 +448,7 @@ class AppUpdateCheckerTest {
         val metadata = AppUpdateChecker.parseVerificationMetadata(
             """
             {
-              "attestationUrl": "https://github.com/jay3-yy/BiliPai/attestations/123",
+              "attestationUrl": "https://github.com/cfjtt/BiliPai/attestations/123",
               "bundleFileName": "build-provenance.intoto.jsonl",
               "predicateType": "https://slsa.dev/provenance/v1"
             }
