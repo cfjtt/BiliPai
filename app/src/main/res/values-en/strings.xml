@@ -366,12 +366,12 @@
     <string name="icon_custom_shortcut_long_label">BiliPai custom icon</string>
     <string name="icon_custom_preview_description">Custom home-screen icon preview</string>
     <string name="icon_custom_image_saved">Image saved. Tap Add / update shortcut and confirm in the system prompt.</string>
-    <string name="icon_custom_image_failed">Couldn't read this image. Please try another one.</string>
+    <string name="icon_custom_image_failed">Unable to read this image. Please try another one.</string>
     <string name="icon_custom_choose_image_first">Choose an image first.</string>
     <string name="icon_custom_pin_requested">Shortcut request sent. Confirm it in the system prompt.</string>
     <string name="icon_custom_update_requested">Shortcut update submitted. Your launcher may take a moment to refresh.</string>
-    <string name="icon_custom_not_supported">The current launcher doesn't support adding shortcuts.</string>
-    <string name="icon_custom_operation_failed">Couldn't apply the custom shortcut. Please try again.</string>
+    <string name="icon_custom_not_supported">The current launcher does not support adding shortcuts.</string>
+    <string name="icon_custom_operation_failed">Unable to apply the custom shortcut. Please try again.</string>
     <string name="icon_appearance_title">Maid icon appearance</string>
     <string name="icon_appearance_summary">Maid icons and Play window share this control: follow the system, light, or dark</string>
     <string name="icon_appearance_follow_system">Follow system</string>
