@@ -95,7 +95,7 @@ suspend fun applyCustomLauncherIconShortcut(context: Context): CustomLauncherSho
             ?: return@withContext CustomLauncherShortcutResult.FAILED
         try {
             if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context) &&
-                ShortcutManagerCompat.getPinnedShortcuts(context).none { it.id == CUSTOM_LAUNCHER_SHORTCUT_ID }
+                ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_PINNED).none { it.id == CUSTOM_LAUNCHER_SHORTCUT_ID }
             ) {
                 return@withContext CustomLauncherShortcutResult.NOT_SUPPORTED
             }
@@ -112,7 +112,7 @@ suspend fun applyCustomLauncherIconShortcut(context: Context): CustomLauncherSho
                 .setIntent(launchIntent)
                 .build()
 
-            val alreadyPinned = ShortcutManagerCompat.getPinnedShortcuts(context)
+            val alreadyPinned = ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_PINNED)
                 .any { it.id == CUSTOM_LAUNCHER_SHORTCUT_ID }
             if (alreadyPinned) {
                 if (ShortcutManagerCompat.updateShortcuts(context, listOf(shortcut))) {
