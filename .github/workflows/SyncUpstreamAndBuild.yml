@@ -36,6 +36,8 @@ jobs:
 
       - name: Fetch and merge upstream
         id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
