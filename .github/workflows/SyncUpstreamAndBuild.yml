@@ -5,36 +5,35 @@ on:
     branches:
       - main
   schedule:
-    # Daily check (02:30 Pacific Standard Time / 03:30 Pacific Daylight Time).
+    # Daily upstream check at 02:30 Pacific Standard Time / 03:30 Pacific Daylight Time.
     - cron: "30 10 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
-  packages: read
 
 concurrency:
   group: upstream-sync-personal-apk
   cancel-in-progress: false
 
 jobs:
-  sync-and-build:
-    name: Sync jay3-yy/BiliPai and build customized APK
+  sync:
+    name: Sync jay3-yy/BiliPai into customized branch
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     env:
       CUSTOM_BRANCH: feature/splash-until-home-rendered
       UPSTREAM_REPOSITORY: jay3-yy/BiliPai
       UPSTREAM_BRANCH: main
 
     steps:
-      - name: Checkout fork default branch (scheduled workflows must live on the default branch)
+      - name: Checkout fork default branch
         uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Fetch upstream and merge into customized branch
+      - name: Fetch and merge upstream
         id: sync
         shell: bash
         run: |
@@ -46,13 +45,12 @@ jobs:
           git remote add upstream "https://github.com/${UPSTREAM_REPOSITORY}.git"
           git fetch --no-tags origin "${CUSTOM_BRANCH}"
           git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
-
           git checkout -B "${CUSTOM_BRANCH}" "origin/${CUSTOM_BRANCH}"
 
           UPSTREAM_HEAD="$(git rev-parse "upstream/${UPSTREAM_BRANCH}")"
           CURRENT_HEAD="$(git rev-parse HEAD)"
           echo "Upstream: ${UPSTREAM_HEAD}"
-          echo "Customized branch before sync: ${CURRENT_HEAD}"
+          echo "Customized branch: ${CURRENT_HEAD}"
 
           if git merge-base --is-ancestor "upstream/${UPSTREAM_BRANCH}" HEAD; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -61,78 +59,30 @@ jobs:
               echo "No upstream commits need to be merged."
               echo "- Upstream: ${UPSTREAM_HEAD}"
               echo "- Customized branch: ${CURRENT_HEAD}"
+              echo "- No APK was rebuilt because the source did not change."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
           if ! git merge --no-ff --no-edit "upstream/${UPSTREAM_BRANCH}"; then
-            echo "::error::Upstream merge conflict. The customized branch was not pushed; resolve these files before retrying."
             git diff --name-only --diff-filter=U | tee /tmp/upstream-conflicts.txt
             git merge --abort || true
+            echo "::error::Upstream merge conflict. No customized code was pushed."
             {
               echo "## Upstream sync needs manual conflict resolution"
-              echo "The workflow stopped without pushing or overwriting customized code."
+              echo "The workflow stopped without overwriting customized code."
               echo 'Conflicting files:'
               sed 's/^/- /' /tmp/upstream-conflicts.txt
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
+          NEW_HEAD="$(git rev-parse HEAD)"
           git push origin "HEAD:refs/heads/${CUSTOM_BRANCH}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
           {
             echo "## Upstream sync completed"
             echo "- Upstream commit: ${UPSTREAM_HEAD}"
-            echo "- New customized branch commit: $(git rev-parse HEAD)"
-            echo "- Existing custom changes were retained by a normal merge."
+            echo "- Updated customized branch: ${NEW_HEAD}"
+            echo "- The branch push triggers the Personal APK Build workflow."
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Set up Java 21
-        if: steps.sync.outputs.changed == 'true'
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle cache
-        if: steps.sync.outputs.changed == 'true'
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Accept Android SDK licenses
-        if: steps.sync.outputs.changed == 'true'
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-
-      - name: Grant Gradle wrapper permission
-        if: steps.sync.outputs.changed == 'true'
-        run: chmod +x ./gradlew
-
-      - name: Build customized Dev APK
-        if: steps.sync.outputs.changed == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./gradlew --no-daemon --max-workers=4 :app:assembleDev
-
-      - name: Verify APK output and calculate SHA-256
-        if: steps.sync.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK_DIR="app/build/outputs/bilipai/dev"
-          APK="$(find "$APK_DIR" -maxdepth 1 -type f -name 'BiliPai-*.apk' -print -quit)"
-          if [[ -z "$APK" ]]; then
-            echo "No installable APK found in $APK_DIR" >&2
-            exit 1
-          fi
-          echo "APK: $APK"
-          sha256sum "$APK" | tee "$APK_DIR/checksums.txt"
-
-      - name: Upload customized APK
-        if: steps.sync.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: BiliPai-upstream-synced-dev
-          path: |
-            app/build/outputs/bilipai/dev/*.apk
-            app/build/outputs/bilipai/dev/checksums.txt
-          if-no-files-found: error
-          retention-days: 30
