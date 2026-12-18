@@ -240,6 +240,7 @@ val LocalHomeFeedScrollInProgress = compositionLocalOf { mutableStateOf(false) }
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 internal val LocalOnHomeFirstCardDrawn = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+internal val LocalOnHomeContentDrawn = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 internal fun HomeScreen(
@@ -333,6 +334,33 @@ internal fun HomeScreen(
     val feedNavigation = rememberHomeFeedNavigationCallbacks(onVideoClick, onSpaceClick, onLiveClick)
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val currentCategory by viewModel.currentCategory.collectAsStateWithLifecycle()
+    val startupCategoryState by remember(viewModel, currentCategory) {
+        viewModel.getCategoryState(currentCategory)
+    }.collectAsStateWithLifecycle()
+    // Recommend/follow wait until their initial skeleton is replaced by content or an error state.
+    // Popular/live do not use this skeleton policy, so their completed root draw is the handoff.
+    val homeInitialFeedReady = !shouldShowHomeInitialSkeleton(currentCategory, startupCategoryState)
+    val onHomeContentDrawn = LocalOnHomeContentDrawn.current
+    val homeContentDrawModifier = remember(
+        homeHostView,
+        onHomeContentDrawn,
+        homeInitialFeedReady,
+        isTopLevelActive,
+        pageOnScreen,
+    ) {
+        if (onHomeContentDrawn == null) {
+            Modifier
+        } else {
+            var dispatched = false
+            Modifier.drawWithContent {
+                drawContent()
+                if (homeInitialFeedReady && isTopLevelActive && pageOnScreen && !dispatched) {
+                    dispatched = true
+                    homeHostView.post { onHomeContentDrawn() }
+                }
+            }
+        }
+    }
     val displayedTabIndexFromState by viewModel.displayedTabIndex.collectAsStateWithLifecycle()
     val displayedTabEntryFromState by viewModel.displayedTabEntry.collectAsStateWithLifecycle()
     val popularSubCategory by viewModel.popularSubCategory.collectAsStateWithLifecycle()
@@ -2315,7 +2343,9 @@ internal fun HomeScreen(
 
     // 指示器位置逻辑也移入 graphicsLayer
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .then(homeContentDrawModifier)
     ) {
         HomeDrawerHost(
             isHomeDrawerEnabled = isHomeDrawerEnabled,
