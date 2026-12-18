@@ -66,8 +66,8 @@ suspend fun saveCustomLauncherIcon(context: Context, uri: Uri): Boolean =
             false
         } finally {
             tempFile.delete()
-            source?.takeUnless(Bitmap::isRecycled)?.recycle()
-            normalized?.takeUnless(Bitmap::isRecycled)?.recycle()
+            source?.recycle()
+            normalized?.recycle()
         }
     }
 
