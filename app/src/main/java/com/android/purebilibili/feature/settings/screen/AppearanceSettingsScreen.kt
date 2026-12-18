@@ -2801,8 +2801,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsMod
     scope: kotlinx.coroutines.CoroutineScope,
     homeCardPreview: @Composable () -> Unit,
 ) {
-                //  内容与推荐流
-                item(key = "home_recommendation_title") {
+    if (page == SettingsDetail.Modules) {
+        //  内容与推荐流
+        item(key = "home_recommendation_title") {
                     Box(modifier = Modifier.entrance()) {
                         AppPreferenceSectionTitle(context.getString(R.string.appearance_content_feed_section))
                     }
@@ -2874,15 +2875,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsMod
                             }
                         }
                     }
-                }
-            }
+        }
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsDynamicItems(
     page: SettingsDetail?,
     context: android.content.Context,
 ) {
-                item(key = "home_options") {
+    if (page == SettingsDetail.Dynamic) {
+        item(key = "home_options") {
                     Column {
                         AppPreferenceSectionTitle(context.getString(R.string.appearance_recommend_dynamic_section))
                         HomeFeedSettingsSection()
