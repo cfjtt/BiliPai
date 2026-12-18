@@ -365,7 +365,7 @@
     <string name="icon_custom_apply_shortcut">Add / update shortcut</string>
     <string name="icon_custom_shortcut_long_label">BiliPai custom icon</string>
     <string name="icon_custom_preview_description">Custom home-screen icon preview</string>
-    <string name="icon_custom_image_saved">Image saved. Tap “Add / update shortcut” and confirm in the system prompt.</string>
+    <string name="icon_custom_image_saved">Image saved. Tap Add / update shortcut and confirm in the system prompt.</string>
     <string name="icon_custom_image_failed">Couldn't read this image. Please try another one.</string>
     <string name="icon_custom_choose_image_first">Choose an image first.</string>
     <string name="icon_custom_pin_requested">Shortcut request sent. Confirm it in the system prompt.</string>
