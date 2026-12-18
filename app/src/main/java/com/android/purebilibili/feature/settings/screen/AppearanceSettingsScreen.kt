@@ -2885,11 +2885,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.AppearanceSettingsDyn
 ) {
     if (page == SettingsDetail.Dynamic) {
         item(key = "home_options") {
-                    Column {
-                        AppPreferenceSectionTitle(context.getString(R.string.appearance_recommend_dynamic_section))
-                        HomeFeedSettingsSection()
-                    }
-                }
+            Column {
+                AppPreferenceSectionTitle(context.getString(R.string.appearance_recommend_dynamic_section))
+                HomeFeedSettingsSection()
+            }
+        }
+    }
 }
 
 internal enum class ThemeRoleColorTarget(val labelRes: Int) {
