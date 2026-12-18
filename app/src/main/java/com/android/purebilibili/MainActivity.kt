@@ -764,7 +764,7 @@ internal fun shouldRunColdStartSplash(savedInstanceStatePresent: Boolean): Boole
  * Deep links, restored activities, onboarding, and the portrait-feed launch preference keep their
  * existing startup behavior.
  */
-internal fun shouldWaitForHomeFirstCardBeforeSplashExit(
+internal fun shouldWaitForHomeContentBeforeSplashExit(
     coldStartSplash: Boolean,
     userAgreementAccepted: Boolean,
     explicitNavigation: Boolean,
@@ -776,11 +776,11 @@ internal fun shouldWaitForHomeFirstCardBeforeSplashExit(
     isMainLaunch &&
     launchToPortraitFeed != true
 
-internal fun shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+internal fun shouldKeepSplashOnScreenUntilHomeContentDrawn(
     shouldWaitForHome: Boolean,
-    homeFirstCardDrawn: Boolean,
+    homeContentDrawn: Boolean,
     fallbackTimedOut: Boolean,
-): Boolean = shouldWaitForHome && !homeFirstCardDrawn && !fallbackTimedOut
+): Boolean = shouldWaitForHome && !homeContentDrawn && !fallbackTimedOut
 
 internal const val STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS = 12_000L
 
@@ -866,11 +866,13 @@ class MainActivity : AppCompatActivity() {
     private var systemSplashExited by mutableStateOf(false)
     private var splashWallpaperExitStarted by mutableStateOf(false)
     private var splashHomeWaitTimedOut = false
+    private var homeContentDrawn by mutableStateOf(false)
 
     /** TTFD 是否已上报（只上报一次）。 */
     private var ttfdReported = false
     private var homeFirstCardDrawn by mutableStateOf(false)
     private val markHomeFirstCardDrawn: () -> Unit = { homeFirstCardDrawn = true }
+    private val markHomeContentDrawn: () -> Unit = { homeContentDrawn = true }
     private var systemInDarkThemeSnapshot by mutableStateOf(false)
     private var runtimeJankStats: JankStats? = null
     private val runtimeVisualGuardSession = Any()
@@ -1017,7 +1019,7 @@ class MainActivity : AppCompatActivity() {
         val isMainLauncherEntry = launchIntent?.action == Intent.ACTION_MAIN
         val launchToPortraitFeed =
             SettingsManager.getCachedLaunchToPortraitFeedOnStartup(applicationContext)
-        val waitForHomeFirstCardBeforeSplashExit = shouldWaitForHomeFirstCardBeforeSplashExit(
+        val waitForHomeContentBeforeSplashExit = shouldWaitForHomeContentBeforeSplashExit(
             coldStartSplash = runColdStartSplash,
             userAgreementAccepted = userAgreementAcked,
             explicitNavigation = explicitStartupNavigation,
@@ -1034,23 +1036,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        // Keep the Android splash visible behind Compose until HomeScreen has drawn its first
-        // feed item. The same first-card callback already drives reportFullyDrawn().
+        // Keep the Android splash visible until HomeScreen's complete visible surface has
+        // completed a draw pass after its initial feed state is ready.
         splashScreen.setKeepOnScreenCondition {
-            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
-                shouldWaitForHome = waitForHomeFirstCardBeforeSplashExit,
-                homeFirstCardDrawn = homeFirstCardDrawn,
+            shouldKeepSplashOnScreenUntilHomeContentDrawn(
+                shouldWaitForHome = waitForHomeContentBeforeSplashExit,
+                homeContentDrawn = homeContentDrawn,
                 fallbackTimedOut = splashHomeWaitTimedOut,
             )
         }
-        if (waitForHomeFirstCardBeforeSplashExit) {
+        if (waitForHomeContentBeforeSplashExit) {
             lifecycleScope.launch {
                 kotlinx.coroutines.delay(STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS)
-                if (!homeFirstCardDrawn) {
+                if (!homeContentDrawn) {
                     splashHomeWaitTimedOut = true
                     Logger.w(
                         TAG,
-                        "Home first-card splash gate timed out after ${STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS}ms; releasing startup splash"
+                        "Home content draw gate timed out after ${STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS}ms; releasing startup splash"
                     )
                 }
             }
@@ -1388,6 +1390,7 @@ class MainActivity : AppCompatActivity() {
                     CompositionLocalProvider(
                         LocalVideoMiniPlayerMotion provides miniPlayerMotion,
                         com.android.purebilibili.feature.home.LocalOnHomeFirstCardDrawn provides markHomeFirstCardDrawn,
+                        com.android.purebilibili.feature.home.LocalOnHomeContentDrawn provides markHomeContentDrawn,
                         com.android.purebilibili.core.ui.blur.LocalProgressiveBlurRenderer provides
                             com.android.purebilibili.core.ui.blur.rememberWindowProgressiveBlurRenderer(),
                         com.android.purebilibili.feature.settings.LocalSettingsThemeConfiguration provides appThemeSettings,
@@ -2106,9 +2109,9 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    val homeFirstContentReady = homeFirstCardDrawn && systemSplashExited && !customSplashVisible
-                    LaunchedEffect(homeFirstContentReady) {
-                        if (homeFirstContentReady && !ttfdReported) {
+                    val homeContentReady = homeContentDrawn && systemSplashExited && !customSplashVisible
+                    LaunchedEffect(homeContentReady) {
+                        if (homeContentReady && !ttfdReported) {
                             ttfdReported = true
                             reportFullyDrawn()
                         }
