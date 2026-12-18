@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: upstream-sync-personal-apk
@@ -79,10 +80,11 @@ jobs:
 
           NEW_HEAD="$(git rev-parse HEAD)"
           git push origin "HEAD:refs/heads/${CUSTOM_BRANCH}"
+          gh workflow run PersonalApkBuild.yml --ref "${CUSTOM_BRANCH}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
           {
             echo "## Upstream sync completed"
             echo "- Upstream commit: ${UPSTREAM_HEAD}"
             echo "- Updated customized branch: ${NEW_HEAD}"
-            echo "- The branch push triggers the Personal APK Build workflow."
+            echo "- Dispatched Personal APK Build for the customized branch."
           } >> "$GITHUB_STEP_SUMMARY"
