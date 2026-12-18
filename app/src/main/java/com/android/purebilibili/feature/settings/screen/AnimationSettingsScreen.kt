@@ -212,7 +212,6 @@ private fun AnimationSettingsContent(
         }
     }
     val windowSizeClass = LocalWindowSizeClass.current
-    val warningTint = AppContentColors.warning()
     val deviceUiProfile = remember(windowSizeClass.widthSizeClass) {
         resolveDeviceUiProfile(
             widthSizeClass = windowSizeClass.widthSizeClass
@@ -1389,38 +1388,8 @@ private fun AnimationSettingsContent(
                 }
             }
         }
-            //  提示
             if (page == SettingsDetail.Blur || page == SettingsDetail.Motion) {
-            item {
-                Box(modifier = Modifier.entrance()) {
-                    AppSurface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        shape = AppShapes.container(ContainerLevel.Card),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AppIcon(
-                                rememberSettingsVector(R.drawable.ph_lightbulb_24, R.drawable.ms_lightbulb_24),
-                                contentDescription = null,
-                                tint = warningTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            AppText(
-                                text = stringResource(R.string.animation_performance_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AppContentColors.secondaryText()
-                            )
-                        }
-                    }
-                }
-            }
-
+                item { AnimationPerformanceHint() }
             }
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
@@ -1482,6 +1451,37 @@ private fun AnimationSettingsContent(
     }
 }
 
+
+@Composable
+private fun AnimationPerformanceHint() {
+    Box(modifier = Modifier.entrance()) {
+        AppSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = AppShapes.container(ContainerLevel.Card),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(
+                    rememberSettingsVector(R.drawable.ph_lightbulb_24, R.drawable.ms_lightbulb_24),
+                    contentDescription = null,
+                    tint = AppContentColors.warning(),
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                AppText(
+                    text = stringResource(R.string.animation_performance_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppContentColors.secondaryText(),
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun AnimationSettingsImportDialog(
