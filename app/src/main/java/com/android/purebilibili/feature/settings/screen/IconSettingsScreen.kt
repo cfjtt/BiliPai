@@ -11,7 +11,18 @@ import com.android.purebilibili.core.ui.components.AppText
 
 import com.android.purebilibili.core.ui.components.AppSegmentOption
 
+import android.content.Context
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.launch
+import com.android.purebilibili.core.store.applyCustomLauncherIconShortcut
+import com.android.purebilibili.core.store.saveCustomLauncherIcon
+import com.android.purebilibili.core.store.loadCustomLauncherIconPreview
+import com.android.purebilibili.core.store.CustomLauncherShortcutResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -312,6 +323,10 @@ fun IconSettingsContent(
                 )
             }
 
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CustomLauncherIconSection(context = context)
+            }
+
             iconGroups.forEach { group ->
                 // 分组标题 + 当前编辑槽位指示
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -453,6 +468,131 @@ fun IconSettingsContent(
             }
         }
     }
+
+@Composable
+private fun CustomLauncherIconSection(context: Context) {
+    var previewVersion by rememberSaveable { mutableStateOf(0) }
+    val customIconBitmap = remember(previewVersion) {
+        loadCustomLauncherIconPreview(context)
+    }
+    val scope = rememberCoroutineScope()
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = saveCustomLauncherIcon(context, uri)
+                if (saved) {
+                    previewVersion += 1
+                    AppStatusPillBus.showOrToast(
+                        context,
+                        context.getString(R.string.icon_custom_image_saved),
+                    )
+                } else {
+                    AppStatusPillBus.showOrToast(
+                        context,
+                        context.getString(R.string.icon_custom_image_failed),
+                    )
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(AppShapes.container(ContainerLevel.Card))
+            .background(AppSurfaceTokens.cardContainer())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (customIconBitmap != null) {
+                Image(
+                    bitmap = customIconBitmap.asImageBitmap(),
+                    contentDescription = stringResource(R.string.icon_custom_preview_description),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(AppShapes.container(ContainerLevel.Dialog)),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(AppShapes.container(ContainerLevel.Dialog))
+                        .background(AppSurfaceTokens.subtleContainer()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        rememberSettingsVector(R.drawable.ph_image_24, R.drawable.ms_image_24),
+                        contentDescription = null,
+                        tint = AppContentColors.secondaryText(),
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AppText(
+                    text = stringResource(R.string.icon_custom_section_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppContentColors.primaryText(),
+                )
+                AppText(
+                    text = stringResource(R.string.icon_custom_section_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppContentColors.secondaryText(),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = { imagePicker.launch("image/*") },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.icon_custom_choose_image))
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        val result = applyCustomLauncherIconShortcut(context)
+                        val message = when (result) {
+                            CustomLauncherShortcutResult.NO_SAVED_IMAGE ->
+                                R.string.icon_custom_choose_image_first
+                            CustomLauncherShortcutResult.PIN_REQUESTED ->
+                                R.string.icon_custom_pin_requested
+                            CustomLauncherShortcutResult.UPDATE_REQUESTED ->
+                                R.string.icon_custom_update_requested
+                            CustomLauncherShortcutResult.NOT_SUPPORTED ->
+                                R.string.icon_custom_not_supported
+                            CustomLauncherShortcutResult.FAILED ->
+                                R.string.icon_custom_operation_failed
+                        }
+                        AppStatusPillBus.showOrToast(context, context.getString(message))
+                    }
+                },
+                enabled = customIconBitmap != null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.icon_custom_apply_shortcut))
+            }
+        }
+    }
+}
 
 @Composable
 private fun SingleIconLivePreviewCard(
