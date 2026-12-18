@@ -83,6 +83,16 @@ private fun Context.startSplashFlyout(
         ?: error("Splash root is not a FrameLayout")
     val systemIconDrawable = (systemIconView as? ImageView)?.drawable
     val density = resources.displayMetrics.density
+    // Native, offline particle-to-logo reveal for the personal BiliPai build.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {
+        finish()
+        return
+    }
+    startParticleConvergenceReveal(
+        provider, frameContainer, systemIconView, systemIconDrawable, iconResId,
+        density, onBackgroundFade, finish,
+    )
+    return
     val useSystemIcon = systemIconDrawable != null && systemIconView.parent === frameContainer &&
         hasSplashFlyoutIconSize(systemIconView.width, systemIconView.height, density)
     val targetSizePx = resolveSplashFlyoutTargetSizePx(
@@ -271,6 +281,130 @@ private class FlightBlur(private val view: View, size: Int) {
             view.setRenderEffect(null)
         } catch (error: RuntimeException) {
             Logger.w(TAG, "Unable to clear splash blur", error)
+        }
+    }
+}
+
+
+/** Blue-violet particles orbit, spiral into the app mark, then reveal the real launcher drawable. */
+private fun Context.startParticleConvergenceReveal(
+    provider: SplashScreenViewProvider,
+    frameContainer: FrameLayout,
+    iconView: View,
+    iconDrawable: android.graphics.drawable.Drawable?,
+    iconResId: Int,
+    density: Float,
+    onBackgroundFade: () -> Unit,
+    finish: () -> Unit,
+) {
+    val splashView = provider.view
+    val targetSize = resolveSplashFlyoutTargetSizePx(
+        (iconView as? ImageView)?.width ?: 0,
+        (iconView as? ImageView)?.height ?: 0,
+        density,
+    )
+    val rootLocation = IntArray(2).also(splashView::getLocationInWindow)
+    val iconLocation = IntArray(2).also(iconView::getLocationInWindow)
+    val centerX = if (iconView.width > 0) iconLocation[0] - rootLocation[0] + iconView.width / 2f else splashView.width / 2f
+    val centerY = if (iconView.height > 0) iconLocation[1] - rootLocation[1] + iconView.height / 2f else splashView.height / 2f
+    val drawable = iconDrawable?.constantState?.newDrawable(resources)?.mutate()
+        ?: iconResId.takeIf { it != 0 }?.let { AppCompatResources.getDrawable(this, it)?.mutate() }
+    if (drawable == null) {
+        finish()
+        return
+    }
+    val params = FrameLayout.LayoutParams(targetSize, targetSize, Gravity.TOP or Gravity.LEFT).apply {
+        leftMargin = (centerX - targetSize / 2f).roundToInt() - frameContainer.paddingLeft
+        topMargin = (centerY - targetSize / 2f).roundToInt() - frameContainer.paddingTop
+    }
+    val logo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; alpha = 0f; setImageDrawable(drawable) }
+    val particles = ParticleConvergenceView(this).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    iconView.alpha = 0f
+    frameContainer.addView(logo, params)
+    frameContainer.addView(particles, FrameLayout.LayoutParams(params))
+    var fadeStarted = false
+    val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 1_500L
+        interpolator = LinearInterpolator()
+        addUpdateListener { animation ->
+            val p = animation.animatedFraction
+            particles.progress = p
+            logo.alpha = ((p - 0.68f) / 0.24f).coerceIn(0f, 1f)
+            val backgroundAlpha = if (p < 0.84f) 1f else (1f - (p - 0.84f) / 0.16f).coerceIn(0f, 1f)
+            splashView.alpha = backgroundAlpha
+            if (!fadeStarted && backgroundAlpha < 1f) {
+                fadeStarted = true
+                onBackgroundFade()
+            }
+        }
+    }
+    val handler = Handler(Looper.getMainLooper())
+    val detachListener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) = Unit
+        override fun onViewDetachedFromWindow(v: View) {
+            v.removeOnAttachStateChangeListener(this)
+            animator.cancel()
+            handler.post { finish() }
+        }
+    }
+    frameContainer.addOnAttachStateChangeListener(detachListener)
+    animator.doOnEnd {
+        frameContainer.removeOnAttachStateChangeListener(detachListener)
+        handler.post { finish() }
+    }
+    if (frameContainer.isAttachedToWindow) animator.start() else finish()
+}
+
+private class ParticleConvergenceView(context: Context) : View(context) {
+    private data class Particle(val angle: Float, val orbit: Float, val targetX: Float, val targetY: Float, val phase: Float)
+    private val particles = List(76) { index ->
+        val angle = index * 2.3999632f
+        val orbit = 0.25f + ((index * 37 % 100) / 100f) * 0.18f
+        val targetRadius = 0.025f + ((index * 17 % 100) / 100f) * 0.17f
+        val targetAngle = index * 2.3999632f
+        Particle(angle, orbit, kotlin.math.cos(targetAngle) * targetRadius,
+            kotlin.math.sin(targetAngle) * targetRadius, (index % 9) / 9f)
+    }
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    var progress = 0f
+        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val unit = minOf(width, height).toFloat()
+        if (unit <= 0f) return
+        val p = progress
+        val eased = p * p * (3f - 2f * p)
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = unit * 0.012f
+        paint.color = android.graphics.Color.argb((48f * (1f - p * 0.82f)).toInt(), 65, 135, 255)
+        canvas.drawCircle(cx, cy, unit * (0.34f - 0.16f * eased), paint)
+        paint.style = android.graphics.Paint.Style.FILL
+        particles.forEachIndexed { index, particle ->
+            val angle = particle.angle + (1f - eased) * 1.15f + particle.phase * 0.5f
+            val sx = kotlin.math.cos(angle) * particle.orbit
+            val sy = kotlin.math.sin(angle) * particle.orbit
+            val local = ((p - particle.phase * 0.12f) / 0.88f).coerceIn(0f, 1f)
+            val x = sx * (1f - local) + particle.targetX * local
+            val y = sy * (1f - local) + particle.targetY * local
+            val color = if (index % 3 == 0) android.graphics.Color.rgb(153, 111, 255)
+                else android.graphics.Color.rgb(75, 164, 255)
+            val alpha = (235f * (1f - p * 0.52f)).toInt().coerceIn(0, 255)
+            paint.color = android.graphics.Color.argb(alpha, android.graphics.Color.red(color),
+                android.graphics.Color.green(color), android.graphics.Color.blue(color))
+            val radius = unit * (0.008f + (index % 4) * 0.0018f) * (1f - p * 0.18f)
+            canvas.drawCircle(cx + x * unit, cy + y * unit, radius, paint)
+            if (p < 0.72f) {
+                paint.color = android.graphics.Color.argb((alpha * 0.28f).toInt(), 70, 125, 255)
+                paint.strokeWidth = radius * 0.9f
+                canvas.drawLine(cx + x * unit, cy + y * unit,
+                    cx + (x - kotlin.math.cos(angle) * 0.035f) * unit,
+                    cy + (y - kotlin.math.sin(angle) * 0.035f) * unit, paint)
+            }
         }
     }
 }
