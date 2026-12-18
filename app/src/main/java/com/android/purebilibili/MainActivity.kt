@@ -759,6 +759,31 @@ internal fun isExplicitNavigationEntry(
 
 internal fun shouldRunColdStartSplash(savedInstanceStatePresent: Boolean): Boolean = !savedInstanceStatePresent
 
+/**
+ * Only hold the system splash for a normal cold launcher entry that is expected to land on Home.
+ * Deep links, restored activities, onboarding, and the portrait-feed launch preference keep their
+ * existing startup behavior.
+ */
+internal fun shouldWaitForHomeFirstCardBeforeSplashExit(
+    coldStartSplash: Boolean,
+    userAgreementAccepted: Boolean,
+    explicitNavigation: Boolean,
+    isMainLaunch: Boolean,
+    launchToPortraitFeed: Boolean?,
+): Boolean = coldStartSplash &&
+    userAgreementAccepted &&
+    !explicitNavigation &&
+    isMainLaunch &&
+    launchToPortraitFeed != true
+
+internal fun shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+    shouldWaitForHome: Boolean,
+    homeFirstCardDrawn: Boolean,
+    fallbackTimedOut: Boolean,
+): Boolean = shouldWaitForHome && !homeFirstCardDrawn && !fallbackTimedOut
+
+internal const val STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS = 12_000L
+
 internal fun customSplashFadeDurationMs(): Int = 250
 
 internal fun customSplashShouldRender(
@@ -840,6 +865,7 @@ class MainActivity : AppCompatActivity() {
     private var splashExitCallbackTriggered = false
     private var systemSplashExited by mutableStateOf(false)
     private var splashWallpaperExitStarted by mutableStateOf(false)
+    private var splashHomeWaitTimedOut = false
 
     /** TTFD 是否已上报（只上报一次）。 */
     private var ttfdReported = false
@@ -988,18 +1014,47 @@ class MainActivity : AppCompatActivity() {
                     PlaybackHandoffCodec.fromIntent(it) != null
             } == true,
         )
-        if (runColdStartSplash && userAgreementAcked && !explicitStartupNavigation &&
-            launchIntent?.action == Intent.ACTION_MAIN
-        ) {
+        val isMainLauncherEntry = launchIntent?.action == Intent.ACTION_MAIN
+        val launchToPortraitFeed =
+            SettingsManager.getCachedLaunchToPortraitFeedOnStartup(applicationContext)
+        val waitForHomeFirstCardBeforeSplashExit = shouldWaitForHomeFirstCardBeforeSplashExit(
+            coldStartSplash = runColdStartSplash,
+            userAgreementAccepted = userAgreementAcked,
+            explicitNavigation = explicitStartupNavigation,
+            isMainLaunch = isMainLauncherEntry,
+            launchToPortraitFeed = launchToPortraitFeed,
+        )
+        if (runColdStartSplash && userAgreementAcked && !explicitStartupNavigation && isMainLauncherEntry) {
             // 竖屏流优先时由目标页请求数据。偏好缓存缺失时，等导航确认入口。
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                if (SettingsManager.getCachedLaunchToPortraitFeedOnStartup(applicationContext) == false) {
+                if (launchToPortraitFeed == false) {
                     VideoRepository.preloadHomeData(this)
                 }
             }
         }
-        
+
         super.onCreate(savedInstanceState)
+        // Keep the Android splash visible behind Compose until HomeScreen has drawn its first
+        // feed item. The same first-card callback already drives reportFullyDrawn().
+        splashScreen.setKeepOnScreenCondition {
+            shouldKeepSplashOnScreenUntilHomeFirstCardDrawn(
+                shouldWaitForHome = waitForHomeFirstCardBeforeSplashExit,
+                homeFirstCardDrawn = homeFirstCardDrawn,
+                fallbackTimedOut = splashHomeWaitTimedOut,
+            )
+        }
+        if (waitForHomeFirstCardBeforeSplashExit) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS)
+                if (!homeFirstCardDrawn) {
+                    splashHomeWaitTimedOut = true
+                    Logger.w(
+                        TAG,
+                        "Home first-card splash gate timed out after ${STARTUP_SPLASH_HOME_WAIT_TIMEOUT_MS}ms; releasing startup splash"
+                    )
+                }
+            }
+        }
         savedInstanceState?.getString(STATE_HOME_FEED_CHECKPOINT)?.let { checkpointId ->
             restoredHomeFeed = HomeActivityFeedCheckpoint.take(checkpointId)
             Logger.d(TAG, "Home feed checkpoint available=${restoredHomeFeed != null}")
