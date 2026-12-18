@@ -455,7 +455,7 @@ class AppUpdateCheckerTest {
             """.trimIndent()
         )
 
-        assertEquals("https://github.com/jay3-yy/BiliPai/attestations/123", metadata?.attestationUrl)
+        assertEquals("https://github.com/cfjtt/BiliPai/attestations/123", metadata?.attestationUrl)
         assertEquals("build-provenance.intoto.jsonl", metadata?.bundleFileName)
         assertEquals("https://slsa.dev/provenance/v1", metadata?.predicateType)
     }
