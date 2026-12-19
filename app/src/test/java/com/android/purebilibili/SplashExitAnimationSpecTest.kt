@@ -36,8 +36,6 @@ class SplashExitAnimationSpecTest {
         assertEquals(5, SPLASH_EQUALIZER_BAR_COUNT)
         assertEquals(0.44f, SPLASH_WORDMARK_TOP_RATIO, 0.001f)
         assertEquals(0.06f, SPLASH_EXIT_ZOOM, 0.001f)
-        assertEquals(88, SPLASH_HANDLE_WIDTH_DP)
-        assertEquals(5, SPLASH_HANDLE_HEIGHT_DP)
     }
 
     @Test
@@ -113,16 +111,7 @@ class SplashExitAnimationSpecTest {
     }
 
     @Test
-    fun handleFadesInThenSplashZoomsOutAndFadesAway() {
-        val introMs = splashBrandIntroDurationMs().toFloat()
-        assertEquals(0f, splashHandleAlpha(0f), 0.001f)
-        assertEquals(0f, splashHandleAlpha(260f / introMs), 0.001f)
-        assertEquals(0.9f, splashHandleAlpha(460f / introMs), 0.001f)
-        assertEquals(0.9f, splashHandleAlpha(1f), 0.001f)
-        val handleAlphas = (0..100).map { splashHandleAlpha(it / 100f) }
-        assertTrue(handleAlphas.all { it in 0f..0.9001f })
-        assertTrue(handleAlphas.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
-
+    fun splashZoomsOutAndFadesAway() {
         // 退场透明度：1 → 0，缓入缓出
         assertEquals(1f, splashExitAlpha(0f), 0.001f)
         assertEquals(0f, splashExitAlpha(1f), 0.001f)

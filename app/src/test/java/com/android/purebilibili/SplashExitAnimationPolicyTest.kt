@@ -89,7 +89,7 @@ class SplashExitAnimationPolicyTest {
     @Test
     fun brandSplashOverlayIsFullScreenComposeLayerDrivenByGraphicsLayer() {
         val overlay = File("src/main/java/com/android/purebilibili/BrandSplashOverlay.kt").readText()
-        // 全屏 Compose 开屏层：纯色底 + 字标/音浪/把手，动画只走 graphicsLayer 的 RenderNode 属性。
+        // 全屏 Compose 开屏层：纯色底 + 字标/音浪，动画只走 graphicsLayer 的 RenderNode 属性。
         assertFalse(overlay.contains("RenderEffect."))
         assertFalse(overlay.contains("Modifier.blur("))
         assertFalse(overlay.contains("animateFloatAsState"))
@@ -101,7 +101,7 @@ class SplashExitAnimationPolicyTest {
         assertTrue(overlay.contains("splashEqualizerBarScaleAt("))
         assertTrue(overlay.contains("splashExitAlpha("))
         assertTrue(overlay.contains("splashExitScale("))
-        assertTrue(overlay.contains("splashHandleAlpha("))
+        assertFalse(overlay.contains("splashHandleAlpha("))
 
         val activity = File("src/main/java/com/android/purebilibili/MainActivity.kt").readText()
         assertTrue(activity.contains("BrandSplashOverlay("))

@@ -10,7 +10,7 @@ import kotlin.math.sin
  * 1. 系统开屏窗口只做一次极短的整窗淡出（仅 View.alpha），与 Compose 全屏开屏同底色交叉溶解；
  * 2. Compose 全屏开屏层接管：小写粗圆体 "bilipai"（bili 白、pai 品牌粉）逐字波浪跳起，
  *    下方五根粉白音浪条随之淡入并持续律动；
- * 3. 停留 320ms 让字标落稳，屏幕底部亮起一条品牌粉圆角把手；
+ * 3. 停留 320ms 让字标与音浪落稳；
  * 4. 整层以缓入缓出曲线轻微放大到 1.06 并淡出（fade-through），同时首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
  * 5. 入场后等待首页首屏数据落稳（最长 1.6 秒兜底）再退场，全程约 1.7 秒起，首页完全落稳后整层从组合中移除，稳态零开销。
  *
@@ -76,10 +76,6 @@ internal const val SPLASH_WORDMARK_TOP_RATIO = 0.44f
 /** 开屏退场缩放淡出：整层从 1.00 轻微放大到 1.06 的同时淡出到全透明。 */
 internal const val SPLASH_EXIT_ZOOM = 0.06f
 
-/** 底部品牌粉圆角把手宽度（dp）。 */
-internal const val SPLASH_HANDLE_WIDTH_DP = 88
-internal const val SPLASH_HANDLE_HEIGHT_DP = 5
-
 private val SPLASH_EQUALIZER_PERIODS_MS = floatArrayOf(720f, 580f, 820f, 640f, 760f)
 private val SPLASH_EQUALIZER_PHASES = floatArrayOf(0f, 1.7f, 3.1f, 0.9f, 4.4f)
 
@@ -120,7 +116,7 @@ internal fun splashWaveLetterOffsetDp(letterProgress: Float): Float {
     }
 }
 
-/** 入场已进行的毫秒数（用于音浪与把手的时间轴）。 */
+/** 入场已进行的毫秒数（用于音浪律动的时间轴）。 */
 internal fun splashWaveElapsedMs(progress: Float): Float =
     progress.coerceIn(0f, 1f) * splashBrandIntroDurationMs().toFloat()
 
@@ -142,12 +138,6 @@ internal fun splashEqualizerBarScaleAt(elapsedMs: Float, barIndex: Int): Float {
     val angle = (2.0 * Math.PI * (elapsedMs / period) + phase).toFloat()
     val wave = 0.5f + 0.5f * sin(angle)
     return 0.30f + 0.70f * wave
-}
-
-/** 底部品牌粉把手的透明度：260ms 后淡入到 0.9，退场时随整层一起淡出。 */
-internal fun splashHandleAlpha(progress: Float): Float {
-    val elapsedMs = splashWaveElapsedMs(progress)
-    return ((elapsedMs - 260f) / 200f).coerceIn(0f, 1f) * 0.9f
 }
 
 /** 开屏退场透明度：1 → 0，缓入缓出（ease-in-out cubic），与首页落稳交叉溶解。 */
