@@ -35,9 +35,9 @@ class SplashExitAnimationSpecTest {
 
         assertEquals(5, SPLASH_EQUALIZER_BAR_COUNT)
         assertEquals(0.44f, SPLASH_WORDMARK_TOP_RATIO, 0.001f)
-        assertEquals(1.02f, SPLASH_CURTAIN_LIFT_FRACTION, 0.001f)
-        assertEquals(88, SPLASH_CURTAIN_HANDLE_WIDTH_DP)
-        assertEquals(5, SPLASH_CURTAIN_HANDLE_HEIGHT_DP)
+        assertEquals(0.06f, SPLASH_EXIT_ZOOM, 0.001f)
+        assertEquals(88, SPLASH_HANDLE_WIDTH_DP)
+        assertEquals(5, SPLASH_HANDLE_HEIGHT_DP)
     }
 
     @Test
@@ -113,30 +113,38 @@ class SplashExitAnimationSpecTest {
     }
 
     @Test
-    fun curtainHandleFadesInThenCurtainLiftsAway() {
+    fun handleFadesInThenSplashZoomsOutAndFadesAway() {
         val introMs = splashBrandIntroDurationMs().toFloat()
-        assertEquals(0f, splashCurtainHandleAlpha(0f), 0.001f)
-        assertEquals(0f, splashCurtainHandleAlpha(260f / introMs), 0.001f)
-        assertEquals(0.9f, splashCurtainHandleAlpha(460f / introMs), 0.001f)
-        assertEquals(0.9f, splashCurtainHandleAlpha(1f), 0.001f)
-        val handleAlphas = (0..100).map { splashCurtainHandleAlpha(it / 100f) }
+        assertEquals(0f, splashHandleAlpha(0f), 0.001f)
+        assertEquals(0f, splashHandleAlpha(260f / introMs), 0.001f)
+        assertEquals(0.9f, splashHandleAlpha(460f / introMs), 0.001f)
+        assertEquals(0.9f, splashHandleAlpha(1f), 0.001f)
+        val handleAlphas = (0..100).map { splashHandleAlpha(it / 100f) }
         assertTrue(handleAlphas.all { it in 0f..0.9001f })
         assertTrue(handleAlphas.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
 
-        assertEquals(0f, splashCurtainLiftFraction(0f), 0.001f)
-        assertEquals(1f, splashCurtainLiftFraction(1f), 0.001f)
-        // 缓入缓出：中点走完一半，前段慢起
-        assertEquals(0.5f, splashCurtainLiftFraction(0.5f), 0.001f)
-        assertTrue(splashCurtainLiftFraction(0.1f) < 0.1f)
-        assertTrue(splashCurtainLiftFraction(0.9f) > 0.9f)
-        val lifts = (0..100).map { splashCurtainLiftFraction(it / 100f) }
-        assertTrue(lifts.all { it in 0f..1.0001f })
-        assertTrue(lifts.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
+        // 退场透明度：1 → 0，缓入缓出
+        assertEquals(1f, splashExitAlpha(0f), 0.001f)
+        assertEquals(0f, splashExitAlpha(1f), 0.001f)
+        assertEquals(0.5f, splashExitAlpha(0.5f), 0.001f)
+        assertTrue(splashExitAlpha(0.1f) > 0.9f)
+        assertTrue(splashExitAlpha(0.9f) < 0.1f)
+        val alphas = (0..100).map { splashExitAlpha(it / 100f) }
+        assertTrue(alphas.all { it in 0f..1.0001f })
+        assertTrue(alphas.zipWithNext().all { (previous, next) -> next <= previous + 0.0001f })
+
+        // 退场缩放：1.00 → 1.06，ease-out，前段变化更快
+        assertEquals(1f, splashExitScale(0f), 0.001f)
+        assertEquals(1f + SPLASH_EXIT_ZOOM, splashExitScale(1f), 0.001f)
+        assertTrue(splashExitScale(0.5f) > 1.03f)
+        val scales = (0..100).map { splashExitScale(it / 100f) }
+        assertTrue(scales.all { it in 1f..1.0601f })
+        assertTrue(scales.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
     }
 
     @Test
     fun contentRevealStaysOpaqueAndSettlesFromZoomAndRise() {
-        // 首页在幕布下方始终不透明，由幕布上移负责露出
+        // 首页在开屏层下方始终不透明，由开屏层淡出负责露出
         assertEquals(1f, splashContentRevealAlpha(0f), 0.001f)
         assertEquals(1f, splashContentRevealAlpha(0.5f), 0.001f)
         assertEquals(1f, splashContentRevealAlpha(1f), 0.001f)

@@ -1,18 +1,17 @@
 package com.android.purebilibili
 
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * 冷启动开屏动画：「音浪跳字 · 幕布上移」(Wave Wordmark Splash)。
+ * 冷启动开屏动画：「音浪跳字 · 缩放淡出」(Wave Wordmark Splash)。
  *
  * 纯黑全屏（浅色模式为纯白），不含任何 App 图标，用字标与音浪完成一次完整开屏：
  * 1. 系统开屏窗口只做一次极短的整窗淡出（仅 View.alpha），与 Compose 全屏开屏同底色交叉溶解；
  * 2. Compose 全屏开屏层接管：小写粗圆体 "bilipai"（bili 白、pai 品牌粉）逐字波浪跳起，
  *    下方五根粉白音浪条随之淡入并持续律动；
- * 3. 停留 200ms 让字标落稳，幕布底边亮起一条品牌粉圆角把手；
- * 4. 幕布（整层）以缓入缓出曲线上移露出首页，同时首页在幕布下方从 1.04 倍、下移 12dp 轻轻落稳；
+ * 3. 停留 320ms 让字标落稳，屏幕底部亮起一条品牌粉圆角把手；
+ * 4. 整层以缓入缓出曲线轻微放大到 1.06 并淡出（fade-through），同时首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
  * 5. 入场后等待首页首屏数据落稳（最长 1.6 秒兜底）再退场，全程约 1.7 秒起，首页完全落稳后整层从组合中移除，稳态零开销。
  *
  * 性能约束：字母与音浪只改 graphicsLayer 的 alpha / translationY / scaleY，
@@ -29,12 +28,12 @@ internal fun splashBrandIntroDurationMs(): Long = 800L
 /** 入场完成后到开始退场的停留，让字标落稳。 */
 internal fun splashBrandDwellDurationMs(): Long = 320L
 
-/** 全屏开屏退场（幕布上移）时长：缓入缓出。 */
+/** 全屏开屏退场（整层缩放淡出）时长。 */
 internal fun splashBrandExitDurationMs(): Long = 560L
 
 internal fun splashExitDurationMs(): Long = splashSystemFadeDurationMs()
 
-/** 首页入场（1.04 → 1.00 落稳 + 上移 12dp → 0）时长；与幕布上移同时开始、重叠进行。 */
+/** 首页入场（1.04 → 1.00 落稳 + 上移 12dp → 0）时长；与开屏淡出同时开始、重叠进行。 */
 internal fun splashContentRevealDurationMs(): Long = 600L
 
 /** 等待系统开屏开始退场的兜底超时。 */
@@ -45,7 +44,7 @@ internal fun splashContentRevealWaitTimeoutMs(): Long =
     splashExitWaitTimeoutMs() + splashHomeReadyTimeoutMs() +
         splashBrandIntroDurationMs() + splashBrandDwellDurationMs() + splashBrandExitDurationMs()
 
-/** 首页入场缩放起始值：1.04 → 1.00（幕布下方同步落稳）。 */
+/** 首页入场缩放起始值：1.04 → 1.00（开屏淡出下方同步落稳）。 */
 internal const val SPLASH_CONTENT_REVEAL_START_SCALE = 1.04f
 
 /** 首页入场起始下移（dp）：12 → 0。 */
@@ -74,12 +73,12 @@ internal const val SPLASH_EQUALIZER_BAR_COUNT = 5
 /** 字标顶部纵向位置（相对屏幕高度），与预览一致：44%。 */
 internal const val SPLASH_WORDMARK_TOP_RATIO = 0.44f
 
-/** 幕布上移距离：整屏高度 + 2%，保证完全移出画面。 */
-internal const val SPLASH_CURTAIN_LIFT_FRACTION = 1.02f
+/** 开屏退场缩放淡出：整层从 1.00 轻微放大到 1.06 的同时淡出到全透明。 */
+internal const val SPLASH_EXIT_ZOOM = 0.06f
 
 /** 底部品牌粉圆角把手宽度（dp）。 */
-internal const val SPLASH_CURTAIN_HANDLE_WIDTH_DP = 88
-internal const val SPLASH_CURTAIN_HANDLE_HEIGHT_DP = 5
+internal const val SPLASH_HANDLE_WIDTH_DP = 88
+internal const val SPLASH_HANDLE_HEIGHT_DP = 5
 
 private val SPLASH_EQUALIZER_PERIODS_MS = floatArrayOf(720f, 580f, 820f, 640f, 760f)
 private val SPLASH_EQUALIZER_PHASES = floatArrayOf(0f, 1.7f, 3.1f, 0.9f, 4.4f)
@@ -145,17 +144,25 @@ internal fun splashEqualizerBarScaleAt(elapsedMs: Float, barIndex: Int): Float {
     return 0.30f + 0.70f * wave
 }
 
-/** 幕布底部品牌粉把手的透明度：260ms 后淡入到 0.9，幕布上移时随整层一起离开。 */
-internal fun splashCurtainHandleAlpha(progress: Float): Float {
+/** 底部品牌粉把手的透明度：260ms 后淡入到 0.9，退场时随整层一起淡出。 */
+internal fun splashHandleAlpha(progress: Float): Float {
     val elapsedMs = splashWaveElapsedMs(progress)
     return ((elapsedMs - 260f) / 200f).coerceIn(0f, 1f) * 0.9f
 }
 
-/** 幕布上移进度（0..1）：cubic-bezier(0.65, 0, 0.35, 1)，慢起慢收。 */
-internal fun splashCurtainLiftFraction(progress: Float): Float =
-    cubicBezierEase(0.65f, 0f, 0.35f, 1f, progress.coerceIn(0f, 1f))
+/** 开屏退场透明度：1 → 0，缓入缓出（ease-in-out cubic），与首页落稳交叉溶解。 */
+internal fun splashExitAlpha(progress: Float): Float {
+    val t = progress.coerceIn(0f, 1f)
+    return 1f - easeInOutCubic(t)
+}
 
-/** 首页入场透明度：首页在幕布下方始终不透明，由幕布上移负责露出。 */
+/** 开屏退场缩放：1.00 → 1.06，ease-out cubic，轻微推近同时淡出。 */
+internal fun splashExitScale(progress: Float): Float {
+    val t = easeOutCubic(progress.coerceIn(0f, 1f))
+    return 1f + SPLASH_EXIT_ZOOM * t
+}
+
+/** 首页入场透明度：首页在开屏层下方始终不透明，由开屏层淡出负责露出。 */
 internal fun splashContentRevealAlpha(@Suppress("UNUSED_PARAMETER") progress: Float): Float = 1f
 
 /** 首页入场缩放：1.04 → 1.00（ease-out cubic）。 */
@@ -165,7 +172,7 @@ internal fun splashContentRevealScale(progress: Float): Float {
         (1f - SPLASH_CONTENT_REVEAL_START_SCALE) * t
 }
 
-/** 首页入场下移：12dp → 0（ease-out cubic），与幕布上移重叠落稳。 */
+/** 首页入场下移：12dp → 0（ease-out cubic），与开屏淡出重叠落稳。 */
 internal fun splashContentRevealTranslationDp(progress: Float): Float =
     (1f - easeOutCubic(progress.coerceIn(0f, 1f))) * SPLASH_CONTENT_REVEAL_RISE_DP
 
@@ -215,26 +222,6 @@ internal fun resolveSplashFlyoutTargetType(
         hasFallbackIcon -> SplashFlyoutTargetType.FALLBACK_ICON
         else -> SplashFlyoutTargetType.SPLASH_ROOT
     }
-}
-
-private fun cubicBezierEase(x1: Float, y1: Float, x2: Float, y2: Float, x: Float): Float {
-    val cx = 3f * x1
-    val bx = 3f * (x2 - x1) - cx
-    val ax = 1f - cx - bx
-    val cy = 3f * y1
-    val by = 3f * (y2 - y1) - cy
-    val ay = 1f - cy - by
-    fun sampleX(t: Float): Float = ((ax * t + bx) * t + cx) * t
-    fun sampleY(t: Float): Float = ((ay * t + by) * t + cy) * t
-    fun sampleDX(t: Float): Float = (3f * ax * t + 2f * bx) * t + cx
-    var t = x
-    repeat(6) {
-        val dx = sampleDX(t)
-        if (abs(dx) < 1e-5f) return@repeat
-        t -= (sampleX(t) - x) / dx
-        t = t.coerceIn(0f, 1f)
-    }
-    return sampleY(t)
 }
 
 private fun easeOutCubic(value: Float): Float {

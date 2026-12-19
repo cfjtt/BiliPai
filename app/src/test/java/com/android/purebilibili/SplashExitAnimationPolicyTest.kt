@@ -81,7 +81,8 @@ class SplashExitAnimationPolicyTest {
         assertFalse(source.contains("Trail"))
         assertTrue(source.contains("splashWaveLetterProgress("))
         assertTrue(source.contains("splashEqualizerBarScaleAt("))
-        assertTrue(source.contains("splashCurtainLiftFraction("))
+        assertTrue(source.contains("splashExitAlpha("))
+        assertTrue(source.contains("splashExitScale("))
         assertTrue(source.contains("splashContentRevealTranslationDp("))
     }
 
@@ -98,8 +99,9 @@ class SplashExitAnimationPolicyTest {
         assertTrue(overlay.contains("splashWaveLetterProgress("))
         assertTrue(overlay.contains("splashWaveLetterOffsetDp("))
         assertTrue(overlay.contains("splashEqualizerBarScaleAt("))
-        assertTrue(overlay.contains("splashCurtainLiftFraction("))
-        assertTrue(overlay.contains("splashCurtainHandleAlpha("))
+        assertTrue(overlay.contains("splashExitAlpha("))
+        assertTrue(overlay.contains("splashExitScale("))
+        assertTrue(overlay.contains("splashHandleAlpha("))
 
         val activity = File("src/main/java/com/android/purebilibili/MainActivity.kt").readText()
         assertTrue(activity.contains("BrandSplashOverlay("))

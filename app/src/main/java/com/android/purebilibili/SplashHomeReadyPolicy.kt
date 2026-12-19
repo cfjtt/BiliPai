@@ -61,7 +61,7 @@ internal fun shouldKeepCustomSplashOverlayVisible(
 
 /**
  * 首页首屏数据落稳的稳定窗口：首刷完成且无刷新中后，再等一小段时间让卡片布局/入场动画收尾，
- * 避免开屏幕布上移与首页卡片刷新/重排撞在一起产生“卡片抖动”的假象。
+ * 避免开屏退场与首页卡片刷新/重排撞在一起产生“卡片抖动”的假象。
  */
 internal const val SPLASH_HOME_SETTLE_STABLE_MS = 240L
 

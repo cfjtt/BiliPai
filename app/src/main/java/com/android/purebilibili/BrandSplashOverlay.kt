@@ -38,13 +38,13 @@ private const val SPLASH_WAVE_EQUALIZER_BAR_GAP_DP = 6
 private const val SPLASH_WAVE_EQUALIZER_TOP_GAP_DP = 14
 
 /**
- * 冷启动全屏开屏「音浪跳字 · 幕布上移」(Wave Wordmark Splash)：
+ * 冷启动全屏开屏「音浪跳字 · 缩放淡出」(Wave Wordmark Splash)：
  * 纯黑全屏底（浅色模式为纯白），不含任何 App 图标；
  * 小写粗圆体 "bilipai"（bili 白、pai 品牌粉）逐字波浪跳起，下方五根粉白音浪条淡入并持续律动，
- * 停留片刻后幕布底部亮起品牌粉圆角把手，整层以缓入缓出曲线上移露出首页，
- * 首页在幕布下方从 1.04 倍、下移 12dp 轻轻落稳。
+ * 停留片刻后屏幕底部亮起品牌粉圆角把手，整层轻微放大到 1.06 并淡出（fade-through）露出首页，
+ * 首页在下方从 1.04 倍、下移 12dp 轻轻落稳。
  *
- * 性能：只修改 graphicsLayer 的 alpha / translationY / scaleY（RenderNode 属性），
+ * 性能：只修改 graphicsLayer 的 alpha / scale / translationY / scaleY（RenderNode 属性），
  * 无渐变重绘、无 RenderEffect 实时模糊、无额外图层；退场结束后由调用方移除整层，稳态零开销。
  */
 @Composable
@@ -72,9 +72,13 @@ internal fun BrandSplashOverlay(
     Box(
         modifier = modifier
             .graphicsLayer {
-                // 幕布整层上移（向屏幕上方移出），背景与内容一起离开。
-                val lift = splashCurtainLiftFraction(exitProgress.value)
-                translationY = -lift * size.height * SPLASH_CURTAIN_LIFT_FRACTION
+                // 退场：整层以字标位置为原点轻微放大并淡出，背景与内容一起交叉溶解到首页。
+                val exit = exitProgress.value
+                alpha = splashExitAlpha(exit)
+                val exitScale = splashExitScale(exit)
+                scaleX = exitScale
+                scaleY = exitScale
+                transformOrigin = TransformOrigin(0.5f, SPLASH_WORDMARK_TOP_RATIO)
             }
             .background(baseColor),
     ) {
@@ -150,16 +154,16 @@ internal fun BrandSplashOverlay(
                 }
             }
         }
-        // 幕布底边的品牌粉圆角把手。
+        // 屏幕底边的品牌粉圆角把手。
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .size(
-                    width = SPLASH_CURTAIN_HANDLE_WIDTH_DP.dp,
-                    height = SPLASH_CURTAIN_HANDLE_HEIGHT_DP.dp,
+                    width = SPLASH_HANDLE_WIDTH_DP.dp,
+                    height = SPLASH_HANDLE_HEIGHT_DP.dp,
                 )
                 .graphicsLayer {
-                    alpha = splashCurtainHandleAlpha(introProgress.value)
+                    alpha = splashHandleAlpha(introProgress.value)
                 }
                 .background(
                     color = brandPink,

@@ -869,7 +869,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     // 首页首屏数据已落稳（首刷完成、无刷新中、稳定窗口已过）：全屏开屏据此选择退场时机，
-    // 避免幕布上移刚好撞上卡片刷新/重排，造成页面在抖动的假象。
+    // 避免开屏退场刚好撞上卡片刷新/重排，造成页面在抖动的假象。
     private var homeFeedSettled by mutableStateOf(false)
     private val markHomeFeedSettled: () -> Unit = {
         if (!homeFeedSettled) {
@@ -1471,7 +1471,7 @@ class MainActivity : AppCompatActivity() {
                     val isFullscreenPlayerLocked = AppScreenshotGestureBlockState.fullscreenPlayerLocked
                     var isAppScreenshotBlockedBySplash by remember { mutableStateOf(false) }
                     val reduceSplashMotion = com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
-                    // 冷启动开屏退场（幕布上移）时，首页在幕布下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
+                    // 冷启动开屏退场（缩放淡出）时，首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
                     // 动画结束后立即移除 graphicsLayer，稳态下不在整窗内容上保留任何图层。
                     val revealAppContentAfterSplash = splashRevealAppContentAtCreate && !reduceSplashMotion
                     var splashContentRevealActive by remember { mutableStateOf(revealAppContentAfterSplash) }
@@ -2127,7 +2127,7 @@ class MainActivity : AppCompatActivity() {
                     val customSplashVisible by remember(splashOverlayAlpha) {
                         derivedStateOf { customSplashShouldRender(showSplash, splashOverlayAlpha.value) }
                     }
-                    // 冷启动「音浪跳字」全屏开屏：系统开屏开始淡出后播放字母波浪 + 音浪律动，停留片刻后幕布上移，
+                    // 冷启动「音浪跳字」全屏开屏：系统开屏开始淡出后播放字母波浪 + 音浪律动，停留片刻后缩放淡出，
                     // 与首页入场（1.04 → 1.0 落稳 + 下移 12dp → 0）重叠衔接；结束后整层移除，稳态零开销。
                     val showBrandSplashInitially = remember {
                         brandSplashActiveAtCreate && !reduceSplashMotion
@@ -2148,7 +2148,7 @@ class MainActivity : AppCompatActivity() {
                             ),
                         )
                         // 入场完成后等首页布局就绪且首屏数据落稳（首刷完成、无刷新中、稳定窗口已过），
-                        // 避免幕布上移刚好撞上卡片刷新/重排产生抖动假象；最长等 splashHomeSettleTimeoutMs，
+                        // 避免开屏退场刚好撞上卡片刷新/重排产生抖动假象；最长等 splashHomeSettleTimeoutMs，
                         // 超时或退后台兜底放行后照常进入退场。
                         val homeSettled = withTimeoutOrNull(splashHomeSettleTimeoutMs()) {
                             snapshotFlow {
@@ -2162,7 +2162,7 @@ class MainActivity : AppCompatActivity() {
                         if (homeSettled == null) {
                             Logger.w(TAG, "Brand splash home-settle wait timed out; exiting brand splash")
                         }
-                        // 停留阶段：音浪继续律动、让字标与首页数据都落稳，再开始幕布上移。
+                        // 停留阶段：音浪继续律动、让字标与首页数据都落稳，再开始缩放淡出。
                         brandSplashDwell.animateTo(
                             targetValue = 1f,
                             animationSpec = tween(
