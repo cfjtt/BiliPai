@@ -158,14 +158,17 @@ object AppUpdateChecker {
             val releaseUrl = release.releaseUrl
             val releaseNotes = release.releaseNotes
             val publishedAt = release.publishedAt
-            val assets = release.assets
-            val buildMetadata = assets
+            val rawAssets = release.assets
+            val buildMetadata = rawAssets
                 .firstOrNull { it.isBuildMetadata }
                 ?.downloadUrl
                 ?.let { metadataUrl ->
                     fetchOptionalMetadata(metadataUrl)
                 }
                 ?.let(::parseBuildMetadata)
+            // 网页源（expanded_assets）里的资产大小是四舍五入显示值（如 36.6 MB），
+            // 用 build-metadata.json 中精确的字节数覆盖，避免下载完成时按近似大小判定“不完整”。
+            val assets = reconcileAppUpdateAssetSizes(rawAssets, buildMetadata)
             val verificationMetadata = assets
                 .firstOrNull { it.isVerificationMetadata }
                 ?.downloadUrl
@@ -269,6 +272,26 @@ object AppUpdateChecker {
             return entry.copy(assets = assets)
         }
         return null
+    }
+
+    /** 用 build-metadata.json 中精确的产物字节数覆盖 Release 资产列表里的近似大小。 */
+    internal fun reconcileAppUpdateAssetSizes(
+        assets: List<AppUpdateAsset>,
+        buildMetadata: AppReleaseBuildMetadata?,
+    ): List<AppUpdateAsset> {
+        val artifacts = buildMetadata?.artifacts.orEmpty()
+        if (artifacts.isEmpty()) return assets
+        return assets.map { asset ->
+            val exactSize = artifacts
+                .firstOrNull { it.name.equals(asset.name, ignoreCase = true) }
+                ?.sizeBytes
+                ?: 0L
+            if (exactSize > 0L && exactSize != asset.sizeBytes) {
+                asset.copy(sizeBytes = exactSize)
+            } else {
+                asset
+            }
+        }
     }
 
     /** 解析 GitHub `releases.atom` 订阅源；条目按发布时间倒序返回。 */

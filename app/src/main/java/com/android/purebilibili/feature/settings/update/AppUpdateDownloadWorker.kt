@@ -125,7 +125,12 @@ internal class AppUpdateDownloadWorker(
             officialPartFile.delete()
             Result.failure(errorData(error.message.orEmpty()))
         } catch (error: IOException) {
-            Result.retry()
+            // 瞬时网络错误自动重试；连续多次仍失败则明确报错，避免进度条卡在 100% 后无限“等待网络”。
+            if (runAttemptCount >= 3) {
+                Result.failure(errorData(error.message ?: localizedString(R.string.w16a_upd_fail_retry, "下载失败，请稍后重试")))
+            } else {
+                Result.retry()
+            }
         } catch (error: Exception) {
             officialPartFile.delete()
             mirrorPartFile.delete()
@@ -168,9 +173,13 @@ internal class AppUpdateDownloadWorker(
                 throw IOException(localizedString(R.string.w16a_upd_range_mismatch, "更新下载的续传范围不匹配"))
             }
             if (!partialResponse) existingBytes = 0L
-            val totalBytes = declaredSize.takeIf { it > 0L }
-                ?: connection.contentLengthLong.takeIf { it > 0L }?.plus(existingBytes)
-                ?: 0L
+            // 以服务器返回的 Content-Length 为精确总大小；declaredSize 可能来自网页源的
+            // 四舍五入显示值（如 36.6 MB），只在服务器未给出长度时作为近似值兜底。
+            val exactTotalBytes = connection.contentLengthLong.takeIf { it > 0L }?.plus(existingBytes)
+            val totalBytes = exactTotalBytes ?: declaredSize
+            val sizeLimitBytes = exactTotalBytes ?: declaredSize.takeIf { it > 0L }?.let { approximate ->
+                approximate + (approximate / 20L).coerceAtLeast(512L * 1024L)
+            }
             var downloadedBytes = existingBytes
             var lastProgressReport = SystemClock.elapsedRealtime()
             var lastNotifiedPercent = resolveDownloadPercent(downloadedBytes, totalBytes)
@@ -187,7 +196,7 @@ internal class AppUpdateDownloadWorker(
                         val read = input.read(buffer)
                         if (read < 0) break
                         downloadedBytes += read
-                        if (totalBytes > 0L && downloadedBytes > totalBytes) {
+                        if (sizeLimitBytes != null && downloadedBytes > sizeLimitBytes) {
                             throw IOException(localizedString(R.string.w16a_upd_size_exceeded, "安装包超过预期大小"))
                         }
                         output.write(buffer, 0, read)
@@ -207,7 +216,12 @@ internal class AppUpdateDownloadWorker(
                     }
                 }
             }
-            if (downloadedBytes == 0L || (totalBytes > 0L && downloadedBytes != totalBytes)) {
+            val incomplete = downloadedBytes == 0L ||
+                (exactTotalBytes != null && downloadedBytes != exactTotalBytes) ||
+                (exactTotalBytes == null && declaredSize > 0L &&
+                    kotlin.math.abs(downloadedBytes - declaredSize) >
+                    (declaredSize / 20L).coerceAtLeast(512L * 1024L))
+            if (incomplete) {
                 throw IOException(localizedString(R.string.w16a_upd_incomplete, "安装包下载不完整"))
             }
             if (expectedSha256 != null && !sha256(partFile).equals(expectedSha256, ignoreCase = true)) {

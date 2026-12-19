@@ -615,6 +615,37 @@ class AppUpdateCheckerTest {
     }
 
     @Test
+    fun `build metadata exact artifact size overrides rounded web asset size`() {
+        val rounded = AppUpdateAsset(
+            name = "BiliPai-0.14.5-fork.3-dev.apk",
+            downloadUrl = "${AppUpdateRepository.downloadPrefix}v0.14.5-fork.3/BiliPai-0.14.5-fork.3-dev.apk",
+            sizeBytes = (36.6 * 1024 * 1024).toLong(),
+            contentType = "application/vnd.android.package-archive",
+            digest = "",
+        )
+        val metadataAsset = rounded.copy(name = "build-metadata.json", sizeBytes = 630L)
+        val metadata = AppReleaseBuildMetadata(
+            versionName = "0.14.5-fork.3",
+            versionCode = 68600003,
+            artifacts = listOf(
+                AppReleaseBuildArtifact(
+                    name = "BiliPai-0.14.5-fork.3-dev.apk",
+                    sha256 = "691f65317203b7da51e3fb66b904e5f2203e07710daf36a0284bd4ae782c03c1",
+                    sizeBytes = 38376829L,
+                )
+            ),
+        )
+        val reconciled = AppUpdateChecker.reconcileAppUpdateAssetSizes(
+            assets = listOf(rounded, metadataAsset),
+            buildMetadata = metadata,
+        )
+        assertEquals(38376829L, reconciled.first().sizeBytes)
+        assertEquals(630L, reconciled[1].sizeBytes)
+        // 没有 build-metadata 时保持原样
+        assertEquals(listOf(rounded, metadataAsset), AppUpdateChecker.reconcileAppUpdateAssetSizes(listOf(rounded, metadataAsset), null))
+    }
+
+    @Test
     fun `metadata fallback compares version names only within the same epoch`() {
         assertTrue(
             AppUpdateChecker.shouldOfferUpdate(
