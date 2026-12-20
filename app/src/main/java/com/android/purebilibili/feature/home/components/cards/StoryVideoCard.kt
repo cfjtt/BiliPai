@@ -50,7 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.android.purebilibili.core.ui.transition.VideoCardSourceCoverPresentation
-import com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale
+import com.android.purebilibili.feature.home.homeCoverBackdrop
+import com.android.purebilibili.feature.home.homeCoverContentScale
 import com.android.purebilibili.feature.home.LocalHomeCardCoverLoadingAllowed
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.util.homeCoverDecodePolicy
@@ -284,14 +285,14 @@ internal fun StoryVideoCard(
     }
     val cardVisibility = rememberVideoCardVisibility(video.bvid, video.cid)
     val imageWorkAllowed = rememberCardImageWorkAllowed(cardVisibility)
-    val coverContentScale = resolveHomeFeedCoverContentScale(coverAspectRatio)
+    val coverContentScale = homeCoverContentScale(coverAspectRatio)
+    val coverBackdrop = homeCoverBackdrop(coverAspectRatio)
     val useLowQualityCover = isDataSaverActive && preferLowQualityCover
-    val coverSource = remember(video.bvid, video.id, video.cid, video.title, video.pic, useLowQualityCover, coverRequestSpec) {
+    val coverSource = remember(video.bvid, video.id, video.cid, video.title, video.pic, video.pic43, useLowQualityCover, coverRequestSpec) {
         resolveHomeCoverImageSource(
             video = video,
             useLowQualityCover = useLowQualityCover,
             requestSpec = coverRequestSpec,
-            coverAspectRatio = coverAspectRatio,
         )
     }
     val coverUrl = coverSource.url
@@ -568,16 +569,14 @@ internal fun StoryVideoCard(
                 .clip(coverShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant) // 封面占位色
         ) {
-            // 封面比例由首页卡片样式统一配置。
-            PageAwareAsyncImage(
+            // 封面比例由首页卡片样式统一配置；4:3 档完整显示并用主题背景色补齐留白。
+            HomeCardCoverImage(
                 model = coverImageRequest,
-                dimInDarkTheme = true,
                 loadingAllowed = LocalHomeCardCoverLoadingAllowed.current
                     ?: LocalPageImageLoadingAllowed.current,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 contentScale = coverContentScale,
+                backdrop = coverBackdrop,
             )
 
             Box(

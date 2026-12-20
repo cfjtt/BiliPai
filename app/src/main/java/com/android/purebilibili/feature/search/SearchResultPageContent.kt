@@ -438,14 +438,18 @@ internal fun SearchResultPageContent(
                     spacingDp = searchGridCardLayout.itemSpacingDp.toFloat(),
                     fixedColumnCount = effectiveSearchGridColumns,
                 )
+                val searchCoverDisplayStrategy =
+                    com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy.current
                 val searchCoverRequestSpec = remember(
                     searchCardWidthDp, density.density, searchGridCardLayout.coverAspectRatio,
+                    searchCoverDisplayStrategy,
                 ) {
                     resolveHomeCoverRequestSpec(
                         cardWidthDp = searchCardWidthDp,
                         density = density.density,
                         useLowQualityCover = false,
                         coverAspectRatio = searchGridCardLayout.coverAspectRatio,
+                        strategy = searchCoverDisplayStrategy,
                     )
                 }
                 val creatorRelatedCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()

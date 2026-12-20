@@ -273,7 +273,7 @@ internal fun PersonalMediaCardSkeleton(
             coverContent = {
                 ContentSkeletonBlock(
                     color = color,
-                    shape = AppShapes.mediaCover(),
+                    shape = AppShapes.mediaCardShape(),
                     modifier = Modifier.fillMaxSize(),
                 )
             },

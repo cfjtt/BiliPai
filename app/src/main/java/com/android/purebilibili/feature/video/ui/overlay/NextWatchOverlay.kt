@@ -193,7 +193,7 @@ private fun NextWatchCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PageAwareAsyncImage(model = suggestion.cover, contentDescription = null,
-                    contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp, 36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
+                    contentScale = ContentScale.Fit, modifier = Modifier.size(56.dp, 36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)))
                 Column(modifier = Modifier.weight(1f)) {
                     AppText(text = suggestion.label, color = content,
                         style = MaterialTheme.typography.labelSmall, maxLines = 1, tapToCopyEnabled = false)

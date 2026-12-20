@@ -1,11 +1,12 @@
 package com.android.purebilibili.feature.home
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import com.android.purebilibili.core.ui.AppShapes
 
 internal fun resolveHomeSkeletonCoverShape(cornerRadius: Dp): Shape {
-    return AppShapes.topRounded(cornerRadius)
+    return RoundedCornerShape(cornerRadius)
 }
 
 internal fun resolveHomeSkeletonInfoShape(cornerRadius: Dp): Shape {

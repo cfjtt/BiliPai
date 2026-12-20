@@ -5116,9 +5116,10 @@ private fun SpaceHomeVideoCard(
     )
     val cardBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
-    val stationaryCoverUrl = remember(video.pic) {
-        FormatUtils.buildSizedImageUrl(video.pic, width = 640, height = 360)
-    }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        video.pic,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -5239,7 +5240,7 @@ private fun SpaceHomeVideoCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = null,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(coverAspectRatio)
@@ -5384,9 +5385,10 @@ private fun SpaceAggregateMediaCard(
     )
     val cardBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
-    val stationaryCoverUrl = remember(item.cover) {
-        FormatUtils.buildSizedImageUrl(item.cover, width = 640, height = 360)
-    }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        item.cover,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -5398,7 +5400,7 @@ private fun SpaceAggregateMediaCard(
     val durationText = remember(item.length, item.duration) {
         resolveSpaceAggregateVideoLength(item)
     }
-    val coverShape = AppShapes.mediaCover()
+    val coverShape = AppShapes.mediaCardShape()
     val cardCornerRadiusDp = AppShapes.containerCornerDp(ContainerLevel.Card).value.roundToInt()
     val coverModifier = Modifier.spaceVideoCoverSharedBounds(
         sharedTransitionKey = sharedTransitionKey,
@@ -5479,7 +5481,7 @@ private fun SpaceAggregateMediaCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -5538,7 +5540,7 @@ private fun SpaceAggregatePosterCard(
                 dimInDarkTheme = true,
                 model = coverRequest,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -5751,9 +5753,10 @@ private fun SpaceArchiveListItemRow(
     }
     val densityValue = density.density
     val sourceRoute = LocalVideoCardSharedElementSourceRoute.current
-    val stationaryCoverUrl = remember(cover) {
-        FormatUtils.buildSizedImageUrl(cover, width = 560, height = 350)
-    }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        cover,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -5871,7 +5874,7 @@ private fun SpaceArchiveListItemRow(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = null,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                     com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize()
@@ -5996,7 +5999,7 @@ private fun SpaceAudioListItem(
                 dimInDarkTheme = true,
                 model = coverRequest,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -6131,7 +6134,7 @@ private fun SpaceBangumiCard(
                 dimInDarkTheme = true,
                 model = coverRequest,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -6178,7 +6181,7 @@ private fun SpaceCheeseCard(
                 modifier = Modifier
                     .width(116.dp)
                     .height(72.dp)
-                    .clip(AppShapes.mediaCover())
+                    .clip(AppShapes.mediaCardShape())
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 val coverContext = LocalContext.current
@@ -6193,7 +6196,7 @@ private fun SpaceCheeseCard(
                     dimInDarkTheme = true,
                     model = coverRequest,
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
                 if (!item.marks.isNullOrEmpty()) {
@@ -6279,7 +6282,7 @@ private fun SpaceCheeseSkeletonItem(
                 modifier = Modifier
                     .width(116.dp)
                     .height(72.dp),
-                shape = AppShapes.mediaCover(),
+                shape = AppShapes.mediaCardShape(),
                 color = blockColor,
             )
             Column(
@@ -6363,7 +6366,7 @@ private fun SpaceCollectionSummaryCard(
                     dimInDarkTheme = true,
                     model = coverRequest,
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -6446,7 +6449,7 @@ private fun SpaceCollectionWithPreviewCard(
                         dimInDarkTheme = true,
                         model = coverRequest,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -6497,7 +6500,7 @@ private fun SpaceCollectionWithPreviewCard(
                                 dimInDarkTheme = true,
                                 model = previewRequest,
                                 contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(70.dp)

@@ -95,6 +95,7 @@ internal fun BottomBarFloatingSegmentedControl(
     pagerTargetPositionProvider: (() -> Float)? = null,
     isPagerNavigatingProvider: (() -> Boolean)? = null,
     itemContent: (@Composable ColumnScope.(index: Int, label: String, selected: Boolean) -> Unit)? = null,
+    liquidGlassEnabledOverride: Boolean? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -105,7 +106,8 @@ internal fun BottomBarFloatingSegmentedControl(
         storedLiquidGlassEnabled = false, // Legacy independent toggle is intentionally ignored.
         liquidGlassEffectsEnabled = liquidGlassEffectsEnabled,
         supportsIndependentLiquidGlass = false,
-        androidNativeLiquidGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled,
+        androidNativeLiquidGlassEnabled = liquidGlassEnabledOverride
+            ?: com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled,
     )
     val liquidGlassTuning = liquidGlassTuningOverride ?: renderConfig.tuning
     // The app theme can be forced independently from the system theme. Derive chrome tone from

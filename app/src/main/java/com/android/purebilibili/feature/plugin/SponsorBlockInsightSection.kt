@@ -612,7 +612,7 @@ private fun SponsorBlockCompactRecordRow(record: SponsorBlockSkipRecord) {
                 .crossfade(true)
                 .build(),
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .width(96.dp)
                 .height(60.dp)

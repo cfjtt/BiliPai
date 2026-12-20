@@ -455,6 +455,7 @@ internal object SettingsShareRegistry {
                 SettingsShareSection.APPEARANCE
             ),
             IntShareablePreferenceDefinition(KEY_HOME_FEED_CARD_STYLE, SettingsShareSection.APPEARANCE),
+            IntShareablePreferenceDefinition(KEY_HOME_COVER_DISPLAY_STRATEGY, SettingsShareSection.APPEARANCE),
             IntShareablePreferenceDefinition(KEY_SINGLE_COLUMN_CARD_STYLE, SettingsShareSection.APPEARANCE),
             BooleanShareablePreferenceDefinition(KEY_HOME_HERO_CAROUSEL_ENABLED, SettingsShareSection.APPEARANCE),
             BooleanShareablePreferenceDefinition(KEY_HOME_HERO_CAROUSEL_AUTOPLAY_ENABLED, SettingsShareSection.APPEARANCE),
@@ -993,7 +994,7 @@ internal object SettingsShareRegistry {
                     preferences[KEY_FEED_API_TYPE] = deriveLegacyFeedApiType(resolved).value
                 }
                 KEY_FEED_API_TYPE.name in appliedKeys -> {
-                    val legacy = FeedApiType.fromValue(preferences[KEY_FEED_API_TYPE] ?: FeedApiType.WEB.value)
+                    val legacy = FeedApiType.fromValue(preferences[KEY_FEED_API_TYPE] ?: FeedApiType.MOBILE.value)
                     val resolved = resolveFeedSourcesFromLegacyType(legacy)
                     preferences[KEY_FEED_SOURCES] = encodeFeedSources(resolved)
                     preferences[KEY_FEED_API_TYPE] = deriveLegacyFeedApiType(resolved).value

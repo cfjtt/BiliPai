@@ -139,7 +139,7 @@ internal fun FavoriteFolderEditorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(FAVORITE_COVER_ASPECT_RATIO)
-                            .clip(AppShapes.mediaCover()),
+                            .clip(AppShapes.mediaCardShape()),
                     )
                 }
                 Row(
@@ -271,7 +271,7 @@ private fun FavoriteCoverCropDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(FAVORITE_COVER_ASPECT_RATIO)
-                        .clip(AppShapes.mediaCover())
+                        .clip(AppShapes.mediaCardShape())
                         .background(Color.Black)
                         .clipToBounds()
                         .onSizeChanged { size ->

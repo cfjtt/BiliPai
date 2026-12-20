@@ -17,6 +17,7 @@ import com.android.purebilibili.core.ui.MediaContrastPalette
 
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 import com.android.purebilibili.R
 
@@ -89,9 +90,15 @@ import com.android.purebilibili.data.model.response.ArchiveMajor
 import androidx.compose.ui.res.stringResource
 
 /**
+ * 动态页单列视频大卡片固定 16:9：与 B 站视频封面源图比例一致，可完整展示不裁切；
+ * 不随「卡片封面比例」设置变化（该设置面向多列网格/直播等小卡片）。
+ */
+internal const val DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO = 16f / 9f
+
+/**
  * 对齐 BiliPai 的动态视频呈现：
  * 1. 手机和平板都保持纵向视频卡
- * 2. 封面使用 16:10 比例
+ * 2. 封面使用 16:9 比例（完整展示 16:9 视频封面）
  * 3. 统计信息压到封面渐变层，正文只保留标题信息
  */
 @Composable
@@ -107,7 +114,12 @@ fun VideoCardLarge(
     sourceIdentity: String = archive.bvid,
 ) {
     val context = LocalContext.current
-    val coverUrl = remember(archive.cover) { normalizeDynamicCoverUrl(archive.cover) }
+    val coverAspectRatio = DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO
+    val coverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        normalizeDynamicCoverUrl(archive.cover),
+        coverAspectRatio,
+        widthFraction = 1f,
+    )
     val sponsorBadge = rememberSponsorFeedBadgeLabel(archive.bvid)
     val collectionBadge = if (isCollection) stringResource(R.string.w11_collection) else null
     val resolvedCornerBadgeText = listOfNotNull(cornerBadgeText, collectionBadge, sponsorBadge)
@@ -226,19 +238,21 @@ fun VideoCardLarge(
             clickToPlayEnabled = autoPlayOnOpenEnabled
         )
     }
+    val mediaCardCornerDp = AppShapes.mediaCardCornerDp()
     val sharedTransitionVisualSpec = remember(
         sourceRoute,
         videoSharedPlaybackIntent,
         transitionAdaptiveInfo,
+        mediaCardCornerDp,
     ) {
         resolveVideoSharedTransitionVisualSpec(
             sourceRoute = sourceRoute,
-            sourceCornerDp = 10,
+            sourceCornerDp = mediaCardCornerDp.value.roundToInt(),
             playbackIntent = videoSharedPlaybackIntent,
             adaptiveInfo = transitionAdaptiveInfo,
         )
     }
-    val coverShape = RoundedCornerShape(sharedTransitionVisualSpec.sourceCornerDp.dp)
+    val coverShape = AppShapes.customContainer(mediaCardCornerDp)
     val useCardShellSharedBounds = shouldUseVideoCardShellSharedBounds(
         sourceRoute = sourceRoute,
         transitionEnabled = sharedElementReady
@@ -304,7 +318,7 @@ private fun VideoCardLargeCover(
     overlayModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
-    val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val coverAspectRatio = DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -316,11 +330,13 @@ private fun VideoCardLargeCover(
             TextStyle(shadow = resolveVideoCardCoverOverlayTextShadow())
         }
         if (coverUrl.isNotEmpty()) {
-            PageAwareAsyncImage(
+            val coverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio)
+            val coverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(coverAspectRatio)
+            com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
                 model = coverRequest,
-                contentDescription = null,
+                contentScale = coverContentScale,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio)
+                backdrop = coverBackdrop,
             )
         }
 

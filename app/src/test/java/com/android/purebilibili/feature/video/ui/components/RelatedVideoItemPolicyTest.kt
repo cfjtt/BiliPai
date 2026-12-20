@@ -102,16 +102,15 @@ class RelatedVideoItemPolicyTest {
 
     @Test
     fun `related video return media keeps the rounded cover clip through handoff`() {
-        val source = File(
-            "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"
+        val layoutSource = File(
+            "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnMediaLayout.kt"
+        ).readText()
+        val hostSource = File(
+            "src/main/java/com/android/purebilibili/feature/video/screen/LargeScreenVideoPlayerTransitionHost.kt"
         ).readText()
 
-        assertTrue(source.contains("val returnMediaClipShape = AppShapes.mediaCover()"))
-        assertTrue(
-            Regex("videoDetailReturnMediaLayout\\([\\s\\S]*?clipShape = returnMediaClipShape")
-                .findAll(source)
-                .count() >= 2
-        )
+        assertTrue(layoutSource.contains("AppShapes.mediaCardCornerDp()"))
+        assertTrue(hostSource.contains("AppShapes.mediaCardCornerDp()"))
     }
 
     @Test

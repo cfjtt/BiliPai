@@ -879,13 +879,12 @@ fun SearchScreen(
     }
     val nativeMiuixGrid = com.android.purebilibili.core.ui.isMiuixNonGlassEnabled()
     val cardLayout = remember(
-        homeFeedCardStyle,
         nativeMiuixGrid,
         videoGridColumns,
         windowSizeClass.widthSizeClass,
     ) {
         resolveHomeFeedCardLayout(
-            style = homeFeedCardStyle,
+            style = HomeFeedCardStyle.BILIPAI,
             gridColumns = videoGridColumns,
             widthSizeClass = windowSizeClass.widthSizeClass,
             nativeMiuix = nativeMiuixGrid,
@@ -1779,7 +1778,7 @@ fun SearchScreen(
                                         videoCardAppearance = videoCardAppearance,
                                         genericResultCardAppearance = genericResultCardAppearance,
                                         showOnlineCount = showOnlineCount,
-                                        homeFeedCardStyle = homeFeedCardStyle,
+                                        homeFeedCardStyle = HomeFeedCardStyle.BILIPAI,
                                         homeSettings = homeSettings,
                                         videoGridColumns = videoGridColumns,
                                         cardLayout = cardLayout,
@@ -3113,9 +3112,10 @@ fun SearchResultCard(
 ) {
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
     val useMiuixPresentation = LocalAppUiStyle.current == AppUiStyle.MIUIX
-    val coverUrl = remember(video.bvid) {
-        FormatUtils.fixImageUrl(if (video.pic.startsWith("//")) "https:${video.pic}" else video.pic)
-    }
+    val coverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        if (video.pic.startsWith("//")) "https:${video.pic}" else video.pic,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
 
     Column(
         modifier = Modifier
@@ -3138,7 +3138,7 @@ fun SearchResultCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(searchCoverAspectRatio)
-                .clip(AppShapes.mediaCover())
+                .clip(AppShapes.mediaCardShape())
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             PageAwareAsyncImage(
@@ -3146,7 +3146,7 @@ fun SearchResultCard(
                 model = coverRequest,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(searchCoverAspectRatio)
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(searchCoverAspectRatio)
             )
 
             // 底部渐变
@@ -3492,7 +3492,7 @@ internal fun BangumiSearchResultCard(
                     .height(110.dp)
                     .clip(AppShapes.container(ContainerLevel.Chip))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             Spacer(modifier = Modifier.width(AppSpacingTokens.Medium))
@@ -3610,7 +3610,7 @@ internal fun SearchActivityResultCard(
                     PageAwareAsyncImage(
                         model = item.cover,
                         contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (item.status == 1) {
@@ -3812,7 +3812,7 @@ internal fun LiveSearchResultCard(
                         .height(68.dp)
                         .clip(AppShapes.container(ContainerLevel.Chip))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
                 // 直播状态标签
                 if (item.live_status == 1) {
@@ -4092,7 +4092,7 @@ internal fun TopicSearchResultCard(
                     .size(64.dp)
                     .clip(AppShapes.container(ContainerLevel.Chip))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(AppSpacingTokens.Medium))
             Column(modifier = Modifier.weight(1f)) {
@@ -4166,7 +4166,7 @@ internal fun PhotoSearchResultCard(
                     .size(width = 104.dp, height = 72.dp)
                     .clip(AppShapes.container(ContainerLevel.Chip))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(AppSpacingTokens.Medium))
             Column(modifier = Modifier.weight(1f)) {
@@ -4299,7 +4299,7 @@ internal fun ArticleSearchResultCard(
                         dimInDarkTheme = true,
                         model = articleCoverRequest,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 },

@@ -72,6 +72,7 @@ import com.android.purebilibili.core.store.BackToTopSettingsStore
 import com.android.purebilibili.core.store.DEFAULT_BACK_TO_TOP_BUTTON_ENABLED
 import com.android.purebilibili.core.store.HomeDurationStyle
 import com.android.purebilibili.core.store.HomeFeedCardWidthPreset
+import com.android.purebilibili.core.store.HomeCoverDisplayStrategy
 import com.android.purebilibili.core.store.HomeFeedCardStyle
 import com.android.purebilibili.core.store.SingleColumnCardStyle
 import com.android.purebilibili.core.store.HomeWallpaperEffectMode
@@ -504,6 +505,7 @@ private fun AppearanceSettingsContent(
     }
     val homeDurationStyle = homeConfiguration.homeDurationStyle
     val homeFeedCardStyle = homeConfiguration.homeFeedCardStyle
+    val homeCoverDisplayStrategy = homeConfiguration.homeCoverDisplayStrategy
     val homeHeroCarouselEnabled = homeConfiguration.homeHeroCarouselEnabled
     val homeHeroCarouselAutoplayEnabled = homeConfiguration.homeHeroCarouselAutoplayEnabled
     val storedThemeRoleOverrides = themeConfiguration.themeRoleOverrides
@@ -1840,7 +1842,7 @@ private fun AppearanceSettingsContent(
                                     homeConfiguration, previewWindow.resolve(windowSizeClass), nativeMiuix = false,
                                 ).columns,
                             )
-                            SettingsDetail.Cards -> homeFeedCardStyle.label
+                            SettingsDetail.Cards -> "${homeFeedCardStyle.label} · ${homeCoverDisplayStrategy.label}"
                             else -> null
                         }
                     }
@@ -2064,6 +2066,29 @@ private fun AppearanceSettingsContent(
                             onSelectionChange = {
                                 scope.launch {
                                     SettingsManager.setHomeFeedCardStyle(context, it)
+                                }
+                            }
+                        )
+                    }
+
+                    AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                    SettingsItemAnchor("appearance.home_cover_display_strategy") {
+                        SettingsSingleChoicePreference(
+                            icon = rememberSettingsSemanticIcon(SettingsIconRole.CARD_COVER_RATIO),
+                            title = context.getString(R.string.home_settings_cover_strategy_title),
+                            subtitle = homeCoverDisplayStrategy.subtitle +
+                                context.getString(R.string.home_settings_cover_strategy_global_scope),
+                            options = HomeCoverDisplayStrategy.displayOrder.map {
+                                AppSegmentOption(
+                                    value = it,
+                                    label = it.label,
+                                    description = it.subtitle,
+                                )
+                            },
+                            selectedValue = homeCoverDisplayStrategy,
+                            onSelectionChange = {
+                                scope.launch {
+                                    SettingsManager.setHomeCoverDisplayStrategy(context, it)
                                 }
                             }
                         )

@@ -151,7 +151,7 @@ fun PlayHistorySheet(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop
+                                contentScale = ContentScale.Fit
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {

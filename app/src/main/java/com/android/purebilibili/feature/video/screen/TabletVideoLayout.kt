@@ -1855,9 +1855,9 @@ private fun TabletCollectionPane(
                 ) {
                     PageAwareAsyncImage(
                         colorFilter = rememberContentImageDimFilter(),
-                        model = com.android.purebilibili.core.util.FormatUtils.fixImageUrl(episode.arc?.pic.orEmpty()),
+                        model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(episode.arc?.pic.orEmpty(), coverAspectRatio),
                         contentDescription = episode.title,
-                        contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                        contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                         modifier = Modifier.fillMaxSize()
                     )
                     com.android.purebilibili.feature.video.ui.components.CollectionAccessBadge(
@@ -2481,9 +2481,9 @@ private fun TabletIntroRelatedSection(
                         ) {
                             PageAwareAsyncImage(
                                 colorFilter = rememberContentImageDimFilter(),
-                                model = com.android.purebilibili.core.util.FormatUtils.fixImageUrl(video.pic),
+                                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(video.pic, coverAspectRatio),
                                 contentDescription = null,
-                                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                                 modifier = Modifier.fillMaxSize(),
                             )
                             com.android.purebilibili.core.ui.components.VideoStatusBadges(
@@ -2585,11 +2585,9 @@ private fun TabletIntroCollectionStrip(
                         ) {
                             PageAwareAsyncImage(
                                 colorFilter = rememberContentImageDimFilter(),
-                                model = com.android.purebilibili.core.util.FormatUtils.fixImageUrl(
-                                    episode.arc?.pic.orEmpty(),
-                                ),
+                                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(episode.arc?.pic.orEmpty(), coverAspectRatio),
                                 contentDescription = episode.title,
-                                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                                 modifier = Modifier.fillMaxSize(),
                             )
                             com.android.purebilibili.feature.video.ui.components.CollectionAccessBadge(

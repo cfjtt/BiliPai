@@ -320,7 +320,7 @@ private fun BangumiEpisodeTile(
                         model = FormatUtils.fixImageUrl(episode.cover),
                         contentDescription = null,
                         modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     if (episode.badge.isNotBlank()) {
                         BangumiBadge(

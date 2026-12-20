@@ -110,7 +110,10 @@ internal fun FavoritePersonalCard(
             viewAt = item.view_at,
         )
     }
-    val stationaryCoverUrl = remember(item.pic) { FormatUtils.fixImageUrl(item.pic) }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        item.pic,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -228,7 +231,7 @@ internal fun FavoritePersonalCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = item.title,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                     com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),

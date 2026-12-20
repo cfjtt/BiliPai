@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -30,9 +32,11 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
 import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView
 import com.android.purebilibili.core.ui.transition.LocalVideoCardTransitionBackgroundState
 import com.android.purebilibili.core.ui.transition.VideoCardTransitionBackgroundPhase
@@ -56,6 +60,8 @@ import com.android.purebilibili.feature.video.ui.overlay.LocalVideoMiniPlayerMot
 import com.android.purebilibili.feature.video.ui.overlay.LocalVideoWindowReturnCapture
 import com.android.purebilibili.feature.video.viewmodel.VideoPlaybackUiState
 import com.android.purebilibili.plugin.sdk.Anime4KConfig
+
+/** 视频画面四角圆角：与首页封面统一使用 [com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp]。 */
 
 @Stable
 internal class VideoPlayerOutputStageParams(
@@ -235,9 +241,17 @@ internal fun VideoPlayerOutputStage(
         // Avoid BoxWithConstraints (SubcomposeLayout) around AndroidView: moving VideoPlayerSection
         // via movableContentOf deactivates SubcomposeLayout with NoOpSlotReusePolicy, which triggers
         // AndroidView.onRelease (detaching player) + factory rebuild instead of onReset reuse.
+        val videoCornerRadius = AppShapes.mediaCardCornerDp()
         Box(
             modifier = params.playerContentModifier
                 .clipToBounds()
+                .then(
+                    if (!params.isInPipMode) {
+                        Modifier.clip(RoundedCornerShape(videoCornerRadius))
+                    } else {
+                        Modifier
+                    }
+                )
                 .onSizeChanged { containerViewportSize = it }
                 .then(if (params.pageGlassSupported) params.pageBackdropCapture.videoModifier else Modifier)
                 // Fade the entire video plane, including its black backing. Fading only

@@ -336,7 +336,7 @@ fun EpisodeChip(
                 model = FormatUtils.fixImageUrl(episode.cover),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             // 渐变遮罩

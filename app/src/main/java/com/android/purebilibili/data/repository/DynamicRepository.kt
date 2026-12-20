@@ -6,6 +6,8 @@ import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.OPUS_DETAIL_FEATURES
 import com.android.purebilibili.core.network.WbiUtils
 import com.android.purebilibili.core.store.AccountSessionIdentity
+import com.android.purebilibili.core.store.HomeFeedCardStyle
+import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.util.Logger
 import com.android.purebilibili.data.model.response.DynamicFeedResponse
@@ -17,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import com.android.purebilibili.R
 import com.android.purebilibili.core.util.localizedString
@@ -206,6 +209,46 @@ object DynamicRepository {
         }
     }
 
+    /** 4:3 档（OFFICIAL）时关注流/动态页与首页推荐一致走官方 Android App 参数。 */
+    private suspend fun shouldUseOfficialAppDynamicParams(): Boolean {
+        val context = NetworkModule.appContext ?: return false
+        return runCatching {
+            SettingsManager.getHomeFeedCardStyle(context).first() == HomeFeedCardStyle.OFFICIAL
+        }.getOrDefault(false)
+    }
+
+    private suspend fun requestDynamicFeedPage(
+        type: String,
+        offset: String,
+        updateBaseline: String,
+    ): DynamicFeedResponse {
+        if (shouldUseOfficialAppDynamicParams()) {
+            try {
+                TokenManager.awaitRestore()
+                val token = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }
+                val params = buildOfficialDynamicFeedParams(
+                    type = type,
+                    offset = offset,
+                    updateBaseline = updateBaseline,
+                    accessToken = token,
+                    platform = TokenManager.accessTokenPlatformCache,
+                )
+                val appResponse = NetworkModule.dynamicApi.getDynamicFeedSigned(params)
+                if (appResponse.code == 0) return appResponse
+                Logger.w("DynamicRepository", "官方 App 动态参数返回 ${appResponse.code}，回退网页请求")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("DynamicRepository", "官方 App 动态请求失败，回退网页请求: ${e.message}")
+            }
+        }
+        return NetworkModule.dynamicApi.getDynamicFeed(
+            type = type,
+            offset = offset,
+            updateBaseline = updateBaseline,
+        )
+    }
+
     /** 无共享游标的页面请求；列表的继续加载与失败重试由调用方拥有。 */
     internal suspend fun loadDynamicPage(
         type: String = "all",
@@ -233,10 +276,10 @@ object DynamicRepository {
                             params = buildSelectedUserDynamicFeedParams(hostMid, previousOffset)
                         )
                     } else {
-                        NetworkModule.dynamicApi.getDynamicFeed(
+                        requestDynamicFeedPage(
                             type = type,
                             offset = previousOffset,
-                            updateBaseline = updateBaseline.takeIf { useBaseline && pagesFetched == 0 }.orEmpty()
+                            updateBaseline = updateBaseline.takeIf { useBaseline && pagesFetched == 0 }.orEmpty(),
                         )
                     }
                 }.getOrThrow()
@@ -553,10 +596,10 @@ object DynamicRepository {
             }
             val response = fetchDynamicFeedPageWithRetry {
                 ensureCurrentAccount(account.identity)
-                NetworkModule.dynamicApi.getDynamicFeed(
+                requestDynamicFeedPage(
                     type = type,
                     offset = "",
-                    updateBaseline = updateBaseline
+                    updateBaseline = updateBaseline,
                 )
             }.getOrElse { error ->
                 if (error is CancellationException) throw error

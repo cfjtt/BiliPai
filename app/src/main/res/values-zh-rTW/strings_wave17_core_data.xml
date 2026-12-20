@@ -385,10 +385,10 @@
     <string name="w17_lg_pres_ios26">iOS 26 玻璃</string>
     <string name="w17_lg_pres_ios26_d">厚邊折射＋頂光高亮環，無色散</string>
     <string name="w17_feed_web_d">使用 B 站網頁端推薦內容</string>
-    <string name="w17_feed_mob_d">使用手機端推薦（無憑證時匿名請求，不可用時回退網頁端）</string>
+    <string name="w17_feed_mob_d">使用 B 站官方 Android 用戶端推薦介面（app.bilibili.com/x/v2/feed/index）；無憑證時匿名請求，不可用時回退網頁端</string>
     <string name="w17_feed_mix_d">合併網頁端與行動端推薦；無行動憑證時僅用網頁端</string>
     <string name="w17_feed_src_web_d">使用網頁端首頁推薦介面</string>
-    <string name="w17_feed_src_mob_d">使用手機端推薦介面（無憑證時允許匿名推薦）</string>
+    <string name="w17_feed_src_mob_d">使用 B 站官方 Android 用戶端推薦介面（app.bilibili.com/x/v2/feed/index），缺少行動端登入憑證時允許匿名推薦</string>
     <string name="w17_feed_src_pc_d">使用官方 Windows 用戶端推薦參數，每次約 30 筆</string>
     <string name="w17_upd_stable_d">僅檢查正式版</string>
     <string name="w17_upd_beta_d">同時檢查測試版與預發佈版本</string>

@@ -32,7 +32,7 @@ internal fun SettingsManager.FeedSource.toHomeFeedSource(): HomeFeedSource = whe
 }
 
 internal fun List<SettingsManager.FeedSource>.toHomeFeedSources(): List<HomeFeedSource> =
-    map { it.toHomeFeedSource() }.distinct().ifEmpty { listOf(HomeFeedSource.WEB) }
+    map { it.toHomeFeedSource() }.distinct().ifEmpty { listOf(HomeFeedSource.MOBILE) }
 
 internal const val HOME_DESKTOP_FEED_DEFAULT_PAGE_SIZE = 30
 
@@ -116,8 +116,19 @@ internal const val HOME_FEED_FLUSH_PULL_DOWN = 6
 /** 上滑加载更多。 */
 internal const val HOME_FEED_FLUSH_PULL_UP = 8
 
+/**
+ * App 推荐接口的 column 参数同时决定服务端下发的封面资产：
+ * - column=1 返回 16:9 大图（large_cover_single_v9），给 16:9 / 16:10 档使用；
+ * - column=2 返回服务端重构图后的 4:3 封面（small_cover_v2），给 4:3 档使用。
+ * 服务端偶发仍下发 16:9/16:10 原图，客户端再叠加 CDN 居中裁切兜底。
+ */
+internal fun mobileFeedCoverColumn(style: HomeFeedCardStyle): Int = when (style) {
+    HomeFeedCardStyle.CURRENT, HomeFeedCardStyle.BILIPAI -> 1
+    HomeFeedCardStyle.OFFICIAL -> 2
+}
+
 internal fun usesWideMobileRecommendationCovers(style: HomeFeedCardStyle): Boolean =
-    style != HomeFeedCardStyle.OFFICIAL
+    mobileFeedCoverColumn(style) == 1
 
 // The mobile feed selects the cover asset independently of the client's grid column count.
 internal fun mobileFeedCoverColumn(wideMobileCovers: Boolean): Int =
@@ -193,6 +204,74 @@ internal fun buildSignedHomeHdCredentialFeedParams(
         .mapValues { (_, value) -> AppSignUtils.percentEncode(value) }
 }
 
+/**
+ * 手机端请求使用 B 站官方 Android 客户端推荐接口（app.bilibili.com/x/v2/feed/index）的参数。
+ * 以官方 8.43.0（build 8430300）抓包参数为基准，签名密钥必须与颁发当前凭证的 appkey 一致。
+ */
+internal const val OFFICIAL_ANDROID_APP_BUILD = "8430300"
+
+private fun buildOfficialAndroidFeedParams(
+    idx: Int,
+    accessToken: String?,
+    columns: Int,
+    flush: Int,
+    timestampSec: Long,
+    loginEvent: Int,
+): MutableMap<String, String> {
+    val deviceName = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "android"
+    return buildMap {
+        put("idx", idx.toString())
+        put("pull", if (flush == HOME_FEED_FLUSH_PULL_UP) "false" else "true")
+        put("flush", flush.toString())
+        put("column", columns.coerceIn(1, MAX_HOME_FEED_REQUEST_COLUMNS).toString())
+        put("autoplay_card", "11")
+        if (accessToken != null) put("access_key", accessToken)
+        put("ts", timestampSec.toString())
+        put("mobi_app", "android")
+        put("device", "android")
+        put("build", OFFICIAL_ANDROID_APP_BUILD)
+        put("platform", "android")
+        put("c_locale", "zh-Hans_CN")
+        put("s_locale", "zh-Hans_CN")
+        put("channel", "master")
+        put("client_attr", "0")
+        put("disable_rcmd", "0")
+        put("fnval", "16848")
+        put("fnver", "0")
+        put("force_host", "0")
+        put("fourk", "1")
+        put("old_pegasus", "1")
+        put("player_net", "1")
+        put("qn", "32")
+        put("qn_policy", "1")
+        put("recsys_mode", "0")
+        put("auto_refresh_state", "1")
+        put("autoplay_timestamp", "0")
+        put("banner_hash", "")
+        put("column_timestamp", timestampSec.toString())
+        put("interest_result", "")
+        put("interest_id", "0")
+        put("splash_ids", "")
+        put("splash_creative_id", "0")
+        put("interest_pos_ids", "")
+        put("cny_info", "")
+        put("clipboard_video_id", "")
+        put("clipboard_unique_k", "")
+        put("inline_sound", "1")
+        put("inline_sound_cold_state", "2")
+        put("inline_danmu", "2")
+        put("video_mode", "0")
+        put("volume_balance", "0")
+        put("network", "wifi")
+        put("device_name", deviceName)
+        put("device_type", "0")
+        put("login_event", loginEvent.toString())
+        put("open_event", "")
+        put("guidance", "0")
+        put("https_url_req", "0")
+    }.toMutableMap()
+}
+
 /** 手机端请求保留独立参数；签名必须使用颁发当前凭证的密钥。 */
 internal fun buildSignedHomePhoneFeedParams(
     idx: Int,
@@ -207,24 +286,60 @@ internal fun buildSignedHomePhoneFeedParams(
     require(platform == TokenManager.ACCESS_TOKEN_PLATFORM_TV ||
         platform == TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID) { localizedString(R.string.w17_home_mob_unauth, "当前授权不支持手机端推荐") }
     val android = platform == TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID
-    val windowSizeType = resolveFeedWindowSizeType(columns)
-    val params = buildMap {
-        put("idx", idx.toString())
-        put("pull", if (flush == HOME_FEED_FLUSH_PULL_UP) "false" else "true")
-        put("flush", flush.toString())
-        put("column", columns.coerceIn(1, MAX_HOME_FEED_REQUEST_COLUMNS).toString())
-        put("window_size_type", windowSizeType.toString())
-        put("raw_window_size_type", windowSizeType.toString())
-        put("autoplay_card", "11")
-        put("access_key", accessToken)
-        put("appkey", if (android) AppSignUtils.ANDROID_APP_KEY else AppSignUtils.TV_APP_KEY)
-        put("ts", timestampSec.toString())
-        put("mobi_app", "android")
-        put("device", "android")
-        put("build", "8130300")
-        putHomeFeedOfficialParams(guidance = "1", httpsUrlReq = "1")
-    }
+    val params = buildOfficialAndroidFeedParams(
+        idx = idx,
+        accessToken = accessToken,
+        columns = columns,
+        flush = flush,
+        timestampSec = timestampSec,
+        loginEvent = 0,
+    )
+    params["appkey"] = if (android) AppSignUtils.ANDROID_APP_KEY else AppSignUtils.TV_APP_KEY
     return if (android) AppSignUtils.signForAndroidApi(params) else AppSignUtils.signForTvLogin(params)
+}
+
+/**
+ * 4:3 比例（手机双列 column=2）时的 HD 凭证请求：参数完全采用官方 Android 手机 App 的推荐参数，
+ * 让服务端按手机双列下发 4:3 封面原图；appkey/签名仍使用颁发当前 HD 凭证的 HD 密钥。
+ */
+internal fun buildSignedHomeHdCredentialOfficialPhoneFeedParams(
+    idx: Int,
+    accessToken: String?,
+    columns: Int = DEFAULT_HOME_FEED_COLUMNS,
+    flush: Int = HOME_FEED_FLUSH_DEFAULT,
+    timestampSec: Long = AppSignUtils.getTimestamp(),
+): Map<String, String> {
+    val params = buildOfficialAndroidFeedParams(
+        idx = idx,
+        accessToken = accessToken,
+        columns = columns,
+        flush = flush,
+        timestampSec = timestampSec,
+        loginEvent = if (accessToken != null) 0 else 1,
+    )
+    params["appkey"] = AppSignUtils.ANDROID_HD_APP_KEY
+    return AppSignUtils.signForAndroidHdLogin(params)
+        .mapValues { (_, value) -> AppSignUtils.percentEncode(value) }
+}
+
+/** 未登录时的官方 Android 客户端匿名推荐参数（不带 access_key，login_event=1）。 */
+internal fun buildSignedHomeAnonymousFeedParams(
+    idx: Int,
+    columns: Int = DEFAULT_HOME_FEED_COLUMNS,
+    /** 请求场景：5=首次进入，6=下拉刷新，8=上滑加载更多。 */
+    flush: Int = HOME_FEED_FLUSH_DEFAULT,
+    timestampSec: Long = AppSignUtils.getTimestamp(),
+): Map<String, String> {
+    val params = buildOfficialAndroidFeedParams(
+        idx = idx,
+        accessToken = null,
+        columns = columns,
+        flush = flush,
+        timestampSec = timestampSec,
+        loginEvent = 1,
+    )
+    params["appkey"] = AppSignUtils.ANDROID_APP_KEY
+    return AppSignUtils.signForAndroidApi(params)
 }
 
 internal fun buildHomeDesktopFeedParams(

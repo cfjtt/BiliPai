@@ -39,12 +39,12 @@ internal fun rememberLiveSkeletonLayout(
         with(density) {
             val cells = with(LiveRoomGridCells()) {
                 calculateCrossAxisCellSizes(
-                    availableSize = (width - (metrics.safeSpaceDp * 2).dp).roundToPx(),
-                    spacing = metrics.cardSpaceDp.dp.roundToPx(),
+                    availableSize = (width - (metrics.gridOuterPaddingDp * 2).dp).roundToPx(),
+                    spacing = metrics.gridItemSpacingDp.dp.roundToPx(),
                 )
             }
             val cardHeight = cells.first().toDp().value / metrics.coverAspectRatio + 50f
-            val rows = ceil(height.value / (cardHeight + metrics.cardSpaceDp)).toInt() + 1
+            val rows = ceil(height.value / (cardHeight + metrics.gridVerticalSpacingDp)).toInt() + 1
             LiveSkeletonLayout(cardCount = rows * cells.size)
         }
     }

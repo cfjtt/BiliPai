@@ -1705,7 +1705,7 @@ private fun EpisodeListItem(
                     model = FormatUtils.fixImageUrl(episode.cover),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
 
                 // 单集观看进度条

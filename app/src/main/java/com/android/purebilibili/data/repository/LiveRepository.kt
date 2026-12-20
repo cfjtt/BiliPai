@@ -6,10 +6,14 @@ import com.android.purebilibili.core.network.AccountCookieSession
 import com.android.purebilibili.core.network.AppSignUtils
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.store.AccountSessionIdentity
+import com.android.purebilibili.core.store.HomeFeedCardStyle
+import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.util.Logger
 import com.android.purebilibili.data.model.response.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -575,10 +579,48 @@ object LiveRepository {
         }
     }
 
+    /** 4:3 档（OFFICIAL）时直播列表/分区/关注请求与首页推荐一致走官方 Android App 参数。 */
+    private suspend fun shouldUseOfficialLiveAppParams(): Boolean {
+        val context = NetworkModule.appContext ?: return false
+        return runCatching {
+            SettingsManager.getHomeFeedCardStyle(context).first() == HomeFeedCardStyle.OFFICIAL
+        }.getOrDefault(false)
+    }
+
     /**
      * 获取热门直播列表
      */
     suspend fun getLiveRooms(page: Int = 1): Result<List<LiveRoom>> = withContext(Dispatchers.IO) {
+        if (shouldUseOfficialLiveAppParams()) {
+            val appRooms = try {
+                val appResp = api.getLiveAppSecondList(
+                    buildOfficialLiveSecondListParams(
+                        page = page,
+                        parentAreaId = 0,
+                        areaId = 0,
+                        pageSize = 30,
+                        sortType = "online",
+                        accessToken = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() },
+                        platform = TokenManager.accessTokenPlatformCache,
+                    )
+                )
+                if (appResp.code == 0) {
+                    appResp.data?.list
+                        ?.filter { isUsableLiveFeedRoom(it) }
+                        ?.map { it.toLiveRoom() }
+                        .orEmpty()
+                } else {
+                    Logger.w("LiveRepo", "官方 App 直播列表接口返回 ${appResp.code}，回退网页接口")
+                    emptyList()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("LiveRepo", "官方 App 直播列表请求失败，回退网页接口: ${e.message}")
+                emptyList()
+            }
+            if (appRooms.isNotEmpty()) return@withContext Result.success(appRooms)
+        }
         try {
             val resp = api.getLiveList(page = page)
             // 使用 getAllRooms() 兼容新旧 API 格式
@@ -597,6 +639,24 @@ object LiveRepository {
     }
 
     suspend fun getRecommendedLiveRooms(): Result<List<LiveRoom>> = withContext(Dispatchers.IO) {
+        if (shouldUseOfficialLiveAppParams()) {
+            val appRooms = try {
+                val appResp = api.getLiveFeedIndex(buildLiveAppFeedParams(page = 1, moduleSelect = false))
+                val appData = appResp.data
+                if (appResp.code == 0 && appData != null) {
+                    parseLiveFeedHomeSnapshot(appData).rooms
+                } else {
+                    Logger.w("LiveRepo", "官方 App 直播推荐接口返回 ${appResp.code}，回退网页接口")
+                    emptyList()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("LiveRepo", "官方 App 直播推荐请求失败，回退网页接口: ${e.message}")
+                emptyList()
+            }
+            if (appRooms.isNotEmpty()) return@withContext Result.success(appRooms)
+        }
         try {
             val recommendResp = api.getLiveRecommendList()
             val recommendRooms = if (recommendResp.code == 0) {
@@ -716,16 +776,17 @@ object LiveRepository {
     }
 
     private fun buildLiveAppFeedParams(page: Int, moduleSelect: Boolean): Map<String, String> {
+        val token = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }
+        val platform = TokenManager.accessTokenPlatformCache
         val params = linkedMapOf(
-            "appkey" to AppSignUtils.ANDROID_APP_KEY,
             "actionKey" to "appkey",
-            "build" to "8430300",
-            "version" to "8.43.0",
+            "build" to OFFICIAL_APP_BUILD_NUMBER,
+            "version" to OFFICIAL_APP_VERSION_NAME,
             "c_locale" to "zh_CN",
             "s_locale" to "zh_CN",
             "channel" to "master",
             "device" to "android",
-            "device_name" to "android",
+            "device_name" to officialAndroidAppDeviceName(),
             "device_type" to "0",
             "fnval" to "912",
             "disable_rcmd" to "0",
@@ -735,34 +796,39 @@ object LiveRepository {
             "page" to page.toString(),
             "platform" to "android",
             "scale" to "2",
+            "statistics" to """{"appId":1,"platform":3,"version":"8.43.0","abtest":""}""",
             "ts" to AppSignUtils.getTimestamp().toString(),
         )
-        TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }?.let {
-            params["access_key"] = it
-            params["relation_page"] = "1"
-        }
+        if (token != null) params["relation_page"] = "1"
         if (moduleSelect) params["module_select"] = "1"
-        return AppSignUtils.signForAndroidApi(params)
+        // 按当前凭证平台选 appkey/签名（HD/TV 凭证不能配 Android appkey），未登录走官方 Android 匿名参数。
+        return signOfficialAppParamsEncoded(params, token, platform)
     }
 
     private fun signedLiveBrowseParams(vararg fields: Pair<String, String>): Map<String, String> {
         val params = linkedMapOf(
             "actionKey" to "appkey",
-            "build" to "8430300",
-            "version" to "8.43.0",
+            "build" to OFFICIAL_APP_BUILD_NUMBER,
+            "version" to OFFICIAL_APP_VERSION_NAME,
             "channel" to "master",
             "c_locale" to "zh_CN",
             "s_locale" to "zh_CN",
             "device" to "android",
+            "device_name" to officialAndroidAppDeviceName(),
+            "device_type" to "0",
             "mobi_app" to "android",
             "platform" to "android",
             "disable_rcmd" to "0",
             "ts" to AppSignUtils.getTimestamp().toString(),
-            "statistics" to """{"appId":1,"platform":3,"version":"8.43.0","abtest":""}""",
+            "statistics" to OFFICIAL_LIVE_STATISTICS,
         )
         params.putAll(fields)
-        TokenManager.accessTokenCache?.takeIf(String::isNotBlank)?.let { params["access_key"] = it }
-        return AppSignUtils.signForAndroidHdLogin(params)
+        // 按当前凭证平台选 appkey/签名（HD/TV 凭证不能配 Android appkey），未登录走官方 Android 匿名参数。
+        return signOfficialAppParamsEncoded(
+            params,
+            TokenManager.accessTokenCache?.takeIf(String::isNotBlank),
+            TokenManager.accessTokenPlatformCache,
+        )
     }
 
     suspend fun searchLive(
@@ -789,6 +855,22 @@ object LiveRepository {
 
     suspend fun getLiveAreaNavigation(parentAreaId: Int): Result<List<LiveAreaNavigationTab>> =
         withContext(Dispatchers.IO) {
+            if (shouldUseOfficialLiveAppParams()) {
+                val appTabs = getLiveAreaIndex().getOrNull()
+                    ?.firstOrNull { it.id == parentAreaId }
+                    ?.list
+                    ?.map { child ->
+                        LiveAreaNavigationTab(
+                            id = child.id.toIntOrNull() ?: 0,
+                            parentId = child.parent_id.toIntOrNull()?.takeIf { it > 0 } ?: parentAreaId,
+                            parentName = child.parent_name,
+                            name = child.name,
+                            pic = child.pic,
+                        )
+                    }
+                    .orEmpty()
+                if (appTabs.isNotEmpty()) return@withContext Result.success(appTabs)
+            }
             try {
                 val response = api.getLiveAreaNavigation(
                     signedLiveBrowseParams(
@@ -816,13 +898,17 @@ object LiveRepository {
         try {
             val params = buildLiveAppFeedParams(1, false).toMutableMap().apply {
                 remove("sign")
+                remove("appkey")
                 remove("relation_page")
                 put("room_id", roomId.toString())
                 put("id", reason.id.toString())
                 put("id_type", reason.idType)
                 put("type", "dislike")
             }
-            val response = api.submitLiveFeedFeedback(AppSignUtils.signForAndroidApi(params))
+            val token = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }
+            val response = api.submitLiveFeedFeedback(
+                signOfficialAppParamsEncoded(params, token, TokenManager.accessTokenPlatformCache)
+            )
             if (response.code == 0) Result.success(Unit)
             else Result.failure(IllegalStateException(response.message.ifBlank { localizedString(R.string.w17_submit_fb_fail, "提交反馈失败") }))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -870,42 +956,15 @@ object LiveRepository {
         parentAreaId: Int,
         areaId: Int,
         sortType: String?,
-    ): Map<String, String> {
-        val params = linkedMapOf(
-            "appkey" to AppSignUtils.ANDROID_APP_KEY,
-            "actionKey" to "appkey",
-            "build" to "8430300",
-            "version" to "8.43.0",
-            "c_locale" to "zh_CN",
-            "s_locale" to "zh_CN",
-            "channel" to "master",
-            "device" to "android",
-            "device_name" to "android",
-            "device_type" to "0",
-            "fnval" to "912",
-            "disable_rcmd" to "0",
-            "https_url_req" to "1",
-            "mobi_app" to "android",
-            "module_select" to "0",
-            "network" to "wifi",
-            "page" to page.toString(),
-            "page_size" to LIVE_APP_SECOND_LIST_PAGE_SIZE.toString(),
-            "platform" to "android",
-            "qn" to "0",
-            "tag_version" to "1",
-            "scale" to "2",
-            "parent_area_id" to parentAreaId.toString(),
-            "area_id" to areaId.toString(),
-            "ts" to AppSignUtils.getTimestamp().toString(),
-        )
-        TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }?.let {
-            params["access_key"] = it
-        }
-        if (!sortType.isNullOrBlank()) {
-            params["sort_type"] = sortType
-        }
-        return AppSignUtils.signForAndroidApi(params)
-    }
+    ): Map<String, String> = buildOfficialLiveSecondListParams(
+        page = page,
+        parentAreaId = parentAreaId,
+        areaId = areaId,
+        pageSize = LIVE_APP_SECOND_LIST_PAGE_SIZE,
+        sortType = sortType,
+        accessToken = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() },
+        platform = TokenManager.accessTokenPlatformCache,
+    )
 
     private suspend fun fallbackLiveFeedHome(
         onRoomsReady: suspend (LiveFeedHomeSnapshot) -> Unit,
@@ -943,6 +1002,30 @@ object LiveRepository {
         areaIndexRequests.getOrLoad(Unit) { fetchLiveAreaIndex() }
 
     private suspend fun fetchLiveAreaIndex(): Result<List<LiveAreaParent>> = withContext(Dispatchers.IO) {
+        if (shouldUseOfficialLiveAppParams()) {
+            try {
+                TokenManager.awaitRestore()
+                val resp = api.getLiveAppAreaList(
+                    buildOfficialLiveAreaListParams(
+                        accessToken = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() },
+                        platform = TokenManager.accessTokenPlatformCache,
+                    )
+                )
+                val areaData = resp.data
+                if (resp.code == 0 && areaData != null) {
+                    // 过滤 id=0 的「推荐」分组：直播首页已有固定的推荐/关注标签，分区入口只保留真实父分区。
+                    val parents = areaData.list.orEmpty()
+                        .filter { it.id > 0 }
+                        .map { it.toLiveAreaParent() }
+                    if (parents.isNotEmpty()) return@withContext Result.success(parents)
+                }
+                Logger.w("LiveRepo", "官方 App 直播分区接口返回 ${resp.code}，回退网页分区接口")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("LiveRepo", "官方 App 直播分区请求失败，回退网页分区接口: ${e.message}")
+            }
+        }
         try {
             val resp = api.getLiveAreaList()
             if (resp.code == 0 && resp.data != null) {
@@ -978,6 +1061,50 @@ object LiveRepository {
         sortType: String = "online",
         areaTitle: String = ""
     ): Result<LiveAreaRoomsPage> = withContext(Dispatchers.IO) {
+        if (shouldUseOfficialLiveAppParams()) {
+            val appPage = try {
+                val appResp = api.getLiveAppSecondList(
+                    buildOfficialLiveSecondListParams(
+                        page = page,
+                        parentAreaId = parentAreaId,
+                        areaId = areaId,
+                        pageSize = pageSize,
+                        sortType = sortType,
+                        accessToken = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() },
+                        platform = TokenManager.accessTokenPlatformCache,
+                    )
+                )
+                val appData = appResp.data
+                if (appResp.code == 0 && appData != null) {
+                    val rooms = appData.list
+                        ?.filter { isUsableLiveFeedRoom(it) }
+                        ?.map { it.toLiveRoom() }
+                        ?.filter(::shouldKeepLiveSecondListRoom)
+                        ?.distinctBy { it.roomid }
+                        .orEmpty()
+                    LiveAreaRoomsPage(
+                        rooms = rooms,
+                        hasMore = hasMoreLiveAreaRooms(
+                            loadedCount = appData.list.orEmpty().size,
+                            page = page,
+                            pageSize = pageSize,
+                            hasMoreFlag = appData.hasMore,
+                            totalCount = appData.count
+                        ),
+                        totalCount = appData.count
+                    )
+                } else {
+                    Logger.w("LiveRepo", "官方 App 分区直播接口返回 ${appResp.code}，回退网页接口")
+                    null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("LiveRepo", "官方 App 分区直播请求失败，回退网页接口: ${e.message}")
+                null
+            }
+            if (appPage != null) return@withContext Result.success(appPage)
+        }
         try {
             val resp = api.getLiveList(
                 parentAreaId = parentAreaId,
@@ -1063,7 +1190,14 @@ object LiveRepository {
         pageSize: Int = 9
     ): Result<LivePagedResult<LiveRoom>> = withContext(Dispatchers.IO) {
         try {
-            val resp = api.getFollowedLive(page = page, pageSize = pageSize.coerceIn(1, 10))
+            val effectivePageSize = pageSize.coerceIn(1, 10)
+            TokenManager.awaitRestore()
+            val officialResp = if (shouldUseOfficialLiveAppParams()) {
+                requestOfficialFollowedLive(page = page, pageSize = effectivePageSize)
+            } else {
+                null
+            }
+            val resp = officialResp ?: api.getFollowedLive(page = page, pageSize = effectivePageSize)
             if (resp.code != 0) {
                 return@withContext Result.failure(Exception(resp.message.ifBlank { localizedString(R.string.w17_live_get_flw_fail, "获取关注直播失败") }))
             }
@@ -1093,6 +1227,34 @@ object LiveRepository {
             if (e is CancellationException) throw e
             e.printStackTrace()
             Result.failure(e)
+        }
+    }
+
+    /** 4:3 档关注直播列表走官方 Android App 参数；失败返回 null 由调用方回退网页请求。 */
+    private suspend fun requestOfficialFollowedLive(
+        page: Int,
+        pageSize: Int,
+    ): FollowedLiveResponse? {
+        val token = TokenManager.accessTokenCache?.takeIf { it.isNotBlank() } ?: return null
+        return try {
+            val params = buildOfficialLiveFollowingParams(
+                page = page,
+                pageSize = pageSize,
+                accessToken = token,
+                platform = TokenManager.accessTokenPlatformCache,
+            )
+            val response = api.getFollowedLiveSigned(params)
+            if (response.code == 0) {
+                response
+            } else {
+                Logger.w("LiveRepo", "官方 App 关注直播参数返回 ${response.code}，回退网页请求")
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("LiveRepo", "官方 App 关注直播请求失败，回退网页请求: ${e.message}")
+            null
         }
     }
 

@@ -923,7 +923,7 @@
     <string name="w16a_hl_up_av_backfill_t">Creator Avatar Backfill on Feed Cards</string>
     <string name="w16a_hl_up_av_backfill_d">Automatically fetches and caches missing creator avatars on feed and hot cards when \"Show Creator Avatars\" is enabled.</string>
     <string name="w16a_hl_hot_subtab_t">Smoother Popular Sub-Tab Paging</string>
-    <string name="w16a_hl_hot_subtab_d">Pinned popular filter tabs sync smoothly across Hot, Rankings, Weekly Picks, and Must-Watch.</string>
+    <string name="w16a_hl_hot_subtab_d">Popular filter tabs slide away with the header while browsing and return on pull-down, with top spacing that adapts when top tabs are hidden.</string>
     <string name="w16a_hl_donate_badge">Support</string>
     <string name="w16a_hl_pb_diag_rpt_t">Copyable Playback Diagnostic Reports</string>
     <string name="w16a_hl_pb_diag_rpt_d">Inspect and copy structured diagnostic reports directly from playback errors to troubleshoot network or stream issues.</string>
@@ -1079,6 +1079,7 @@
     <string name="w16a_upd_found_fmt">New version v%1$s available</string>
     <string name="w16a_upd_up_to_date">You\'re on the latest version</string>
     <string name="w16a_upd_api_err_fmt">Update API error: HTTP %1$d</string>
+    <string name="w16a_upd_rate_limited">The GitHub update API is temporarily rate limited. Please try again later</string>
     <string name="w16a_upd_wait_dl">Waiting to download</string>
     <string name="w16a_upd_download">Download Update</string>
     <string name="w16a_upd_sw_gh">Switched to GitHub download</string>
@@ -1091,6 +1092,7 @@
     <string name="w16a_upd_size_exceeded">Downloaded APK exceeds expected size</string>
     <string name="w16a_upd_incomplete">APK download is incomplete</string>
     <string name="w16a_upd_sha_fail">APK SHA-256 verification failed</string>
+    <string name="w16a_upd_signature_mismatch">The update package is signed with a different key and cannot be installed over this app. Uninstall the current app, then install the update again</string>
     <string name="w16a_upd_missing_name">Update APK filename is missing</string>
     <string name="w16a_upd_missing_url">Update download URL is missing</string>
     <string name="w16a_upd_no_sha_gh">SHA-256 is not provided for this release; use GitHub instead</string>

@@ -609,6 +609,12 @@ interface BilibiliApi {
         @Query("ps") ps: Int = 20
     ): PopularResponse  //  使用专用响应类型
 
+    /** 官方 Android App 参数签名的热门请求（4:3 档使用）。 */
+    @GET("x/web-interface/popular")
+    suspend fun getPopularVideosSigned(
+        @QueryMap params: Map<String, String>
+    ): PopularResponse
+
     @GET("pgc/web/rank/list")
     suspend fun getPgcRanking(@QueryMap params: Map<String, String>): kotlinx.serialization.json.JsonObject
 
@@ -622,6 +628,12 @@ interface BilibiliApi {
 
     @GET("x/web-interface/popular/precious")
     suspend fun getPopularPreciousVideos(): PopularPreciousResponse
+
+    /** 官方 Android App 参数签名的入站必刷请求（4:3 档使用）。 */
+    @GET("x/web-interface/popular/precious")
+    suspend fun getPopularPreciousVideosSigned(
+        @QueryMap params: Map<String, String>
+    ): PopularPreciousResponse
 
     @GET("x/web-interface/popular/series/list")
     suspend fun getWeeklySeriesList(): PopularSeriesListResponse
@@ -674,6 +686,10 @@ interface BilibiliApi {
         @Query("ignoreRecord") ignoreRecord: Int = 1,
         @Query("hit_ab") hitAb: Boolean = true
     ): FollowedLiveResponse
+
+    // 官方 Android App 参数签名的关注直播列表（4:3 档与首页推荐一致）
+    @GET("https://api.live.bilibili.com/xlive/web-ucenter/user/following")
+    suspend fun getFollowedLiveSigned(@QueryMap params: Map<String, String>): FollowedLiveResponse
     
     //  [新增] 获取直播分区列表
     @GET("https://api.live.bilibili.com/room/v1/Area/getList")
@@ -681,6 +697,12 @@ interface BilibiliApi {
 
     @GET("https://api.live.bilibili.com/room/v1/Area/getList")
     suspend fun getLiveAreaNavigation(@QueryMap params: Map<String, String>): LiveAreaNavigationResponse
+
+    // 官方 Android App 直播分区列表（4:3 档与首页推荐一致）
+    @GET("https://api.live.bilibili.com/xlive/app-interface/v2/index/getAreaList")
+    suspend fun getLiveAppAreaList(
+        @QueryMap params: Map<String, String>
+    ): com.android.purebilibili.data.model.response.LiveAppAreaListResponse
 
     @GET("https://api.live.bilibili.com/xlive/app-interface/v2/second/get_fav_tag")
     suspend fun getLiveFavoriteTagsRaw(@QueryMap params: Map<String, String>): okhttp3.ResponseBody
@@ -2045,6 +2067,12 @@ interface DynamicApi {
         @Query("timezone_offset") timezoneOffset: Int = -480,
         @Query("platform") platform: String = "web",
         @Query("web_location") webLocation: String = "333.1365"
+    ): DynamicFeedResponse
+
+    /** 官方 Android App 参数签名的关注/动态流请求（4:3 档使用）。 */
+    @GET("x/polymer/web-dynamic/v1/feed/all")
+    suspend fun getDynamicFeedSigned(
+        @QueryMap params: Map<String, String>
     ): DynamicFeedResponse
     
     // 用户空间动态。不要用 feed/all + host_mid 代替：本接口才保证返回该 UP 的
@@ -3898,17 +3926,48 @@ object NetworkModule {
                     (isFeedDislikeRequest && url.queryParameter("appkey") == AppSignUtils.ANDROID_HD_APP_KEY)
                 val isSpaceAppRequest = url.host == "app.bilibili.com" &&
                     (url.encodedPath == "/x/v2/space" || url.encodedPath == "/x/v2/space/likearc")
-                val isAppBiliEndpoint = url.host == "app.bilibili.com" || androidHdLoginAppKeyHeader != null
+                val isOfficialAppPopularRequest = url.host == "api.bilibili.com" &&
+                    url.encodedPath == "/x/web-interface/popular" &&
+                    url.queryParameter("mobi_app") == "android" &&
+                    !url.queryParameter("appkey").isNullOrBlank()
+                val isOfficialAppPreciousRequest = url.host == "api.bilibili.com" &&
+                    url.encodedPath == "/x/web-interface/popular/precious" &&
+                    url.queryParameter("mobi_app") == "android" &&
+                    !url.queryParameter("appkey").isNullOrBlank()
+                val isOfficialAppDynamicFeedRequest = url.host == "api.bilibili.com" &&
+                    (url.encodedPath == "/x/polymer/web-dynamic/v1/feed/all" ||
+                        url.encodedPath == "/x/polymer/web-dynamic/v1/feed/all/update") &&
+                    url.queryParameter("mobi_app") == "android" &&
+                    !url.queryParameter("appkey").isNullOrBlank()
+                val isOfficialAppFeedRequest = isOfficialAppPopularRequest ||
+                    isOfficialAppPreciousRequest ||
+                    isOfficialAppDynamicFeedRequest
+                val isLiveAppFeedRequest = url.host == "api.live.bilibili.com" &&
+                    url.queryParameter("mobi_app") == "android" &&
+                    (url.encodedPath == "/xlive/app-interface/v2/index/feed" ||
+                        url.encodedPath == "/xlive/app-interface/v2/second/getList" ||
+                        url.encodedPath == "/xlive/app-interface/v2/index/getAreaList" ||
+                        url.encodedPath == "/xlive/app-interface/v2/index/feedback" ||
+                        url.encodedPath == "/xlive/web-ucenter/user/following" ||
+                        url.encodedPath == "/xlive/app-interface/v2/search_live" ||
+                        url.encodedPath == "/xlive/app-interface/v2/second/get_fav_tag" ||
+                        url.encodedPath == "/room/v1/Area/getList")
+                val isAppBiliEndpoint = url.host == "app.bilibili.com" ||
+                    isOfficialAppFeedRequest ||
+                    isLiveAppFeedRequest ||
+                    androidHdLoginAppKeyHeader != null
                 val explicitReferer = original.header("Referer")
                 val explicitUserAgent = original.header("User-Agent")
                 val useBilibiliHeaders = usesDefaultBilibiliHeaders(url.host)
+                val deviceModel = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "android"
                 val builder = original.newBuilder()
                     .header(
                         "User-Agent",
                         when {
                             !explicitUserAgent.isNullOrBlank() -> explicitUserAgent
-                            usesHdUserAgent -> "Mozilla/5.0 BiliDroid/2.0.1 (bbcallen@gmail.com) os/android model/android_hd mobi_app/android_hd build/2001100 channel/master innerVer/2001100 osVer/15 network/2"
-                            url.host == "app.bilibili.com" -> "Mozilla/5.0 BiliDroid/8.43.0 (bbcallen@gmail.com) os/android model/android mobi_app/android build/8430300 channel/master innerVer/8430300 osVer/15 network/2"
+                            usesHdUserAgent -> "Mozilla/5.0 BiliDroid/2.0.1 (bbcallen@gmail.com) os/android model/$deviceModel mobi_app/android_hd build/2001100 channel/master innerVer/2001100 osVer/15 network/2"
+                            url.host == "app.bilibili.com" || isOfficialAppFeedRequest || isLiveAppFeedRequest ->
+                                "Mozilla/5.0 BiliDroid/8.43.0 (bbcallen@gmail.com) os/android model/$deviceModel mobi_app/android build/8430300 channel/master innerVer/8430300 osVer/15 network/2"
                             else -> "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
                         }
                     )
@@ -3965,6 +4024,21 @@ object NetworkModule {
                         .header("x-bili-aurora-zone", "sh001")
                     if (mid != null) builder.header("x-bili-mid", mid)
                     if (explicitReferer.isNullOrBlank()) builder.header("Referer", "https://www.bilibili.com")
+                }
+                if (isLiveAppFeedRequest) {
+                    val account = original.tag(AccountCookieSession::class.java)?.seed
+                    val appBuvid = account?.get("buvid3") ?: TokenManager.buvid3Cache.orEmpty()
+                    if (appBuvid.isNotBlank()) builder.header("buvid", appBuvid)
+                    builder
+                        .header("app-key", "android")
+                        .header("fp_local", HOME_FEED_FP)
+                        .header("fp_remote", HOME_FEED_FP)
+                        .header("session_id", HOME_FEED_SESSION_ID)
+                        .header("env", "prod")
+                        .header("bili-http-engine", "cronet")
+                        .header("x-bili-trace-id", "11111111111111111111111111111111:1111111111111111:0:0")
+                        .header("x-bili-aurora-eid", "")
+                        .header("x-bili-aurora-zone", "")
                 }
                 if (androidHdLoginAppKeyHeader != null) {
                     // Match PiliPlus LoginHttp.headers exactly for Passport App requests.

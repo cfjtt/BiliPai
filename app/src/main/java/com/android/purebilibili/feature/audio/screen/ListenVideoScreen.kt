@@ -1105,7 +1105,7 @@ private fun MusicEntityCard(
                         onError = { if (albumId != null) imageFailed = true },
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Fit
                     )
                 } else {
                     AppIcon(
@@ -1269,7 +1269,7 @@ private fun ListenVideoTrackSheet(
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(AppShapes.container(ContainerLevel.Field)),
-                            contentScale = ContentScale.Crop
+                            contentScale = ContentScale.Fit
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

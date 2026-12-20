@@ -182,12 +182,9 @@ internal fun chunkRelatedVideosForHomeStyleGrid(
 @Composable
 internal fun rememberRelatedVideoCardLayout(): HomeFeedCardLayout {
     LocalRelatedVideoCardLayout.current?.let { return it }
-    val context = LocalContext.current
-    val homeFeedCardStyle by SettingsManager
-        .getHomeFeedCardStyle(context)
-        .collectAsStateWithLifecycle(initialValue = HomeFeedCardStyle.DEFAULT)
-    return remember(homeFeedCardStyle) {
-        resolveHomeFeedCardLayout(homeFeedCardStyle)
+    // 详情页相关推荐不跟随首页封面比例设置，固定使用默认 16:10 卡片比例。
+    return remember {
+        resolveHomeFeedCardLayout(HomeFeedCardStyle.BILIPAI)
     }
 }
 
@@ -237,18 +234,48 @@ fun RelatedVideoItem(
     // 透明横卡只由封面自身裁剪圆角；整行及共享转场外框不能再切掉封面左侧。
     val cardShape = androidx.compose.ui.graphics.RectangleShape
     val cardCornerRadiusDp = 0
-    val coverCornerDp = com.android.purebilibili.core.ui.AppShapes.mediaCoverCornerDp(
-        com.android.purebilibili.core.ui.ContainerLevel.MediaCover,
-    )
+    // 所有封面圆角与首页卡片/播放器统一为 ContainerLevel.Card token。
+    val coverCornerDp = com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp()
     val context = LocalContext.current
+    val cardLayout = rememberRelatedVideoCardLayout()
+    val effectiveCoverAspectRatio = stackedCoverAspectRatio ?: cardLayout.coverAspectRatio
+    // 按卡片比例请求：16:10 等横卡由 CDN 按目标框居中裁切，4:3 优先 4:3 资产。
+    val relatedCoverDisplayStrategy = com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy.current
+    val coverRequestSpec = remember(
+        effectiveCoverAspectRatio,
+        configuration.screenWidthDp,
+        densityValue,
+        stacked,
+        relatedCoverDisplayStrategy,
+    ) {
+        val estimatedCoverWidthDp = if (stacked) {
+            (configuration.screenWidthDp - 24).toFloat().coerceAtLeast(120f)
+        } else {
+            (configuration.screenWidthDp * 0.42f).coerceAtLeast(120f)
+        }
+        com.android.purebilibili.feature.home.resolveHomeCoverRequestSpec(
+            cardWidthDp = estimatedCoverWidthDp,
+            density = densityValue,
+            useLowQualityCover = false,
+            coverAspectRatio = effectiveCoverAspectRatio,
+            strategy = relatedCoverDisplayStrategy,
+        )
+    }
     // Keep the request stable, skip crossfade during page transition, and align the memory cache key
     // with VideoPlayerSection's resolveVideoSharedCoverCacheKey so opening cover hits RAM immediately.
-    val stationaryCoverUrl = remember(video.pic) {
-        FormatUtils.resolveVideoCoverUrl(video.pic, useLowQuality = false)
+    val stationaryCoverUrl = remember(video.pic, coverRequestSpec) {
+        coverRequestSpec.resolveUrl(
+            FormatUtils.resolveVideoCoverUrl(video.pic, useLowQuality = false),
+        )
     }
-    val coverCacheKey = remember(video.bvid, stationaryCoverUrl) {
-        video.bvid.trim().takeIf { it.isNotEmpty() }?.let {
-            com.android.purebilibili.core.ui.transition.resolveVideoSharedCoverCacheKey(it)
+    val coverCacheKey = remember(video.bvid, stationaryCoverUrl, coverRequestSpec) {
+        video.bvid.trim().takeIf { it.isNotEmpty() }?.let { identity ->
+            val baseKey = com.android.purebilibili.core.ui.transition.resolveVideoSharedCoverCacheKey(identity)
+            if (coverRequestSpec.crop || coverRequestSpec.preferOfficial43) {
+                "${baseKey}_${coverRequestSpec.cacheKeySuffix}"
+            } else {
+                baseKey
+            }
         } ?: stationaryCoverUrl
     }
     val coverRequest = remember(context, stationaryCoverUrl, coverCacheKey) {
@@ -314,7 +341,7 @@ fun RelatedVideoItem(
                     showDurationOnCover = true,
                 ),
                 coverUrl = stationaryCoverUrl,
-                coverCacheKey = stationaryCoverUrl,
+                coverCacheKey = coverCacheKey,
             ).withMeasuredCoverDecodeSize(sourceCoverBounds),
         )
         nativeCardSnapshot.captureThen(onClick)
@@ -344,7 +371,6 @@ fun RelatedVideoItem(
             .clip(cardShape)
             .clickable(onClick = triggerRelatedVideoClick)
     ) {
-        val effectiveCoverAspectRatio = stackedCoverAspectRatio ?: com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
         HorizontalVideoCardFrame(
             plainHorizontal = true,
             coverAspectRatio = effectiveCoverAspectRatio,
@@ -358,13 +384,14 @@ fun RelatedVideoItem(
             },
             coverOverlayModifier = nativeCardSnapshot.coverOverlayModifier,
             coverContent = {
-                PageAwareAsyncImage(
+                val relatedCoverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(effectiveCoverAspectRatio)
+                val relatedCoverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(effectiveCoverAspectRatio)
+                com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
                     colorFilter = rememberContentImageDimFilter(),
                     model = coverRequest,
-                    contentDescription = null,
-                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(effectiveCoverAspectRatio),
-                    alignment = Alignment.Center,
+                    contentScale = relatedCoverContentScale,
                     modifier = Modifier.fillMaxSize(),
+                    backdrop = relatedCoverBackdrop,
                 )
             },
             coverOverlayContent = {

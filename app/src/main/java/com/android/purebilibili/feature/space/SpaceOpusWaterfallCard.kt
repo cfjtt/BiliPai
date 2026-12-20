@@ -152,12 +152,13 @@ private fun SpaceOpusCover(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f / frame.heightOverWidth)
+            .clip(AppShapes.mediaCardShape())
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         PageAwareAsyncImage(
             model = imageRequest,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             alignment = if (frame.alignToTop) Alignment.TopCenter else Alignment.Center,
             dimInDarkTheme = true,
             modifier = Modifier.fillMaxSize(),
@@ -272,6 +273,7 @@ internal fun SpaceOpusCollectionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(SPACE_OPUS_COLLECTION_COVER_ASPECT_RATIO)
+                    .clip(AppShapes.mediaCardShape())
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 if (cover.isNotBlank()) {
@@ -286,7 +288,7 @@ internal fun SpaceOpusCollectionCard(
                     PageAwareAsyncImage(
                         model = imageRequest,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         dimInDarkTheme = true,
                         modifier = Modifier.fillMaxSize(),
                     )

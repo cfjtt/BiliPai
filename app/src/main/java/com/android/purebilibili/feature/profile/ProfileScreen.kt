@@ -3881,7 +3881,7 @@ private fun ProfileSpacePosterCard(
                     PageAwareAsyncImage(
                         model = imageUrl,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.matchParentSize()
                     )
                 } else {
@@ -4081,9 +4081,12 @@ private fun ProfileVideoList(
                                         },
                                         coverContent = {
                                             PageAwareAsyncImage(
-                                                model = video.pic,
+                                                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                                                    video.pic,
+                                                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+                                                ),
                                                 contentDescription = video.title,
-                                                contentScale = ContentScale.Crop,
+                                                contentScale = ContentScale.Fit,
                                                 modifier = Modifier.fillMaxSize(),
                                             )
                                         },
@@ -4116,8 +4119,11 @@ private fun ProfileVideoList(
                                             )
                                         },
                                         coverContent = {
-                                            PageAwareAsyncImage(model = video.pic, contentDescription = null,
-                                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                            PageAwareAsyncImage(model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                                                video.pic,
+                                                com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+                                            ), contentDescription = null,
+                                                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                                         },
                                         onClick = { video.bvid.takeIf { it.isNotBlank() }?.let(onVideoClick) },
                                     )
@@ -4418,7 +4424,7 @@ private fun ProfileDynamicMajorContent(item: SpaceDynamicItem, onVideoClick: (St
                     .crossfade(false)
                     .build(),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .widthIn(max = PROFILE_TABLET_DYNAMIC_MEDIA_MAX_WIDTH_DP.dp)
                     .fillMaxWidth(0.72f)
@@ -4545,7 +4551,7 @@ private fun ProfileSpaceListRow(
                     PageAwareAsyncImage(
                         model = imageUrl,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.matchParentSize()
                     )
                 } else {

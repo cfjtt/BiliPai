@@ -186,6 +186,8 @@ fun <T> AppThemeAdaptiveTabRow(
     forceEqualWidth: Boolean = false,
     liquidGlassAllowHorizontalOverflow: Boolean = true,
     liquidGlassIndicatorMeasurementLabels: List<String>? = null,
+    // 页面可显式跟随场景玻璃开关；null 时沿用全局主题开关。
+    liquidGlassEnabledOverride: Boolean? = null,
 ) {
     AppLiquidAwareTabRow(
         options = options,
@@ -216,6 +218,7 @@ fun <T> AppThemeAdaptiveTabRow(
         liquidGlassAnimateLabelWidthChanges = liquidGlassAnimateLabelWidthChanges,
         liquidGlassIndicatorMeasurementLabels = liquidGlassIndicatorMeasurementLabels,
         forceEqualWidth = forceEqualWidth,
+        liquidGlassEnabledOverride = liquidGlassEnabledOverride,
     )
 }
 
@@ -258,11 +261,13 @@ fun <T> AppLiquidAwareTabRow(
     glassContainerColor: Color? = null,
     liquidGlassAllowHorizontalOverflow: Boolean = true,
     liquidGlassIndicatorMeasurementLabels: List<String>? = null,
+    liquidGlassEnabledOverride: Boolean? = null,
 ) {
     if (options.isEmpty()) return
     // Material boundary: glass-only spacing, wrapping and typography must never change
     // the disabled MD3/Miuix paths. Keep their original defaults when adding glass tuning.
-    val liquidGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
+    val liquidGlassEnabled = liquidGlassEnabledOverride
+        ?: com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
     val resolvedLabelFontSize = when (role) {
         AppTabRowRole.PRIMARY, AppTabRowRole.SECONDARY ->
             com.android.purebilibili.core.ui.appPrimaryTabLabelFontSize(labelFontSize)
@@ -271,7 +276,9 @@ fun <T> AppLiquidAwareTabRow(
     }
     // Opaque Miuix rails own their measurement and scrolling; glass capture
     // margins must not consume the space reserved for neighbouring actions.
-    if (com.android.purebilibili.core.ui.isMiuixNonGlassEnabled()) {
+    if (com.android.purebilibili.core.theme.LocalAppUiStyle.current == com.android.purebilibili.core.theme.AppUiStyle.MIUIX &&
+        !liquidGlassEnabled
+    ) {
         AppNativeTabRow(
             options = options,
             selectedValue = selectedValue,
@@ -481,6 +488,7 @@ fun <T> AppLiquidAwareTabRow(
                     isPagerDraggingProvider = isPagerDraggingProvider,
                     pagerTargetPositionProvider = pagerTargetPositionProvider,
                     externalPagerMotionEffectsEnabled = indicatorPositionProvider != null,
+                    liquidGlassEnabledOverride = liquidGlassEnabled,
                 )
             }
         } else {
@@ -543,6 +551,7 @@ fun <T> AppLiquidAwareTabRow(
                 isPagerDraggingProvider = isPagerDraggingProvider,
                 pagerTargetPositionProvider = pagerTargetPositionProvider,
                 externalPagerMotionEffectsEnabled = indicatorPositionProvider != null,
+                liquidGlassEnabledOverride = liquidGlassEnabled,
             )
         }
     }

@@ -13,12 +13,7 @@ class HomeFeedSkeletonVisualSpecTest {
         val infoShape = assertIs<RoundedCornerShape>(resolveHomeSkeletonInfoShape(12.dp))
 
         assertEquals(
-            RoundedCornerShape(
-                topStart = 12.dp,
-                topEnd = 12.dp,
-                bottomStart = 0.dp,
-                bottomEnd = 0.dp,
-            ),
+            RoundedCornerShape(12.dp),
             coverShape,
         )
         assertEquals(

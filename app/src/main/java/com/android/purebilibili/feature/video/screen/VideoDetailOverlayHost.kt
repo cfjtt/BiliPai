@@ -876,7 +876,7 @@ internal fun ExternalPlaylistQueueSheetContent(
                                 colorFilter = rememberContentImageDimFilter(),
                                 model = normalizedCoverUrl,
                                 contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {

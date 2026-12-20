@@ -221,7 +221,7 @@ private fun LinkCardCover(card: OpusLinkCard) {
                     height = AppSpacingTokens.TripleExtraLarge + AppSpacingTokens.Small + AppSpacingTokens.Micro
                 )
                 .clip(shape),
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Fit
         )
     } else {
         Box(

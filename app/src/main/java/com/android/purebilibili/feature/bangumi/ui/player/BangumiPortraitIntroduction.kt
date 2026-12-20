@@ -97,7 +97,7 @@ internal fun BangumiSeasonPoster(
         PageAwareAsyncImage(
             model = FormatUtils.fixImageUrl(detail.cover),
             contentDescription = detail.title,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
         )
         detail.rating?.takeIf { it.score > 0f }?.let { rating ->
@@ -184,7 +184,7 @@ internal fun BangumiSupplementarySections(
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                         PageAwareAsyncImage(
                             model = FormatUtils.fixImageUrl(episode.cover), contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize().clip(AppShapes.container(ContainerLevel.Card)),
                         )
                         if (episode.badge.isNotBlank()) {

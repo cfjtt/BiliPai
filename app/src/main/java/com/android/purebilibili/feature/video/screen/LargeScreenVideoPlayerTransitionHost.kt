@@ -319,7 +319,7 @@ internal fun LargeScreenVideoPlayerTransitionHost(
         }
     }
     val corner = transition.sourceChromeSnapshot?.coverPresentation?.cornerRadiusDp?.dp
-        ?: AppShapes.mediaCoverCornerDp()
+        ?: AppShapes.mediaCardCornerDp()
     val followsRelatedSidebarDrag = transition.enabled &&
         transition.sourceLayout == com.android.purebilibili.core.ui.transition.VideoCardSourceLayout.SIDE_BY_SIDE
     val playerViewportModifier = modifier

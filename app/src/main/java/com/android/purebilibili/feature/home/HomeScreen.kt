@@ -1,6 +1,7 @@
 // 文件路径: feature/home/HomeScreen.kt
 package com.android.purebilibili.feature.home
 
+import com.android.purebilibili.splashHomeSettleStableMs
 import com.android.purebilibili.feature.plugin.QuickContentFilterTarget
 import com.android.purebilibili.core.ui.components.AppBulletinController
 import com.android.purebilibili.feature.home.components.LiquidGlassTuning
@@ -240,6 +241,10 @@ val LocalHomeFeedScrollInProgress = compositionLocalOf { mutableStateOf(false) }
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 internal val LocalOnHomeFirstCardDrawn = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+// 首页页面已完成布局（组合 + 测量放置），用于冷启动开屏等待首页渲染完成后退出。
+internal val LocalOnHomeContentReady = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+// 首页首屏数据已落稳（首刷完成、无刷新中、稳定窗口已过），用于全屏开屏选择不抖动的退场时机。
+internal val LocalOnHomeFeedSettled = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 internal fun HomeScreen(
@@ -316,6 +321,7 @@ internal fun HomeScreen(
     if (!rememberHomeMemoryRecoveryReady(viewModel)) return
     com.android.purebilibili.core.performance.PerformanceScreenProbe("home")
     val onFirstCardDrawn = LocalOnHomeFirstCardDrawn.current
+    val onHomeContentReady = LocalOnHomeContentReady.current
     val homeHostView = androidx.compose.ui.platform.LocalView.current
     val reportFirstCardDraw = remember(homeHostView, onFirstCardDrawn) {
         if (onFirstCardDrawn == null) Modifier else {
@@ -329,9 +335,39 @@ internal fun HomeScreen(
             }
         }
     }
+    // 首页页面级布局信号：首页根布局被测量并放置即视为“首页已渲染”，用于冷启动开屏放行。
+    // 不等网络数据/首张卡片（数据到达前首页会先显示骨架或缓存内容），避免开屏等待过久。
+    val reportHomePagePlaced = remember(onHomeContentReady) {
+        if (onHomeContentReady == null) Modifier else {
+            var dispatched = false
+            Modifier.onPlaced {
+                if (!dispatched) {
+                    dispatched = true
+                    onHomeContentReady()
+                }
+            }
+        }
+    }
     val pendingMemoryRecovery by viewModel.pendingMemoryRecovery.collectAsStateWithLifecycle()
     val feedNavigation = rememberHomeFeedNavigationCallbacks(onVideoClick, onSpaceClick, onLiveClick)
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    // 首页首屏数据落稳信号：首刷完成（有内容、非加载中、无错误）且稳定窗口内没有再次刷新/替换。
+    val onHomeFeedSettled = LocalOnHomeFeedSettled.current
+    val homeFeedSettled by remember(viewModel) {
+        viewModel.uiState.mapFlow { state ->
+            val content = state.homeCategoryContent(state.currentCategory)
+            val hasContent = content.videos.isNotEmpty() ||
+                content.liveRooms.isNotEmpty() ||
+                content.followedLiveRooms.isNotEmpty()
+            hasContent && !content.isLoading && content.error == null
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(onHomeFeedSettled, homeFeedSettled, isRefreshing) {
+        val notifySettled = onHomeFeedSettled ?: return@LaunchedEffect
+        if (!homeFeedSettled || isRefreshing) return@LaunchedEffect
+        delay(splashHomeSettleStableMs())
+        if (!isRefreshing) notifySettled()
+    }
     val currentCategory by viewModel.currentCategory.collectAsStateWithLifecycle()
     val displayedTabIndexFromState by viewModel.displayedTabIndex.collectAsStateWithLifecycle()
     val displayedTabEntryFromState by viewModel.displayedTabEntry.collectAsStateWithLifecycle()
@@ -1193,6 +1229,7 @@ internal fun HomeScreen(
     val tabRowHeightDp = topChromeMetrics.tabRowHeightDp
     val floatingDockLift = topChromeMetrics.floatingDockLift
     val listTopPadding = topChromeMetrics.listTopPadding
+    val popularSubBarTopPadding = topChromeMetrics.popularSubBarTopPadding
     val searchCollapseDistancePx = topChromeMetrics.searchCollapseDistancePx
     val headerCollapseMode = topChromeMetrics.headerCollapseMode
     val homeBarHideType = topChromeMetrics.homeBarHideType
@@ -1440,6 +1477,7 @@ internal fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(reportHomePagePlaced)
                 .then(homeFeedSnapshotModifier)
                 .videoPreviewPeekPointerBridge(
                     active = targetVideoItemState.value != null,
@@ -1545,14 +1583,18 @@ internal fun HomeScreen(
                             } else {
                                 cardWidthDp
                             }
+                            val homeCoverDisplayStrategy =
+                                com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy.current
                             val homeCoverRequestSpec = remember(
                                 coverWidthDp, density.density, useLowQualityCover, homeFeedCoverAspectRatio,
+                                homeCoverDisplayStrategy,
                             ) {
                                 resolveHomeCoverRequestSpec(
                                     cardWidthDp = coverWidthDp,
                                     density = density.density,
                                     useLowQualityCover = useLowQualityCover,
                                     coverAspectRatio = homeFeedCoverAspectRatio,
+                                    strategy = homeCoverDisplayStrategy,
                                 )
                             }
                             val pinchColumnBounds = resolveHomeFeedPinchColumnBounds(
@@ -1733,24 +1775,29 @@ internal fun HomeScreen(
                             is HomeTopTabEntry.Category -> {
                         val category = entry.category
                         if (shouldEmbedLivePageInHomeTopTab(category)) {
-                            HomeEmbeddedPageContent(embeddedPageTopPadding) { topPadding ->
-                                LiveListScreen(
-                                    onBack = {},
-                                    onLiveClick = onLiveClick,
-                                    onSearchClick = onLiveSearchClick,
-                                    onMatchClick = onLiveMatchClick,
-                                    matchTarget = liveMatchTarget,
-                                    onAreaListClick = onLiveAreaClick,
-                                    onFollowingClick = onLiveFollowingClick,
-                                    onUserClick = onSpaceClick,
-                                    onAreaDetailClick = onLiveAreaDetailClick,
-                                    showNavigationBack = false,
-                                    embeddedInHome = true,
-                                    isCurrentPage = pageWork.runActiveWork,
-                                    contentTopPadding = topPadding,
-                                    scrollToTopRequestId = liveScrollToTopRequestId,
-                                )
-                            }
+                            // 避让值以 State 传入，直播页在自己的内容作用域里读取，
+                            // 顶栏收起/展开逐帧变化时不再让直播页主体跟着逐帧重组。
+                            LiveListScreen(
+                                onBack = {},
+                                onLiveClick = onLiveClick,
+                                onSearchClick = onLiveSearchClick,
+                                onMatchClick = onLiveMatchClick,
+                                matchTarget = liveMatchTarget,
+                                onAreaListClick = onLiveAreaClick,
+                                onFollowingClick = onLiveFollowingClick,
+                                onUserClick = onSpaceClick,
+                                onAreaDetailClick = onLiveAreaDetailClick,
+                                showNavigationBack = false,
+                                embeddedInHome = true,
+                                isCurrentPage = pageWork.runActiveWork,
+                                contentTopPaddingState = embeddedPageTopPadding,
+                                scrollToTopRequestId = liveScrollToTopRequestId,
+                                headerOffsetProvider = headerOffsetProvider,
+                                headerCollapseDistancePx = headerAutoCollapseDistancePx,
+                                headerSearchRowHeightPx = with(density) { searchBarHeightDp.toPx() },
+                                subBarTopPadding = popularSubBarTopPadding,
+                                subBarHorizontalPadding = homeFeedCardLayout.outerPaddingDp.dp + AppSpacingTokens.Small,
+                            )
                         } else if (shouldEmbedBangumiPageInHomeTopTab(category)) {
                             HomeEmbeddedPageContent(embeddedPageTopPadding) { topPadding ->
                                 HomeBangumiTabPage(
@@ -2033,7 +2080,14 @@ internal fun HomeScreen(
                                          pageWorkCollectUpdates = pageWork.collectUpdates,
                                          homeSettings = homeSettings,
                                          homeListBottomPadding = homeListBottomPadding,
-                                         listTopPadding = listTopPadding,
+                                         listTopPadding = if (
+                                             category == HomeCategory.POPULAR &&
+                                             !effectiveHomeSettings.hideTopTabs
+                                         ) {
+                                             popularSubBarTopPadding
+                                         } else {
+                                             listTopPadding
+                                         },
                                          homeFeedCardLayout = homeFeedCardLayout,
                                          cardWidthDp = cardWidthDp,
                                          effectiveGridColumns = effectiveGridColumns,
@@ -2126,8 +2180,25 @@ internal fun HomeScreen(
                                          downloadSelectionActive = downloadSelection.active,
                                          homeTopPagerSwipeEnabled = homeTopPagerSwipeEnabled,
                                          subBarHorizontalPadding = homeFeedCardLayout.outerPaddingDp.dp + AppSpacingTokens.Small,
-                                         listTopPadding = listTopPadding,
-                                         embeddedPageTopPaddingProvider = { embeddedPageTopPadding.value },
+                                         subBarTopPadding = popularSubBarTopPadding,
+                                         headerOffsetProvider = headerOffsetProvider,
+                                         showSubBar = !effectiveHomeSettings.hideTopTabs,
+                                         subBarRevealCollapseDistancePx = if (
+                                             !effectiveHomeSettings.hideTopTabs && collapseTabsOnScroll
+                                         ) {
+                                             headerAutoCollapseDistancePx
+                                         } else {
+                                             0f
+                                         },
+                                         subBarFollowCollapseDistancePx = if (
+                                             !effectiveHomeSettings.hideTopTabs &&
+                                             collapseSearchOnScroll && !collapseTabsOnScroll
+                                         ) {
+                                             headerAutoCollapseDistancePx
+                                         } else {
+                                             0f
+                                         },
+                                         subBarSearchRowHeightPx = with(density) { searchBarHeightDp.toPx() },
                                          renderPage = renderHomeCategoryPage,
                                      )
                                  } else {
@@ -3240,8 +3311,15 @@ private fun HomePopularPagerContent(
     downloadSelectionActive: Boolean,
     homeTopPagerSwipeEnabled: Boolean,
     subBarHorizontalPadding: Dp,
-    listTopPadding: Dp,
-    embeddedPageTopPaddingProvider: () -> Dp,
+    subBarTopPadding: Dp,
+    headerOffsetProvider: () -> Float,
+    /** 「隐藏首页分类栏」开启时为 false：热门页不渲染子分类栏，也不为它预留列表顶部空间。 */
+    showSubBar: Boolean,
+    /** 分类栏收起进度距离：0 表示当前顶栏显示模式不收起分类栏。 */
+    subBarRevealCollapseDistancePx: Float,
+    /** 「仅搜索」模式下分类栏跟随顶栏上移的进度距离：0 表示不跟随。 */
+    subBarFollowCollapseDistancePx: Float,
+    subBarSearchRowHeightPx: Float,
     renderPage: @Composable (
         CategoryContent,
         HomeFeedGridState,
@@ -3275,11 +3353,20 @@ private fun HomePopularPagerContent(
     }
     val popularMotionGroup = rememberNavigationControlMotionGroup()
     var popularSubBarHeightPx by remember { mutableIntStateOf(0) }
+    // 与首页顶栏共用同一份收起进度：上滑浏览时子分类栏随顶栏滑出，下拉 / 回顶时滑回。
+    val popularSubBarRevealFractionProvider = remember(headerOffsetProvider, subBarRevealCollapseDistancePx) {
+        {
+            resolvePopularSubBarRevealFraction(
+                headerOffsetPx = headerOffsetProvider(),
+                collapseDistancePx = subBarRevealCollapseDistancePx,
+            )
+        }
+    }
     val popularSubBarExtraTopPadding = with(density) {
-        if (popularSubBarHeightPx > 0) {
-            popularSubBarHeightPx.toDp() + AppSpacingTokens.ExtraSmall
-        } else {
-            AppSpacingTokens.TripleExtraLarge + AppSpacingTokens.Small
+        when {
+            !showSubBar -> 0.dp
+            popularSubBarHeightPx > 0 -> popularSubBarHeightPx.toDp() + AppSpacingTokens.ExtraSmall
+            else -> AppSpacingTokens.TripleExtraLarge + AppSpacingTokens.Small
         }
     }
     val popularIndicatorPositionProvider = remember(popularPager) {
@@ -3293,7 +3380,7 @@ private fun HomePopularPagerContent(
     } else {
         AppSurfaceTokens.chromeBackground()
     }
-    val popularSubBarBackdropSource = if (isLiquidGlassEnabled && !com.android.purebilibili.core.ui.performance.isLowBlurBudgetForced()) {
+    val popularSubBarBackdropSource = if (showSubBar && isLiquidGlassEnabled && !com.android.purebilibili.core.ui.performance.isLowBlurBudgetForced()) {
         rememberChromeBackdropSource(
             isolateContentDrawing = true,
             recordingEnabled = homeChromeRecordingAllowed && pageActive,
@@ -3335,28 +3422,36 @@ private fun HomePopularPagerContent(
                     popularSubBarExtraTopPadding,
                 )
             }
-            val categoryMotion = if (popularSubCategory == PopularSubCategory.WEEKLY) {
-                rememberSystemWindowControlNeighborModifier()
-            } else Modifier
-            PopularSubCategorySegmentedControl(
-                selectedSubCategory = popularSubCategory,
-                onSubCategoryChange = onPopularSubCategoryChange,
-                indicatorPositionProvider = popularIndicatorPositionProvider,
-                isScrollInProgressProvider = popularScrollInProgressProvider,
-                contentBackdrop = readyPopularSubBarBackdrop,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(top = listTopPadding)
-                    .graphicsLayer {
-                        translationY = with(density) {
-                            (embeddedPageTopPaddingProvider() - listTopPadding).toPx()
+            if (showSubBar) {
+                val categoryMotion = if (popularSubCategory == PopularSubCategory.WEEKLY) {
+                    rememberSystemWindowControlNeighborModifier()
+                } else Modifier
+                PopularSubCategorySegmentedControl(
+                    selectedSubCategory = popularSubCategory,
+                    onSubCategoryChange = onPopularSubCategoryChange,
+                    indicatorPositionProvider = popularIndicatorPositionProvider,
+                    isScrollInProgressProvider = popularScrollInProgressProvider,
+                    contentBackdrop = readyPopularSubBarBackdrop,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(top = subBarTopPadding)
+                        .graphicsLayer {
+                            translationY = resolvePopularSubBarTranslationYPx(
+                                revealFraction = popularSubBarRevealFractionProvider(),
+                                subBarTopPx = subBarTopPadding.toPx(),
+                                subBarHeightPx = popularSubBarHeightPx.toFloat(),
+                            ) + resolvePopularSubBarFollowHeaderOffsetPx(
+                                headerOffsetPx = headerOffsetProvider(),
+                                collapseDistancePx = subBarFollowCollapseDistancePx,
+                                headerRowHeightPx = subBarSearchRowHeightPx,
+                            )
                         }
-                    }
-                    .onSizeChanged { popularSubBarHeightPx = it.height }
-                    .then(categoryMotion)
-                    .padding(horizontal = subBarHorizontalPadding, vertical = AppSpacingTokens.None),
-            )
+                        .onSizeChanged { popularSubBarHeightPx = it.height }
+                        .then(categoryMotion)
+                        .padding(horizontal = subBarHorizontalPadding, vertical = AppSpacingTokens.None),
+                )
+            }
         }
     }
 }
@@ -3927,6 +4022,7 @@ private class HomeTopChromeMetricsState(
     val tabRowHeightDp: Dp,
     val floatingDockLift: Dp,
     val listTopPadding: Dp,
+    val popularSubBarTopPadding: Dp,
     val searchCollapseDistancePx: Float,
     val headerCollapseMode: com.android.purebilibili.core.store.HomeHeaderCollapseMode,
     val homeBarHideType: com.android.purebilibili.core.store.HomeBarHideType,
@@ -4062,6 +4158,26 @@ private fun rememberHomeTopChromeMetricsState(
         )
         headerScrollState.tabsCollapsed = saved.tabsCollapsed && collapseTabsOnScroll
     }
+    val popularSubBarTopPadding = resolvePopularSubBarTopPaddingDp(
+        listTopPaddingDp = listTopPadding.value,
+        statusBarHeightDp = statusBarHeight.value,
+        searchBarHeightDp = searchBarHeightDp.value,
+        hideTopTabs = effectiveHomeSettings.hideTopTabs,
+        unifiedPanelInsetDp = if (homeTopPresetStyle.useUnifiedPanel) {
+            homeTopPresetStyle.unifiedPanelInnerPadding.value
+        } else {
+            0f
+        },
+        unifiedPanelChromeDrawn =
+            topChromeMaterialMode != com.android.purebilibili.feature.home.components.TopTabMaterialMode.PLAIN,
+        tabsToContentSpacingDp = homeTopPresetStyle.tabsToContentSpacing.value,
+        floatingDockLiftDp = floatingDockLift.value,
+        tabsToContentTighteningDp = resolveHomeTabsToContentTighteningDp(
+            appUiStyle,
+            homePerformanceConfig.topBarLiquidGlassEnabled,
+        ).value,
+        legacySafetyGapDp = legacyTopChromeSafetyGap.value,
+    ).dp
     val embeddedPageTopPadding = rememberHomeEmbeddedPageTopPadding(
         expandedTopPadding = listTopPadding,
         statusBarHeight = statusBarHeight,
@@ -4079,6 +4195,7 @@ private fun rememberHomeTopChromeMetricsState(
         tabRowHeightDp = tabRowHeightDp,
         floatingDockLift = floatingDockLift,
         listTopPadding = listTopPadding,
+        popularSubBarTopPadding = popularSubBarTopPadding,
         searchCollapseDistancePx = searchCollapseDistancePx,
         headerCollapseMode = headerCollapseMode,
         homeBarHideType = homeBarHideType,

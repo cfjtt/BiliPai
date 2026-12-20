@@ -258,7 +258,7 @@ internal fun DownloadMultiPartGroupItem(
                     PageAwareAsyncImage(
                         model = coverSource,
                         contentDescription = group.groupTitle,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 },

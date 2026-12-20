@@ -13,6 +13,7 @@ import com.android.purebilibili.core.network.TokenRefreshHelper
 import com.android.purebilibili.core.network.WbiKeyManager
 import com.android.purebilibili.core.network.WbiUtils
 import com.android.purebilibili.core.store.AccountSessionIdentity
+import com.android.purebilibili.core.store.HomeFeedCardStyle
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.util.NetworkUtils
@@ -77,7 +78,7 @@ internal data class HomePreloadSession(
     val sessData: String? = null,
     val accessToken: String? = null,
     val accessTokenPlatform: String = TokenManager.ACCESS_TOKEN_PLATFORM_TV,
-    val feedApiType: SettingsManager.FeedApiType = SettingsManager.FeedApiType.WEB,
+    val feedApiType: SettingsManager.FeedApiType = SettingsManager.FeedApiType.MOBILE,
     val refreshCount: Int = com.android.purebilibili.core.store.DEFAULT_HOME_REFRESH_COUNT,
     val anonymousWeb: Boolean = false,
     val recommendationScope: String = "",
@@ -433,7 +434,7 @@ object VideoRepository {
 
     private fun currentHomePreloadSession(): HomePreloadSession {
         val feedSources = NetworkModule.appContext?.let { SettingsManager.getFeedSourcesSync(it) }
-            ?: listOf(SettingsManager.FeedSource.WEB)
+            ?: listOf(SettingsManager.FeedSource.MOBILE)
         return HomePreloadSession(
             identity = TokenManager.accountIdentity.value,
             cachedMid = TokenManager.midCache,
@@ -448,39 +449,39 @@ object VideoRepository {
         )
     }
 
-    private fun HomePreloadSession.startupFeedKey(wideMobileCovers: Boolean) =
+    private fun HomePreloadSession.startupFeedKey(mobileCoverColumn: Int) =
         HomeStartupFeedKey(
             mainAccountMid = identity.mid,
             recommendationScope = recommendationScope,
             source = SettingsManager.encodeFeedSources(feedSources),
             anonymousWeb = anonymousWeb,
-            mobileCoverColumn = mobileFeedCoverColumn(wideMobileCovers)
+            mobileCoverColumn = mobileCoverColumn
                 .takeIf { SettingsManager.FeedSource.MOBILE in feedSources },
         )
 
-    private suspend fun readWideMobileRecommendationCovers(): Boolean =
+    private suspend fun readMobileFeedCoverColumn(): Int =
         NetworkModule.appContext?.let { context ->
-            usesWideMobileRecommendationCovers(SettingsManager.getHomeFeedCardStyle(context).first())
-        } ?: true
+            mobileFeedCoverColumn(SettingsManager.getHomeFeedCardStyle(context).first())
+        } ?: 2
 
     internal suspend fun currentHomeStartupFeedKey(): HomeStartupFeedKey {
-        val wideMobileCovers = readWideMobileRecommendationCovers()
-        return currentHomePreloadSession().startupFeedKey(wideMobileCovers)
+        val mobileCoverColumn = readMobileFeedCoverColumn()
+        return currentHomePreloadSession().startupFeedKey(mobileCoverColumn)
     }
 
     private val wideHomePreloadState = HomePreloadState<HomeFeedPage>(::currentHomePreloadSession)
     private val smallHomePreloadState = HomePreloadState<HomeFeedPage>(::currentHomePreloadSession)
 
-    private fun homePreloadState(wideMobileCovers: Boolean): HomePreloadState<HomeFeedPage> =
-        if (wideMobileCovers) wideHomePreloadState else smallHomePreloadState
+    private fun homePreloadState(mobileCoverColumn: Int): HomePreloadState<HomeFeedPage> =
+        if (mobileCoverColumn == 1) wideHomePreloadState else smallHomePreloadState
 
     // 等待冷启动凭据恢复后再绑定身份，不将已登录账号的预加载误绑定为匿名会话。
     fun preloadHomeData(scope: CoroutineScope = AppScope.ioScope) {
         scope.launch(Dispatchers.IO) { NetworkModule.prewarmHomeHosts() }
         scope.launch(Dispatchers.IO) {
             TokenManager.sessionRestored.first { it }
-            val wideMobileCovers = readWideMobileRecommendationCovers()
-            homePreloadState(wideMobileCovers).start(this) { session ->
+            val mobileCoverColumn = readMobileFeedCoverColumn()
+            homePreloadState(mobileCoverColumn).start(this) { session ->
                 com.android.purebilibili.core.util.Logger.d("VideoRepo", "🚀 Starting home data preload...")
                 try {
                     val feedSources = session.feedSources
@@ -489,7 +490,7 @@ object VideoRepository {
                         refreshCount = com.android.purebilibili.core.store.DEFAULT_HOME_REFRESH_COUNT,
                         columns = DEFAULT_HOME_FEED_COLUMNS,
                         flush = HOME_FEED_FLUSH_DEFAULT,
-                        wideMobileCovers = wideMobileCovers,
+                        mobileCoverColumn = mobileCoverColumn,
                         orderedSources = feedSources.toHomeFeedSources(),
                         preloading = true,
                     ).also { result ->
@@ -757,8 +758,8 @@ object VideoRepository {
         allowPreload: Boolean = idx == 0 && (sourceCursors == null || sourceCursors.cursors.isEmpty()),
     ): Result<HomeFeedPage> = withContext(Dispatchers.IO) {
         TokenManager.sessionRestored.first { it }
-        val wideMobileCovers = readWideMobileRecommendationCovers()
-        val homePreloadState = homePreloadState(wideMobileCovers)
+        val mobileCoverColumn = readMobileFeedCoverColumn()
+        val homePreloadState = homePreloadState(mobileCoverColumn)
         var session = homePreloadState.captureSession()
         val requestAccount = session.identity
         val requestSessData = session.sessData
@@ -776,7 +777,7 @@ object VideoRepository {
             val current = currentRequestSession()
             if (current == session && preloaded != null && preloaded.videos.isNotEmpty()) {
                 com.android.purebilibili.core.util.Logger.d("VideoRepo", "✅ Using preloaded home data!")
-                return@withContext Result.success(preloaded.copy(startupFeedKey = session.startupFeedKey(wideMobileCovers)))
+                return@withContext Result.success(preloaded.copy(startupFeedKey = session.startupFeedKey(mobileCoverColumn)))
             }
             session = current
         }
@@ -786,20 +787,20 @@ object VideoRepository {
         var startupKey: HomeStartupFeedKey
         var sourceChanged: Boolean
         do {
-            startupKey = session.startupFeedKey(wideMobileCovers)
+            startupKey = session.startupFeedKey(mobileCoverColumn)
             result = getHomeVideosInternal(
                 idx = idx,
                 refreshCount = refreshCount,
                 columns = columns,
                 flush = flush,
-                wideMobileCovers = wideMobileCovers,
+                mobileCoverColumn = mobileCoverColumn,
                 orderedSources = session.feedSources.toHomeFeedSources(),
                 hdFeedIndex = hdFeedIndex,
                 sourceCursors = sourceCursors,
             )
             currentCoroutineContext().ensureActive()
             session = currentRequestSession()
-            sourceChanged = session.startupFeedKey(wideMobileCovers) != startupKey
+            sourceChanged = session.startupFeedKey(mobileCoverColumn) != startupKey
             if (sourceChanged && !allowPreload) {
                 return@withContext Result.failure(IllegalStateException(localizedString(R.string.w17_rec_src_changed, "推荐来源已变更，请重新加载")))
             }
@@ -813,7 +814,7 @@ object VideoRepository {
         refreshCount: Int,
         columns: Int,
         flush: Int,
-        wideMobileCovers: Boolean,
+        mobileCoverColumn: Int,
         orderedSources: List<HomeFeedSource>,
         hdFeedIndex: Int = idx,
         sourceCursors: HomeFeedSourceCursors? = null,
@@ -843,10 +844,9 @@ object VideoRepository {
                         if (preloading) ensurePlaybackBuvid()
                         val mobileResult = fetchMobileFeed(
                             idx = sourceIdx,
-                            columns = columns,
                             flush = flush,
                             hdFeedIndex = mobileIndex,
-                            wideMobileCovers = wideMobileCovers,
+                            mobileCoverColumn = mobileCoverColumn,
                             allowAnonymous = true,
                             refreshCount = refreshCount,
                         )
@@ -885,10 +885,9 @@ object VideoRepository {
                         if (preloading) ensurePlaybackBuvid()
                         fetchMobileFeed(
                             idx = sourceIdx,
-                            columns = columns,
                             flush = flush,
                             hdFeedIndex = sourceCursors?.indexFor(source) ?: hdFeedIndex,
-                            wideMobileCovers = wideMobileCovers,
+                            mobileCoverColumn = mobileCoverColumn,
                             allowAnonymous = true,
                             refreshCount = refreshCount,
                         )
@@ -968,10 +967,9 @@ object VideoRepository {
     // 推荐凭证在签名前固定；查询参数与账号身份使用同一会话。
     private suspend fun fetchMobileFeed(
         idx: Int,
-        columns: Int,
         flush: Int,
         hdFeedIndex: Int,
-        wideMobileCovers: Boolean,
+        mobileCoverColumn: Int,
         allowAnonymous: Boolean,
         refreshCount: Int,
     ): Result<List<VideoItem>> {
@@ -994,13 +992,36 @@ object VideoRepository {
         }
         if (token == null) {
             return if (allowAnonymous) {
-                fetchHdMobileFeed(hdFeedIndex, null, session, columns, flush)
+                // 未登录优先使用官方 Android 客户端匿名推荐参数，失败再回退官方 HD 匿名参数。
+                val anonymous = fetchAnonymousOfficialFeed(idx, flush, mobileCoverColumn, session)
+                if (anonymous.getOrNull()?.isNotEmpty() == true) {
+                    anonymous
+                } else {
+                    fetchHdMobileFeed(
+                        pageIndex = hdFeedIndex,
+                        accessToken = null,
+                        session = session,
+                        columns = mobileCoverColumn,
+                        flush = flush,
+                        useOfficialPhoneParams = mobileCoverColumn == 2,
+                    ).let { hd ->
+                        if (hd.getOrNull()?.isNotEmpty() == true) hd else anonymous
+                    }
+                }
             } else {
                 Result.failure(IllegalStateException(localizedString(R.string.w17_rec_need_mob_tok, "推荐账号需要移动端登录凭证，可重新登录或使用网页推荐")))
             }
         }
         if (platform == TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD) {
-            return fetchHdMobileFeed(hdFeedIndex, token, session, columns, flush)
+            return fetchHdMobileFeed(
+                pageIndex = hdFeedIndex,
+                accessToken = token,
+                session = session,
+                columns = mobileCoverColumn,
+                flush = flush,
+                // 4:3 档（column=2）改用官方 Android 手机推荐参数，服务端才会下发 4:3 封面原图。
+                useOfficialPhoneParams = mobileCoverColumn == 2,
+            )
         }
         return try {
             var response = api.getMobileFeed(
@@ -1008,7 +1029,7 @@ object VideoRepository {
                     idx = idx,
                     accessToken = token,
                     platform = platform,
-                    columns = columns,
+                    columns = mobileCoverColumn,
                     flush = flush,
                 ),
                 session,
@@ -1027,7 +1048,7 @@ object VideoRepository {
                                 idx = idx,
                                 accessToken = refreshedToken,
                                 platform = platform,
-                                columns = columns,
+                                columns = mobileCoverColumn,
                                 flush = flush,
                             ),
                             session,
@@ -1047,17 +1068,59 @@ object VideoRepository {
         }
     }
 
+    private suspend fun fetchAnonymousOfficialFeed(
+        idx: Int,
+        flush: Int,
+        mobileCoverColumn: Int,
+        session: AccountCookieSession,
+    ): Result<List<VideoItem>> = try {
+        val response = api.getMobileFeed(
+            buildSignedHomeAnonymousFeedParams(
+                idx = idx,
+                columns = mobileCoverColumn,
+                flush = flush,
+            ),
+            session,
+        )
+        if (response.code != 0) {
+            throw ContentRequestException(
+                response.code,
+                resolveBiliApiFriendlyErrorMessage(response.code, response.message),
+            )
+        }
+        Result.success(
+            response.data?.items.orEmpty()
+                .filter { it.isSupportedRecommendation }
+                .map { it.toVideoItem() }
+                .filter { it.bvid.isNotEmpty() }
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     private suspend fun fetchHdMobileFeed(
         pageIndex: Int,
         accessToken: String?,
         session: AccountCookieSession,
         columns: Int,
         flush: Int,
+        useOfficialPhoneParams: Boolean = false,
     ): Result<List<VideoItem>> {
         try {
-            val params = buildSignedHomeHdCredentialFeedParams(
-                pageIndex, accessToken, columns = columns, flush = flush
-            )
+            val params = if (useOfficialPhoneParams) {
+                buildSignedHomeHdCredentialOfficialPhoneFeedParams(
+                    idx = pageIndex,
+                    accessToken = accessToken,
+                    columns = columns,
+                    flush = flush,
+                )
+            } else {
+                buildSignedHomeHdCredentialFeedParams(
+                    pageIndex, accessToken, columns = columns, flush = flush
+                )
+            }
             val feedResp = api.getMobileFeedEncoded(params, session)
 
             if (feedResp.code != 0) {
@@ -1083,14 +1146,29 @@ object VideoRepository {
     }
     
     //  [新增] 热门视频（下沉 core-data/VideoCatalogRepository，两端消费同一实现）
-    suspend fun getPopularVideos(page: Int = 1): Result<List<VideoItem>> =
-        VideoCatalogRepository.getPopularVideos(page).also { prefetchVerticalFlagsForVideos(it.getOrNull().orEmpty()) }
+    suspend fun getPopularVideos(page: Int = 1): Result<List<VideoItem>> {
+        // 4:3 档与官方 Android App 一致：带 appkey/access_key/真实机型参数请求热门接口。
+        val useOfficialAppParams = NetworkModule.appContext?.let { context ->
+            SettingsManager.getHomeFeedCardStyle(context).first() == HomeFeedCardStyle.OFFICIAL
+        } ?: false
+        return VideoCatalogRepository.getPopularVideos(
+            page = page,
+            useOfficialAppParams = useOfficialAppParams,
+        ).also { prefetchVerticalFlagsForVideos(it.getOrNull().orEmpty()) }
+    }
 
     suspend fun getRankingVideos(rid: Int = 0, type: String = "all"): Result<List<VideoItem>> =
         VideoCatalogRepository.getRankingVideos(rid, type).also { prefetchVerticalFlagsForVideos(it.getOrNull().orEmpty()) }
 
-    suspend fun getPreciousVideos(): Result<List<VideoItem>> =
-        VideoCatalogRepository.getPreciousVideos().also { prefetchVerticalFlagsForVideos(it.getOrNull().orEmpty()) }
+    suspend fun getPreciousVideos(): Result<List<VideoItem>> {
+        // 4:3 档与官方 Android App 一致：带 appkey/access_key/真实机型参数请求入站必刷接口。
+        val useOfficialAppParams = NetworkModule.appContext?.let { context ->
+            SettingsManager.getHomeFeedCardStyle(context).first() == HomeFeedCardStyle.OFFICIAL
+        } ?: false
+        return VideoCatalogRepository.getPreciousVideos(
+            useOfficialAppParams = useOfficialAppParams,
+        ).also { prefetchVerticalFlagsForVideos(it.getOrNull().orEmpty()) }
+    }
 
     suspend fun getWeeklyPeriods(): Result<List<PopularSeriesPeriod>> = VideoCatalogRepository.getWeeklyPeriods()
 

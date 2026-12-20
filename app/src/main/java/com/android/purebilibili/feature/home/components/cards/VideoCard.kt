@@ -95,7 +95,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale
+import com.android.purebilibili.feature.home.HomeCoverBackdrop
+import com.android.purebilibili.feature.home.homeCoverBackdrop
+import com.android.purebilibili.feature.home.homeCoverContentScale
 import com.android.purebilibili.feature.home.LocalHomeCardCoverLoadingAllowed
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.ui.components.LocalPageImageLoadingAllowed
@@ -831,7 +833,8 @@ internal fun ElegantVideoCard(
     //  [新增] 确认对话框状态
     var showUnfavoriteDialog by remember { mutableStateOf(false) }
 
-    val coverContentScale = resolveHomeFeedCoverContentScale(styleConfig.coverAspectRatio)
+    val coverContentScale = homeCoverContentScale(styleConfig.coverAspectRatio)
+    val coverBackdrop = homeCoverBackdrop(styleConfig.coverAspectRatio)
     val useLowQualityCover = styleConfig.isDataSaverActive && styleConfig.preferLowQualityCover
     val coverCacheKey: String
     val coverUrl: String
@@ -844,6 +847,7 @@ internal fun ElegantVideoCard(
         video.cid,
         video.title,
         video.pic,
+        video.pic43,
         video.rights,
         video.isChargingArc,
         video.isUpowerExclusive,
@@ -857,7 +861,6 @@ internal fun ElegantVideoCard(
             video = video,
             useLowQualityCover = useLowQualityCover,
             requestSpec = styleConfig.coverRequestSpec,
-            coverAspectRatio = styleConfig.coverAspectRatio,
         )
         Triple(
             source.cacheKey,
@@ -1149,6 +1152,7 @@ internal fun ElegantVideoCard(
                     screenHeightPx = screenMetrics.heightPx,
                     coverCacheKey = coverCacheKey,
                     coverContentScale = coverContentScale,
+                    coverBackdrop = coverBackdrop,
                     captureState = captureState,
                     premiumBadgeLabel = premiumBadgeLabel,
                     compactStatsAvailableWidthDp = compactStatsAvailableWidthDp,
@@ -1914,6 +1918,7 @@ private fun VideoCardCoverSection(
     screenHeightPx: Float,
     coverCacheKey: String,
     coverContentScale: ContentScale,
+    coverBackdrop: HomeCoverBackdrop,
     captureState: VideoCardCaptureState?,
     premiumBadgeLabel: String?,
     compactStatsAvailableWidthDp: Float,
@@ -1921,9 +1926,8 @@ private fun VideoCardCoverSection(
     durationBadgeMinWidth: Dp,
     durationStatMinWidthDp: Float,
 ) {
-    val coverShape = remember(cardCornerRadius) {
-        AppShapes.topRounded(cardCornerRadius)
-    }
+    // 封面四个角都做圆角（此前只圆上边，底部两角是直角）。
+    val coverShape = AppShapes.customContainer(cardCornerRadius)
 
     val previewPeekSession = com.android.purebilibili.feature.home.components.LocalVideoPreviewPeekSession.current
     val handleCoverLongPress: (Offset) -> Unit = { pressOffset ->
@@ -2013,6 +2017,7 @@ private fun VideoCardCoverSection(
             coverCrossfadeEnabled = sharedTransitionState.coverCrossfadeEnabled,
             coverSurfaceState = surfaceTints.coverPlate?.surface,
             homeCardDynamicTintEnabled = visualEnv.homeCardDynamicTintEnabled,
+            coverBackdrop = coverBackdrop,
         )
 
         Box(
@@ -2628,6 +2633,7 @@ private fun VideoCardCoverImage(
     coverCrossfadeEnabled: Boolean,
     coverSurfaceState: MutableState<CoverCardSurface?>?,
     homeCardDynamicTintEnabled: Boolean,
+    coverBackdrop: HomeCoverBackdrop,
 ) {
     val context = LocalContext.current
     // crossfade 必须进 remember key：若 clearReturning 后才打开 crossfade，
@@ -2670,19 +2676,16 @@ private fun VideoCardCoverImage(
         }
     }
 
-    PageAwareAsyncImage(
+    HomeCardCoverImage(
         model = coverImageRequest,
-        dimInDarkTheme = true,
         loadingAllowed = LocalHomeCardCoverLoadingAllowed.current
             ?: LocalPageImageLoadingAllowed.current,
-        contentDescription = null,
         onSuccess = {
             loadedCoverCacheKey = requestCoverCacheKey
         },
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentScale = coverContentScale,
-        alignment = Alignment.Center,
+        backdrop = coverBackdrop,
     )
 }
 

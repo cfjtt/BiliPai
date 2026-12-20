@@ -693,11 +693,11 @@ enum class HomeFeedCardWidthPreset(
  * 全局视频卡片封面框三档：
  * - [BILIPAI] 16:10（默认）：介于 16:9 与 4:3 之间，居中铺满
  * - [CURRENT] 16:9：完整容纳封面
- * - [OFFICIAL] 4:3：较高的框，等比铺满
+ * - [OFFICIAL] 4:3：优先服务端 4:3 封面并完整显示
  */
 enum class HomeFeedCardStyle(val value: Int, private val defaultLabel: String, private val defaultSubtitle: String) {
     CURRENT(0, "16:9", "等比完整显示，比例不同时留边"),
-    OFFICIAL(1, "4:3", "等比铺满封面框，比例不同时居中裁切"),
+    OFFICIAL(1, "4:3", "优先 4:3 封面，比例不同时居中裁切铺满"),
     BILIPAI(2, "16:10", "封面比例介于 16:9 与 4:3 之间，居中铺满");
     val label: String get() = defaultLabel
     val subtitle: String
@@ -714,6 +714,53 @@ enum class HomeFeedCardStyle(val value: Int, private val defaultLabel: String, p
         val displayOrder: List<HomeFeedCardStyle> = listOf(BILIPAI, CURRENT, OFFICIAL)
 
         fun fromValue(value: Int): HomeFeedCardStyle =
+            entries.find { it.value == value } ?: DEFAULT
+    }
+}
+
+/**
+ * 全局视频卡片封面展示策略（与封面比例相互独立）：
+ * - [AUTO] 跟随封面比例：保持旧行为（16:10 铺满，16:9 完整显示，4:3 完整显示 + 主题背景留白）
+ * - [FILL] 铺满：按封面框比例居中裁切，CDN 请求 `_1c` 裁切图
+ * - [FIT] 完整显示：原图等比完整显示，留边透出卡片底色，CDN 请求不裁切
+ * - [BLUR] 模糊背景：原图完整显示，留边用同一张封面的模糊图填充
+ * - [LETTERBOX] 留白：原图完整显示，留边用主题背景色补齐
+ */
+enum class HomeCoverDisplayStrategy(
+    val value: Int,
+    private val defaultLabel: String,
+    private val defaultSubtitle: String
+) {
+    AUTO(0, "跟随比例", "16:10 铺满，16:9 完整显示，4:3 优先官方封面并留白"),
+    FILL(1, "铺满", "居中裁切铺满封面框，不留白"),
+    FIT(2, "完整显示", "等比完整显示封面，不裁切，留白处透出主题背景"),
+    BLUR(3, "模糊背景", "完整显示封面，留白处填充同图模糊背景"),
+    LETTERBOX(4, "留白", "完整显示封面，留白处使用主题背景色");
+
+    val label: String
+        get() = when (this) {
+            AUTO -> R.string.home_settings_cover_strategy_auto_label
+            FILL -> R.string.home_settings_cover_strategy_fill_label
+            FIT -> R.string.home_settings_cover_strategy_fit_label
+            BLUR -> R.string.home_settings_cover_strategy_blur_label
+            LETTERBOX -> R.string.home_settings_cover_strategy_letterbox_label
+        }.let { localizedString(it, defaultLabel) }
+
+    val subtitle: String
+        get() = when (this) {
+            AUTO -> R.string.home_settings_cover_strategy_auto_desc
+            FILL -> R.string.home_settings_cover_strategy_fill_desc
+            FIT -> R.string.home_settings_cover_strategy_fit_desc
+            BLUR -> R.string.home_settings_cover_strategy_blur_desc
+            LETTERBOX -> R.string.home_settings_cover_strategy_letterbox_desc
+        }.let { localizedString(it, defaultSubtitle) }
+
+    companion object {
+        val DEFAULT: HomeCoverDisplayStrategy = AUTO
+
+        val displayOrder: List<HomeCoverDisplayStrategy> = listOf(AUTO, FILL, FIT, BLUR, LETTERBOX)
+
+        fun fromValue(value: Int): HomeCoverDisplayStrategy =
             entries.find { it.value == value } ?: DEFAULT
     }
 }
@@ -1251,6 +1298,7 @@ data class HomeSettings(
     val pinchToChangeGridColumnsEnabled: Boolean = true, // [新增] 双指缩放切换网格列数
     val homeFeedCardWidthPreset: HomeFeedCardWidthPreset = HomeFeedCardWidthPreset.AUTO,
     val homeFeedCardStyle: HomeFeedCardStyle = HomeFeedCardStyle.DEFAULT,
+    val homeCoverDisplayStrategy: HomeCoverDisplayStrategy = HomeCoverDisplayStrategy.DEFAULT,
     val singleColumnCardStyle: SingleColumnCardStyle = SingleColumnCardStyle.HORIZONTAL,
     val homeHeroCarouselEnabled: Boolean = false,
     val homeHeroCarouselAutoplayEnabled: Boolean = false,

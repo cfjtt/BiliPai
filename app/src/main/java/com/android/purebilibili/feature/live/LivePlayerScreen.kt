@@ -2562,6 +2562,9 @@ private fun LivePlayerSurface(
     viewportModifier: Modifier,
 ) {
     var playerViewRef by playerViewRefState
+    val liveVideoCornerRadiusPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp().toPx()
+    }
     key(exoPlayer, useTextureSurfaceForLivePlayer) {
         AndroidView(
             factory = { ctx ->
@@ -2578,6 +2581,11 @@ private fun LivePlayerSurface(
                 }
             },
             update = { playerView ->
+                // 直播画面同样四角圆角（与首页封面一致）。
+                applyLiveRoundedVideoOutline(playerView, true, liveVideoCornerRadiusPx)
+                (playerView.videoSurfaceView as? android.view.View)?.let { surfaceView ->
+                    applyLiveRoundedVideoOutline(surfaceView, true, liveVideoCornerRadiusPx)
+                }
                 playerView.player = if (shouldBindLivePlayerViewForAudioOnly(isLiveAudioOnly)) exoPlayer else null
                 if (playerView.resizeMode != resizeModeValue) {
                     playerView.resizeMode = resizeModeValue
@@ -2977,6 +2985,17 @@ private fun LiveRoomViewport(
             )
             .fillMaxSize()
             .clipToBounds()
+            .then(
+                if (!pipPresentation) {
+                    Modifier.clip(
+                        com.android.purebilibili.core.ui.AppShapes.customContainer(
+                            com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp(),
+                        ),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(livePlayerBackdrop.videoModifier),
         contentAlignment = if (liveLayoutMode == LiveRoomLayoutMode.PortraitVerticalOverlay && !isFullscreen) Alignment.TopCenter else Alignment.Center
     ) {
@@ -3340,5 +3359,31 @@ private fun liveRoomKeyboardModifier(
             .focusable()
     } else {
         Modifier
+    }
+}
+
+
+private fun applyLiveRoundedVideoOutline(
+    view: android.view.View,
+    enabled: Boolean,
+    radiusPx: Float,
+) {
+    if (!enabled) {
+        view.clipToOutline = false
+        return
+    }
+    val provider = view.outlineProvider
+    if (provider is LiveRoundedVideoOutlineProvider) {
+        provider.radiusPx = radiusPx
+        view.invalidateOutline()
+    } else {
+        view.outlineProvider = LiveRoundedVideoOutlineProvider(radiusPx)
+    }
+    view.clipToOutline = true
+}
+
+private class LiveRoundedVideoOutlineProvider(var radiusPx: Float) : android.view.ViewOutlineProvider() {
+    override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+        outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
     }
 }

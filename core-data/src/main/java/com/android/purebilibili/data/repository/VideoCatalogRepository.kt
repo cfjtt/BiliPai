@@ -7,6 +7,8 @@ import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.getSpaceAggregate
 import com.android.purebilibili.data.model.response.SpaceLiveRoom
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.AccountPurpose
+import com.android.purebilibili.core.network.purposeAccount
 import com.android.purebilibili.data.model.response.CreatorCardStats
 import com.android.purebilibili.data.model.response.PopularSeriesPeriod
 import com.android.purebilibili.data.model.response.PopularSeriesOneData
@@ -78,11 +80,38 @@ object VideoCatalogRepository {
         return tid in UGC_MAIN_REGION_TIDS && page == 1 && (latestResponseCode != 0 || latestVideoCount == 0)
     }
 
-    suspend fun getPopularVideos(page: Int = 1): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
+    /** 推荐/热门/必刷等官方 App 请求共用的推荐账号凭证（access_key + 所属平台）。 */
+    private suspend fun resolveRecommendationAppCredential(): Pair<String?, String?> {
+        TokenManager.awaitRestore()
+        val account = runCatching { purposeAccount(AccountPurpose.RECOMMENDATION) }.getOrNull()
+        val token = account?.accessToken?.takeIf { it.isNotBlank() }
+            ?: TokenManager.accessTokenCache?.takeIf { it.isNotBlank() }
+        val platform = if (account != null) account.accessTokenPlatform else TokenManager.accessTokenPlatformCache
+        return token to platform
+    }
+
+    suspend fun getPopularVideos(
+        page: Int = 1,
+        useOfficialAppParams: Boolean = false,
+    ): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
         try {
             // 综合热门接口受 buvid3 风控：设备缺 buvid3 时返回非零码且 data 为空，先做 SPI 引导。
             BuvidManager.ensureBuvid3()
-            val resp = api.getPopularVideos(pn = page, ps = 30)
+            val resp = if (useOfficialAppParams) {
+                val (token, platform) = resolveRecommendationAppCredential()
+                val official = api.getPopularVideosSigned(
+                    buildOfficialPopularParams(
+                        page = page,
+                        pageSize = 30,
+                        accessToken = token,
+                        platform = platform,
+                    )
+                )
+                // 官方参数异常时回退原网页请求，避免热门页不可用。
+                if (official.code == 0) official else api.getPopularVideos(pn = page, ps = 30)
+            } else {
+                api.getPopularVideos(pn = page, ps = 30)
+            }
             if (resp.code != 0) {
                 return@withContext Result.failure(Exception(resp.message.ifBlank { coreDataLocalizedString(R.string.cd_hot_fail_fmt, "热门视频加载失败(${resp.code})", resp.code) }))
             }
@@ -122,10 +151,22 @@ object VideoCatalogRepository {
         }
     }
 
-    suspend fun getPreciousVideos(): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
+    suspend fun getPreciousVideos(useOfficialAppParams: Boolean = false): Result<List<VideoItem>> = withContext(Dispatchers.IO) {
         try {
             BuvidManager.ensureBuvid3()
-            val resp = api.getPopularPreciousVideos()
+            val resp = if (useOfficialAppParams) {
+                val (token, platform) = resolveRecommendationAppCredential()
+                val official = api.getPopularPreciousVideosSigned(
+                    buildOfficialPreciousParams(
+                        accessToken = token,
+                        platform = platform,
+                    )
+                )
+                // 官方参数异常时回退原网页请求，避免入站必刷不可用。
+                if (official.code == 0) official else api.getPopularPreciousVideos()
+            } else {
+                api.getPopularPreciousVideos()
+            }
             if (resp.code != 0) {
                 return@withContext Result.failure(Exception(resp.message.ifBlank { coreDataLocalizedString(R.string.cd_must_watch_fail_fmt, "入站必刷加载失败(${resp.code})", resp.code) }))
             }

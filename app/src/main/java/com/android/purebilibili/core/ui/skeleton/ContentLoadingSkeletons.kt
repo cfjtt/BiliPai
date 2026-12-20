@@ -227,7 +227,7 @@ fun ContentVideoGridItemSkeleton(
     ) {
         ContentSkeletonBlock(
             color = colorProvider,
-            shape = AppShapes.mediaCover(),
+            shape = AppShapes.mediaCardShape(),
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(coverAspectRatio),
@@ -355,7 +355,7 @@ fun MediaListRowSkeleton(
     ) {
         ContentSkeletonBlock(
             color = color,
-            shape = AppShapes.mediaCover(),
+            shape = AppShapes.mediaCardShape(),
             modifier = Modifier
                 .width(coverWidth)
                 .aspectRatio(coverAspectRatio),

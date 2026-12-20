@@ -658,7 +658,7 @@ private fun CompletionKeepsakeArchiveCard(
                     PageAwareAsyncImage(
                         model = record.coverUrl,
                         contentDescription = record.title,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(width = 76.dp, height = 48.dp)
                             .aspectRatio(16f / 10f)

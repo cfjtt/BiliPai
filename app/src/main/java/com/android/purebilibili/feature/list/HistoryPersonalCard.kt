@@ -203,7 +203,7 @@ internal fun HistoryPersonalCard(
     val video = item.videoItem
     val context = LocalContext.current
     val sponsorStatusLabel = rememberSponsorFeedBadgeLabel(video.bvid)
-    val coverShape = AppShapes.mediaCover()
+    val coverShape = AppShapes.mediaCardShape()
     val containerTarget = if (batchMode) null else resolveHistoryCardContainerTarget(item)
     val usesVideoTransition = !batchMode && containerTarget == null && item.business != HistoryBusiness.ARTICLE
     val transition = rememberPersonalCardVideoTransition(
@@ -219,7 +219,10 @@ internal fun HistoryPersonalCard(
             viewAt = video.view_at,
         )
     }
-    val stationaryCoverUrl = remember(video.pic) { FormatUtils.fixImageUrl(video.pic) }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        video.pic,
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -361,7 +364,7 @@ internal fun HistoryPersonalCard(
                 PageAwareAsyncImage(
                     model = stationaryCoverRequest,
                     contentDescription = null,
-                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                    contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                         com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                     ),
                     modifier = Modifier.fillMaxSize(),
@@ -415,7 +418,7 @@ internal fun HistoryPersonalCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = video.title,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                     com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),

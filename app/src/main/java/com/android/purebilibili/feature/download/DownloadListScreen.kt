@@ -1847,7 +1847,7 @@ internal fun DownloadTaskItem(
                 PageAwareAsyncImage(
                     model = coverSource,
                     contentDescription = task.title,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             },

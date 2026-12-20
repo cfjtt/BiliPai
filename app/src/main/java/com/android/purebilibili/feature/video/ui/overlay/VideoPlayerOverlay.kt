@@ -4221,9 +4221,9 @@ private fun LandscapeVideoItem(
                 .clip(AppShapes.container(ContainerLevel.Tag))
         ) {
              PageAwareAsyncImage(
-                model = video.pic,
+                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(video.pic, coverAspectRatio),
                 contentDescription = null,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                 modifier = Modifier.fillMaxSize()
             )
             com.android.purebilibili.feature.home.components.cards.VideoCardCoverDurationText(
@@ -4289,9 +4289,9 @@ private fun LandscapeEpisodeItem(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             ) {
                 PageAwareAsyncImage(
-                    model = checkedEpisodeArc.pic,
+                    model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(checkedEpisodeArc.pic, coverAspectRatio),
                     contentDescription = null,
-                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                    contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                     modifier = Modifier.fillMaxSize()
                 )
                 com.android.purebilibili.feature.video.ui.components.CollectionAccessBadge(

@@ -117,9 +117,9 @@ internal fun HistoryMemoryCard(
                 val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 PageAwareAsyncImage(
                     dimInDarkTheme = true,
-                    model = pick.coverUrl,
+                    model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(pick.coverUrl, coverAspectRatio),
                     contentDescription = pick.title,
-                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                    contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                     modifier = Modifier
                         .width(86.dp)
                         .aspectRatio(coverAspectRatio)

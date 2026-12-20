@@ -90,6 +90,16 @@ object AppSignUtils {
     fun signForAndroidEncodedApi(params: Map<String, String>): Map<String, String> =
         signEncoded(params + ("appkey" to ANDROID_APP_KEY), ANDROID_APP_SEC)
 
+    /** HD 凭证的普通 API 签名（未编码 query 参与 MD5，用于热门/直播等 App 接口）。 */
+    fun signForAndroidHdApi(params: Map<String, String>): Map<String, String> {
+        val withAppKey = if (params.containsKey("appkey")) {
+            params
+        } else {
+            params + ("appkey" to ANDROID_HD_APP_KEY)
+        }
+        return sign(withAppKey, ANDROID_HD_APP_SEC)
+    }
+
     /**
      * HD 登录签名：与 bilibili-API-collect Java demo / BiliPai AppSign 一致，
      * 对 key/value 做 percent-encode 后再 MD5(query + appsec)。

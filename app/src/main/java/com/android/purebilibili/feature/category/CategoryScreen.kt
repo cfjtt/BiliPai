@@ -238,9 +238,9 @@ fun CategoryScreen(
         }
     }
     val nativeMiuixGrid = com.android.purebilibili.core.ui.isMiuixNonGlassEnabled()
-    val cardLayout = remember(homeFeedCardStyle, gridColumns, windowSizeClass.widthSizeClass, nativeMiuixGrid) {
+    val cardLayout = remember(gridColumns, windowSizeClass.widthSizeClass, nativeMiuixGrid) {
         resolveHomeFeedCardLayout(
-            style = homeFeedCardStyle,
+            style = HomeFeedCardStyle.BILIPAI,
             gridColumns = gridColumns,
             widthSizeClass = windowSizeClass.widthSizeClass,
             nativeMiuix = nativeMiuixGrid,

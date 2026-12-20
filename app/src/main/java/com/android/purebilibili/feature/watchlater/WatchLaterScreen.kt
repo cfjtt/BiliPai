@@ -2196,7 +2196,10 @@ private fun WatchLaterVideoCard(
             adaptiveInfo = transitionAdaptiveInfo,
         )
     }
-    val stationaryCoverUrl = remember(item.pic) { fixCoverUrl(item.pic) }
+    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        fixCoverUrl(item.pic),
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -2361,7 +2364,7 @@ private fun WatchLaterVideoCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = item.title,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                     com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),

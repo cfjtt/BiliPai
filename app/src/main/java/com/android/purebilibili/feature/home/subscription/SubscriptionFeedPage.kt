@@ -1944,7 +1944,7 @@ private fun FeedThumbnailImage(
         modifier = Modifier
             .size(width = 88.dp, height = 72.dp)
             .clip(MaterialTheme.shapes.small),
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
         onError = { failed = true },
     )
 }
@@ -1964,8 +1964,9 @@ private fun FeedCoverImage(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio.coerceIn(1.25f, 1.65f))
-            .heightIn(max = 168.dp),
-        contentScale = ContentScale.Crop,
+            .heightIn(max = 168.dp)
+            .clip(MaterialTheme.shapes.medium),
+        contentScale = ContentScale.Fit,
         onError = { failed = true },
     )
 }

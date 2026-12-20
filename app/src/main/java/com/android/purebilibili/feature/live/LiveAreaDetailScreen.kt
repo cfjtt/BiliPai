@@ -125,7 +125,14 @@ fun LiveAreaDetailScreen(
             }
         }
     }
-    val spec = resolveLiveVisualSpec(rememberAppTopChromePolicy().tabPresentation)
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val spec = resolveLiveVisualSpec(rememberAppTopChromePolicy().tabPresentation, liveCoverAspectRatio)
+    val liveHomeSettings = com.android.purebilibili.feature.settings.rememberSettingsHomeConfiguration()
+    val liveEffectiveHomeSettings = remember(liveHomeSettings) {
+        com.android.purebilibili.core.store.resolveEffectiveHomeSettings(liveHomeSettings)
+    }
+    val liveTabLiquidGlassEnabled =
+        com.android.purebilibili.feature.home.components.resolveHomeTopChromeLiquidGlassEnabled(liveEffectiveHomeSettings)
     LaunchedEffect(parentAreaId, reload) {
         navigation = LiveRepository.getLiveAreaNavigation(parentAreaId)
     }
@@ -153,6 +160,7 @@ fun LiveAreaDetailScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         AppThemeAdaptiveTabRow(
                             liquidGlassAdaptIndicatorToLabel = true,
+                            liquidGlassEnabledOverride = liveTabLiquidGlassEnabled,
                             role = AppTabRowRole.SECONDARY,
                             options = remember(tabs) { tabs.mapIndexed { index, tab -> AppSegmentOption(index, tab.title) } },
                             selectedValue = pager.tabSelectedPage,
@@ -197,6 +205,7 @@ fun LiveAreaDetailScreen(
                         showFirstFrame = showFirstFrame,
                         active = page == pager.settledPage,
                         onLiveClick = onLiveClick,
+                        liquidGlassEnabled = liveTabLiquidGlassEnabled,
                     )
                 }
             }
@@ -204,6 +213,7 @@ fun LiveAreaDetailScreen(
             val window = LocalWindowSizeClass.current
             ContentVideoGridSkeletonFixedColumns(
                 columns = resolveLiveBiliPaiGridColumns(window.widthDp.value.toInt(), window.isTablet),
+                coverAspectRatio = liveCoverAspectRatio,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
         } else {
@@ -304,6 +314,7 @@ private fun LiveAreaRoomPage(
     showFirstFrame: Boolean,
     active: Boolean,
     onLiveClick: (Long, String, String) -> Unit,
+    liquidGlassEnabled: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val grid = state.grid
@@ -322,7 +333,8 @@ private fun LiveAreaRoomPage(
             recordFilteredLiveRoom(room, match.first.reason, match.second)
         }
     }
-    val spec = resolveLiveVisualSpec(rememberAppTopChromePolicy().tabPresentation)
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val spec = resolveLiveVisualSpec(rememberAppTopChromePolicy().tabPresentation, liveCoverAspectRatio)
     val window = LocalWindowSizeClass.current
     val columns = resolveLiveBiliPaiGridColumns(window.widthDp.value.toInt(), window.isTablet)
     var actionCard by remember { mutableStateOf<LiveRoomCardUiModel?>(null) }
@@ -386,13 +398,13 @@ private fun LiveAreaRoomPage(
             state = grid,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = spec.homeMetrics.safeSpaceDp.dp,
-                end = spec.homeMetrics.safeSpaceDp.dp,
+                start = spec.homeMetrics.gridOuterPaddingDp.dp,
+                end = spec.homeMetrics.gridOuterPaddingDp.dp,
                 top = AppSpacingTokens.Small,
                 bottom = maxOf(LocalBottomBarContentPadding.current, AppSpacingTokens.Large),
             ),
-            horizontalArrangement = Arrangement.spacedBy(spec.homeMetrics.cardSpaceDp.dp),
-            verticalArrangement = Arrangement.spacedBy(spec.homeMetrics.cardSpaceDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(spec.homeMetrics.gridItemSpacingDp.dp),
+            verticalArrangement = Arrangement.spacedBy(spec.homeMetrics.gridVerticalSpacingDp.dp),
         ) {
             if (state.tags.isNotEmpty()) {
                 stickyHeader(key = "area_sort_tags") {
@@ -401,22 +413,31 @@ private fun LiveAreaRoomPage(
                         com.android.purebilibili.core.ui.resolveGlobalWallpaperProtectiveColor(background, lightAlpha = 0.82f, darkAlpha = 0.86f)
                     } else background
                     Box(Modifier.fillMaxWidth().background(surface)) {
-                        LiveSortTagChipRow(state.tags, state.sortType) { sort ->
-                            if (sort != state.sortType) {
-                                state.sortType = sort
-                                state.rooms = emptyList()
-                                state.initialized = false
-                                state.hasMore = false
-                                load(true)
-                                grid.requestScrollToItem(0)
-                            }
-                        }
+                        LiveSortTagChipRow(
+                            tags = state.tags,
+                            selectedSortType = state.sortType,
+                            onSortTagSelected = { sort ->
+                                if (sort != state.sortType) {
+                                    state.sortType = sort
+                                    state.rooms = emptyList()
+                                    state.initialized = false
+                                    state.hasMore = false
+                                    load(true)
+                                    grid.requestScrollToItem(0)
+                                }
+                            },
+                            liquidGlassEnabled = liquidGlassEnabled,
+                        )
                     }
                 }
             }
             when {
                 state.loading && state.rooms.isEmpty() -> item(key = "live_area_loading", contentType = "live_area_loading", span = { GridItemSpan(maxLineSpan) }) {
-                    ContentVideoGridSkeletonFixedColumns(columns, modifier = Modifier.fillMaxWidth().height(560.dp))
+                    ContentVideoGridSkeletonFixedColumns(
+                        columns,
+                        coverAspectRatio = liveCoverAspectRatio,
+                        modifier = Modifier.fillMaxWidth().height(560.dp),
+                    )
                 }
                 state.error != null || visibleRooms.isEmpty() -> item(key = "live_area_status", contentType = "live_area_status", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {

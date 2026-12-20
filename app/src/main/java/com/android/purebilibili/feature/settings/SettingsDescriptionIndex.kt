@@ -41,6 +41,7 @@ internal val settingsStaticDescriptionIndex: Map<String, String>
     "appearance.home_card_frosted_glass_enabled" to localizedString(R.string.w16a_sdesc_card_frosted, "模糊卡片文字背后的壁纸，全局壁纸下同步到追番等列表；卡片不使用实时模糊"),
     "appearance.home_duration_style" to localizedString(R.string.appearance_home_duration_subtitle, "选择视频时长的显示方式"),
     "appearance.home_feed_card_style" to localizedString(R.string.w16a_sdesc_card_style_sync, "（首页、搜索、列表、相关推荐等同步）"),
+    "appearance.home_cover_display_strategy" to localizedString(R.string.home_settings_cover_strategy_global_scope, "。应用于全局视频卡片，并自动匹配对应的封面请求参数。"),
     "appearance.home_feed_card_width_preset" to localizedString(R.string.home_settings_card_width_auto, "自动列数时控制首页推荐卡片的最小宽度"),
     "appearance.home_hero_carousel_autoplay_enabled" to localizedString(R.string.w16a_sdesc_hero_autoplay, "轮播视频出现在屏幕上时静音循环播放；默认只展示封面，点开后进入视频详情"),
     "appearance.home_hero_carousel_enabled" to localizedString(R.string.w16a_sdesc_hero_enabled, "推荐页顶部显示官方比例的视频封面轮播；推荐页直接显示普通视频流"),

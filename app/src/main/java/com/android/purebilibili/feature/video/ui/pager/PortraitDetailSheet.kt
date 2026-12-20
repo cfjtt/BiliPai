@@ -473,7 +473,7 @@ fun PortraitDetailSheet(
                                                 model = FormatUtils.fixImageUrl(video.pic),
                                                 contentDescription = null,
                                                 modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
+                                                contentScale = ContentScale.Fit
                                             )
                                             com.android.purebilibili.core.ui.components.VideoStatusBadges(
                                                 labels = video.statusLabels,

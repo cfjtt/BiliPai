@@ -627,7 +627,7 @@ internal fun resolveVideoDetailPhoneReturnGeometry(
     val returnMediaClipCornerDp = if (nativeSnapshotTargetBoundsProvider != null) {
         0.dp
     } else miuixLandingState.sourceChromeSnapshot?.coverPresentation
-        ?.cornerRadiusDp?.dp ?: AppShapes.mediaCoverCornerDp()
+        ?.cornerRadiusDp?.dp ?: AppShapes.mediaCardCornerDp()
     val returnMediaInverseScaleProvider: () -> MiuixVideoCardInverseScale = provider@{
         if (!isCommittedCardReturn &&
             (videoCardDepthBackgroundState.isReturnGestureInProgressProvider() ||

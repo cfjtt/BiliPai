@@ -450,10 +450,16 @@ fun BottomBarLiquidSegmentedControl(
     // Glass-only indicator measurement can follow visible labels while slots reserve badge limits.
     liquidGlassIndicatorMeasurementLabels: List<String>? = null,
     liquidGlassAllowHorizontalOverflow: Boolean = true,
+    // 页面可显式跟随场景玻璃开关；null 时沿用全局主题开关。
+    liquidGlassEnabledOverride: Boolean? = null,
 ): Unit = AppExactTouchTargets {
     if (items.isEmpty()) return@AppExactTouchTargets
     val effectiveLabelFontSize = com.android.purebilibili.core.ui.appTabLabelFontSize(labelFontSize)
-    if (com.android.purebilibili.core.ui.isMiuixNonGlassEnabled()) {
+    val resolvedLiquidGlassEnabled = liquidGlassEnabledOverride
+        ?: com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
+    val miuixNonGlassEnabled = com.android.purebilibili.core.theme.LocalAppUiStyle.current ==
+        com.android.purebilibili.core.theme.AppUiStyle.MIUIX && !resolvedLiquidGlassEnabled
+    if (miuixNonGlassEnabled) {
         val nativeOptions = remember(items) {
             items.mapIndexed { index, label -> AppSegmentOption(index, label) }
         }
@@ -484,8 +490,7 @@ fun BottomBarLiquidSegmentedControl(
     val shellHeight = height.coerceAtLeast(0.dp)
     val horizontalPadding = containerHorizontalPadding.coerceAtLeast(0.dp)
     val fixedItemWidth = itemWidth?.coerceAtLeast(0.dp)
-    val androidNativeLiquidGlassEnabled =
-        com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
+    val androidNativeLiquidGlassEnabled = resolvedLiquidGlassEnabled
     val shellModifier = if (!androidNativeLiquidGlassEnabled) {
         modifier
     } else if (fixedItemWidth != null) {
@@ -652,6 +657,7 @@ fun BottomBarLiquidSegmentedControl(
             liquidGlassTuningOverride = liquidGlassTuningOverride,
             geometryMode = geometryMode,
             scrollState = scrollState,
+            liquidGlassEnabledOverride = androidNativeLiquidGlassEnabled,
         )
     }
 }

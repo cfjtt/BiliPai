@@ -464,9 +464,9 @@ internal fun FullscreenSwipeUpRelatedDrawer(
                                         )
                                 ) {
                                     PageAwareAsyncImage(
-                                        model = FormatUtils.fixImageUrl(item.cover),
+                                        model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(item.cover, coverAspectRatio),
                                         contentDescription = item.title,
-                                        contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                                        contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                     if (isCurrent) {
@@ -574,9 +574,9 @@ internal fun FullscreenSwipeUpRelatedDrawer(
                                         .background(Color.White.copy(alpha = 0.08f))
                                 ) {
                                     PageAwareAsyncImage(
-                                        model = FormatUtils.fixImageUrl(video.pic),
+                                        model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(video.pic, coverAspectRatio),
                                         contentDescription = video.title,
-                                        contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                                        contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                     com.android.purebilibili.core.ui.components.VideoStatusBadges(
@@ -699,9 +699,9 @@ internal fun EndScreenUpNextCountdownCard(
                                 .background(Color.White.copy(alpha = 0.08f))
                         ) {
                             PageAwareAsyncImage(
-                                model = FormatUtils.fixImageUrl(nextVideo.pic),
+                                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(nextVideo.pic, coverAspectRatio),
                                 contentDescription = nextVideo.title,
-                                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                                 modifier = Modifier.fillMaxSize(),
                             )
                             if (!compact) {

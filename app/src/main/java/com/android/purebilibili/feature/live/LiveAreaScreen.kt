@@ -77,6 +77,12 @@ internal fun LiveAreaScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val palette = rememberLiveChromePalette()
+    val liveHomeSettings = com.android.purebilibili.feature.settings.rememberSettingsHomeConfiguration()
+    val liveEffectiveHomeSettings = remember(liveHomeSettings) {
+        com.android.purebilibili.core.store.resolveEffectiveHomeSettings(liveHomeSettings)
+    }
+    val liveTabLiquidGlassEnabled =
+        com.android.purebilibili.feature.home.components.resolveHomeTopChromeLiquidGlassEnabled(liveEffectiveHomeSettings)
     var areas by remember { mutableStateOf<List<LiveAreaParent>>(emptyList()) }
     var favorites by remember { mutableStateOf<List<LiveFavoriteTagEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -190,6 +196,7 @@ internal fun LiveAreaScreen(
                     // 玻璃随标签长短调整胶囊；原生分支保留自身尺寸和间距。
                     liquidGlassAdaptIndicatorToLabel = true,
                     liquidGlassAnimateLabelWidthChanges = true,
+                    liquidGlassEnabledOverride = liveTabLiquidGlassEnabled,
                     role = AppTabRowRole.SECONDARY,
                     options = remember(areas) { areas.mapIndexed { index, parent -> AppSegmentOption(index, parent.name) } },
                     selectedValue = pager.tabSelectedPage,

@@ -881,8 +881,12 @@ internal fun HomeCategoryPageContent(
                 }
                 if (todayWatchEnabled) {
                     item(key = "home_today_watch", fullLine = true) {
+                        // 只在卡片进入/离开可见窗口时变化，不订阅每次滚动的可见项集合刷新。
+                        val todayWatchVisible by remember(visibleLazyItemKeys) {
+                            homeCoverInViewport(visibleLazyItemKeys, "home_today_watch")
+                        }
                         val imageWorkAllowed = pageImageWorkAllowed && visualWorkActive &&
-                            "home_today_watch" in visibleLazyItemKeys.value
+                            todayWatchVisible
                         CompositionLocalProvider(LocalPageImageLoadingAllowed provides imageWorkAllowed) {
                             TodayWatchPlanCard(
                                 selectedMode = todayWatchMode,
@@ -1359,7 +1363,10 @@ private fun HomeCategoryHeroCarouselSlot(
     onVideoClick: (HomeVideoClickRequest) -> Unit,
     onGetPreviewUrl: suspend (String, Long) -> String?,
 ) {
-    val heroVisible = "home_hero_carousel" in visibleLazyItemKeys.value
+    // 仅在可见项集合跨过边界时变化，避免滚动时可见集合每次刷新都重组整个 Hero 轮播。
+    val heroVisible by remember(visibleLazyItemKeys) {
+        derivedStateOf { "home_hero_carousel" in visibleLazyItemKeys.value }
+    }
     val heroWorkAllowed = pageImageWorkAllowed && heroVisible && visualWorkActive
     // Visible covers resume first; automatic motion shares the existing quiet window.
     val heroMotionAllowed = heroWorkAllowed && auxiliaryWorkAllowed.value &&
@@ -2100,7 +2107,13 @@ private fun TodayWatchQueueVideoRow(
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
     val haptics = rememberAppHapticFeedback(AppHapticScene.CONTROLS)
     var menuExpanded by remember(video.bvid) { mutableStateOf(false) }
-    val coverUrl = remember(video.pic) { FormatUtils.fixImageUrl(video.pic) }
+    val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val coverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+        video.pic,
+        coverAspectRatio,
+    )
+    val coverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio)
+    val coverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(coverAspectRatio)
     val durationLabel = remember(video.duration) {
         if (video.duration > 0) FormatUtils.formatDuration(video.duration) else ""
     }
@@ -2141,11 +2154,12 @@ private fun TodayWatchQueueVideoRow(
                 .padding(8.dp),
             coverContent = {
                 if (coverUrl.isNotBlank()) {
-                    PageAwareAsyncImage(
+                    com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
                         model = coverUrl,
                         contentDescription = video.title,
-                        contentScale = ContentScale.Crop,
+                        contentScale = coverContentScale,
                         modifier = Modifier.fillMaxSize(),
+                        backdrop = coverBackdrop,
                     )
                 }
             },

@@ -18,9 +18,10 @@ import java.io.File
 import com.android.purebilibili.R
 import com.android.purebilibili.core.util.localizedString
 import com.android.purebilibili.core.ui.AppStatusPillBus
+import com.android.purebilibili.core.ui.AppStatusPillKind
 
-internal const val GITHUB_RELEASE_DOWNLOAD_URL = "https://github.com/jay3-yy/BiliPai/releases/latest"
-internal const val GITHUB_TEST_DOWNLOAD_URL = "https://github.com/jay3-yy/BiliPai/releases"
+internal val GITHUB_RELEASE_DOWNLOAD_URL: String get() = AppUpdateRepository.webLatestReleaseUrl
+internal val GITHUB_TEST_DOWNLOAD_URL: String get() = AppUpdateRepository.webReleasesUrl
 
 /** Owns update state and delegates rendering to the active theme's native dialog. */
 @Composable
@@ -55,8 +56,20 @@ internal fun AppUpdateDialogHost(
             ?.takeIf(File::exists)
             ?: return false
         val action = installDownloadedAppUpdate(context, completedFile)
-        if (action == AppUpdateInstallAction.OPEN_UNKNOWN_SOURCES_SETTINGS) {
-            AppStatusPillBus.showOrToast(context, localizedString(R.string.w8s_update_install_unknown_sources, "请先允许安装未知来源应用"))
+        when (action) {
+            AppUpdateInstallAction.OPEN_UNKNOWN_SOURCES_SETTINGS ->
+                AppStatusPillBus.showOrToast(context, localizedString(R.string.w8s_update_install_unknown_sources, "请先允许安装未知来源应用"))
+            AppUpdateInstallAction.SIGNATURE_MISMATCH ->
+                AppStatusPillBus.showOrToast(
+                    context,
+                    localizedString(
+                        R.string.w16a_upd_signature_mismatch,
+                        "更新包与当前应用签名不一致，无法覆盖安装。请先卸载当前应用，再重新安装更新包"
+                    ),
+                    kind = AppStatusPillKind.ERROR,
+                    longDuration = true,
+                )
+            else -> Unit
         }
         return true
     }

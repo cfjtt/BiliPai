@@ -682,7 +682,7 @@ private fun BiliPaiJsPosterCard(
                         model = url,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         onError = { imageCandidateIndex += 1 }
                     )
                 }
@@ -835,7 +835,7 @@ private fun BiliPaiJsMediaItemRow(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(AppShapes.container(ContainerLevel.Chip)),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         onError = {
                             imageCandidateIndex += 1
                         }

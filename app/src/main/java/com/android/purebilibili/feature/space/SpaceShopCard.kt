@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.space
 
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
+import com.android.purebilibili.core.ui.AppShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -36,11 +37,11 @@ internal fun SpaceShopCard(product: SpaceShopProduct, onWebClick: (String, Strin
         },
     )
     Column(
-        modifier.then(container.modifier).clip(RoundedCornerShape(6.dp))
+        modifier.then(container.modifier).clip(AppShapes.mediaCardShape())
             .clickable(enabled = target != null, onClick = container.onClick),
     ) {
         PageAwareAsyncImage(model = product.cover, contentDescription = product.title,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+            contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AppText(product.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (product.labels.isNotBlank()) AppText(product.labels, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

@@ -68,8 +68,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -841,11 +844,49 @@ class MainActivity : AppCompatActivity() {
     private var splashExitCallbackTriggered = false
     private var systemSplashExited by mutableStateOf(false)
     private var splashWallpaperExitStarted by mutableStateOf(false)
+    // 冷启动开屏等待首页渲染完成：系统开屏与自定义开屏壁纸层各自按此标记保持/退出。
+    private var holdSplashUntilHomeReadyAtCreate = false
+    private var holdSystemSplashForHomeAtCreate = false
+    private var holdCustomSplashForHomeAtCreate = false
+    private var splashHoldReleased by mutableStateOf(false)
+    // 冷启动开屏退场时，首页内容是否做淡入 + 轻微放大入场（仅正常冷启动且动效开启时启用）。
+    private var splashRevealAppContentAtCreate = false
+    // 冷启动「音浪跳字」全屏开屏：未启用自定义开屏壁纸时，由 Compose 全屏层接管开屏展示与退场。
+    private var brandSplashActiveAtCreate = false
 
     /** TTFD 是否已上报（只上报一次）。 */
     private var ttfdReported = false
     private var homeFirstCardDrawn by mutableStateOf(false)
     private val markHomeFirstCardDrawn: () -> Unit = { homeFirstCardDrawn = true }
+    // 首页页面已完成布局（组合 + 测量放置完成）。系统开屏保持期间整窗绘制被取消，
+    // 因此这里必须使用布局信号而不是绘制信号，否则开屏永远等不到首页就绪。
+    // 只等页面级布局（不等网络数据/首张卡片），开屏退场后由首页自己的骨架/缓存内容立即接管。
+    private var homeContentReady by mutableStateOf(false)
+    private val markHomeContentReady: () -> Unit = {
+        if (!homeContentReady) {
+            homeContentReady = true
+            requestSplashRecheck()
+        }
+    }
+    // 首页首屏数据已落稳（首刷完成、无刷新中、稳定窗口已过）：全屏开屏据此选择退场时机，
+    // 避免开屏退场刚好撞上卡片刷新/重排，造成页面在抖动的假象。
+    private var homeFeedSettled by mutableStateOf(false)
+    private val markHomeFeedSettled: () -> Unit = {
+        if (!homeFeedSettled) {
+            homeFeedSettled = true
+        }
+    }
+
+    /**
+     * 主动触发一次遍历，让系统开屏的 keepOnScreenCondition 在 onPreDraw 中重新求值。
+     * 首页就绪/兜底放行标记并非组合状态读取，写入它们本身不会驱动重绘（超时、退后台路径尤其如此）。
+     */
+    private fun requestSplashRecheck() {
+        val decor = window?.decorView ?: return
+        if (decor.isAttachedToWindow) {
+            decor.invalidate()
+        }
+    }
     private var systemInDarkThemeSnapshot by mutableStateOf(false)
     private var runtimeJankStats: JankStats? = null
     private val runtimeVisualGuardSession = Any()
@@ -932,6 +973,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun hasCustomSplashWallpaperForLaunch(): Boolean {
+        val splashUri = resolveSplashWallpaperUriForLaunch(
+            randomEnabled = SettingsManager.isSplashRandomEnabledSync(this),
+            fixedSplashUri = SettingsManager.getSplashWallpaperUriSync(this),
+            poolUris = SettingsManager.getSplashRandomPoolUrisSync(this),
+            launchSeed = System.currentTimeMillis(),
+        )
+        return shouldShowCustomSplashOverlay(
+            customSplashEnabled = SettingsManager.isSplashEnabledSync(this),
+            splashUri = splashUri,
+        )
+    }
+
     private fun redirectToStartupRecovery() {
         startActivity(Intent(intent).apply {
             setClass(this@MainActivity, StartupRecoveryActivity::class.java)
@@ -989,6 +1043,30 @@ class MainActivity : AppCompatActivity() {
                     PlaybackHandoffCodec.fromIntent(it) != null
             } == true,
         )
+        val holdSplashUntilHomeReady = shouldHoldSplashUntilHomeReady(
+            coldStart = runColdStartSplash,
+            agreementAccepted = userAgreementAcked,
+            explicitNavigationEntry = explicitStartupNavigation,
+        )
+        splashRevealAppContentAtCreate = runColdStartSplash && userAgreementAcked &&
+            !explicitStartupNavigation && splashIconVisible && ValueAnimator.areAnimatorsEnabled()
+        val customSplashWallpaperActive = runColdStartSplash && hasCustomSplashWallpaperForLaunch()
+        brandSplashActiveAtCreate = splashRevealAppContentAtCreate && !customSplashWallpaperActive
+        holdSplashUntilHomeReadyAtCreate = holdSplashUntilHomeReady
+        // 全屏开屏（音浪跳字）接管时，系统开屏只是一块同底色纯黑（已配置透明无图标），
+        // 不再保持系统开屏等待首页，让 Compose 层立刻绘制并播放动画，避免用户先看到一段空白系统开屏。
+        holdSystemSplashForHomeAtCreate = shouldHoldSystemSplashForHome(
+            holdUntilHomeReady = holdSplashUntilHomeReady && !brandSplashActiveAtCreate,
+            customSplashWallpaperActive = customSplashWallpaperActive,
+        )
+        holdCustomSplashForHomeAtCreate = shouldHoldCustomSplashOverlayForHome(
+            holdUntilHomeReady = holdSplashUntilHomeReady,
+            customSplashWallpaperActive = customSplashWallpaperActive,
+        )
+        Logger.d(
+            TAG,
+            "🚀 Splash home-ready hold. hold=$holdSplashUntilHomeReady, systemSplash=${holdSystemSplashForHomeAtCreate}, customOverlay=${holdCustomSplashForHomeAtCreate}, customWallpaper=$customSplashWallpaperActive, explicitEntry=$explicitStartupNavigation, timeoutMs=${splashHomeReadyTimeoutMs()}"
+        )
         if (runColdStartSplash && userAgreementAcked && !explicitStartupNavigation &&
             launchIntent?.action == Intent.ACTION_MAIN
         ) {
@@ -1041,6 +1119,25 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        //  开屏保持到首页页面布局完成：条件为 true 时系统取消整窗绘制并保留开屏，
+        //  首页页面完成布局（或超时/退到后台兜底放行）后才进入退出动画。
+        splashScreen.setKeepOnScreenCondition {
+            shouldKeepSystemSplashOnScreen(
+                holdUntilHomeReady = holdSystemSplashForHomeAtCreate,
+                homeContentReady = homeContentReady,
+                holdReleased = splashHoldReleased,
+            )
+        }
+        if (holdSplashUntilHomeReadyAtCreate) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(splashHomeReadyTimeoutMs())
+                if (!homeContentReady && !splashHoldReleased) {
+                    Logger.w(TAG, "⏱️ Splash home-ready wait timed out; releasing splash")
+                    splashHoldReleased = true
+                    requestSplashRecheck()
+                }
+            }
+        }
         splashScreen.setOnExitAnimationListener { provider ->
             splashExitCallbackTriggered = true
             exitSplash(
@@ -1334,6 +1431,8 @@ class MainActivity : AppCompatActivity() {
                     CompositionLocalProvider(
                         LocalVideoMiniPlayerMotion provides miniPlayerMotion,
                         com.android.purebilibili.feature.home.LocalOnHomeFirstCardDrawn provides markHomeFirstCardDrawn,
+                        com.android.purebilibili.feature.home.LocalOnHomeContentReady provides markHomeContentReady,
+                        com.android.purebilibili.feature.home.LocalOnHomeFeedSettled provides markHomeFeedSettled,
                         com.android.purebilibili.core.ui.blur.LocalProgressiveBlurRenderer provides
                             com.android.purebilibili.core.ui.blur.rememberWindowProgressiveBlurRenderer(),
                         com.android.purebilibili.feature.settings.LocalSettingsThemeConfiguration provides appThemeSettings,
@@ -1371,6 +1470,34 @@ class MainActivity : AppCompatActivity() {
                         isInPipMode || miniPlayerManager.shouldKeepPlaybackForPipTransition()
                     val isFullscreenPlayerLocked = AppScreenshotGestureBlockState.fullscreenPlayerLocked
                     var isAppScreenshotBlockedBySplash by remember { mutableStateOf(false) }
+                    val reduceSplashMotion = com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
+                    // 冷启动开屏退场（缩放淡出）时，首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
+                    // 动画结束后立即移除 graphicsLayer，稳态下不在整窗内容上保留任何图层。
+                    val revealAppContentAfterSplash = splashRevealAppContentAtCreate && !reduceSplashMotion
+                    var splashContentRevealActive by remember { mutableStateOf(revealAppContentAfterSplash) }
+                    val splashContentReveal = remember {
+                        Animatable(if (revealAppContentAfterSplash) 0f else 1f)
+                    }
+                    val splashContentRevealRisePx =
+                        with(LocalDensity.current) { SPLASH_CONTENT_REVEAL_RISE_DP.dp.toPx() }
+                    val splashContentRevealModifier = remember(
+                        splashContentRevealActive,
+                        splashContentRevealRisePx,
+                    ) {
+                        if (splashContentRevealActive) {
+                            Modifier.graphicsLayer {
+                                val progress = splashContentReveal.value
+                                alpha = splashContentRevealAlpha(progress)
+                                val scale = splashContentRevealScale(progress)
+                                scaleX = scale
+                                scaleY = scale
+                                translationY = splashContentRevealRisePx *
+                                    splashContentRevealTranslationDp(progress)
+                            }
+                        } else {
+                            Modifier
+                        }
+                    }
                     var isAppScreenshotSaving by remember { mutableStateOf(false) }
                     var appScreenshotRegionBitmap by remember { mutableStateOf<Bitmap?>(null) }
                     var globalScreenshotPromptBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -1639,6 +1766,7 @@ class MainActivity : AppCompatActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .then(splashContentRevealModifier)
                                         .then(foldableRootEffectModifier)
                                         .dragAndDropTarget(
                                             shouldStartDragAndDrop = { event ->
@@ -1958,18 +2086,39 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     var showSplash by remember { mutableStateOf(showCustomSplashInitially) }
-                    LaunchedEffect(showCustomSplashInitially) {
+                    var customSplashDismissStarted by remember { mutableStateOf(false) }
+                    val holdCustomSplashForHome = holdCustomSplashForHomeAtCreate && showCustomSplashInitially
+                    LaunchedEffect(showCustomSplashInitially, holdCustomSplashForHome) {
                         if (showCustomSplashInitially) {
                             val exitStarted = withTimeoutOrNull(splashExitWaitTimeoutMs()) {
                                 snapshotFlow { splashWallpaperExitStarted || systemSplashExited }.first { it }
                             }
                             if (exitStarted == null) {
                                 Logger.w(TAG, "Custom splash exit wait timed out; dismissing wallpaper overlay")
+                                customSplashDismissStarted = true
+                                showSplash = false
+                                return@LaunchedEffect
                             }
+                            if (holdCustomSplashForHome) {
+                                // 系统开屏已退出并露出壁纸层：继续显示到首页就绪或兜底放行，再淡出。
+                                val settled = withTimeoutOrNull(splashHomeReadyTimeoutMs()) {
+                                    snapshotFlow {
+                                        !shouldKeepCustomSplashOverlayVisible(
+                                            splashExitStarted = true,
+                                            holdUntilHomeReady = true,
+                                            homeContentReady = homeContentReady,
+                                            holdReleased = splashHoldReleased,
+                                        )
+                                    }.first { it }
+                                }
+                                if (settled == null) {
+                                    Logger.w(TAG, "Custom splash home-ready wait timed out; dismissing wallpaper overlay")
+                                }
+                            }
+                            customSplashDismissStarted = true
                             showSplash = false
                         }
                     }
-                    val reduceSplashMotion = com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
                     val splashOverlayAlpha = animateFloatAsState(
                         targetValue = if (showSplash) 1f else 0f,
                         animationSpec = if (reduceSplashMotion) snap() else emphasizedEnterTween(customSplashFadeDurationMs()),
@@ -1978,8 +2127,90 @@ class MainActivity : AppCompatActivity() {
                     val customSplashVisible by remember(splashOverlayAlpha) {
                         derivedStateOf { customSplashShouldRender(showSplash, splashOverlayAlpha.value) }
                     }
-                    LaunchedEffect(customSplashVisible) {
-                        isAppScreenshotBlockedBySplash = customSplashVisible
+                    // 冷启动「音浪跳字」全屏开屏：系统开屏开始淡出后播放字母波浪 + 音浪律动，停留片刻后缩放淡出，
+                    // 与首页入场（1.04 → 1.0 落稳 + 下移 12dp → 0）重叠衔接；结束后整层移除，稳态零开销。
+                    val showBrandSplashInitially = remember {
+                        brandSplashActiveAtCreate && !reduceSplashMotion
+                    }
+                    var brandSplashVisible by remember { mutableStateOf(showBrandSplashInitially) }
+                    var brandSplashExitStarted by remember { mutableStateOf(false) }
+                    val brandSplashIntro = remember { Animatable(0f) }
+                    val brandSplashDwell = remember { Animatable(0f) }
+                    val brandSplashExit = remember { Animatable(0f) }
+                    LaunchedEffect(showBrandSplashInitially) {
+                        if (!showBrandSplashInitially) return@LaunchedEffect
+                        // 系统开屏已改为同底色纯黑、无图标，不再等待其退场：Compose 层一上屏立刻开始音浪跳字。
+                        brandSplashIntro.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = splashBrandIntroDurationMs().toInt(),
+                                easing = LinearEasing,
+                            ),
+                        )
+                        // 入场完成后等首页布局就绪且首屏数据落稳（首刷完成、无刷新中、稳定窗口已过），
+                        // 避免开屏退场刚好撞上卡片刷新/重排产生抖动假象；最长等 splashHomeSettleTimeoutMs，
+                        // 超时或退后台兜底放行后照常进入退场。
+                        val homeSettled = withTimeoutOrNull(splashHomeSettleTimeoutMs()) {
+                            snapshotFlow {
+                                shouldExitBrandSplashForHome(
+                                    homeContentReady = homeContentReady,
+                                    homeFeedSettled = homeFeedSettled,
+                                    holdReleased = splashHoldReleased,
+                                )
+                            }.first { it }
+                        }
+                        if (homeSettled == null) {
+                            Logger.w(TAG, "Brand splash home-settle wait timed out; exiting brand splash")
+                        }
+                        // 停留阶段：音浪继续律动、让字标与首页数据都落稳，再开始缩放淡出。
+                        brandSplashDwell.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = splashBrandDwellDurationMs().toInt(),
+                                easing = LinearEasing,
+                            ),
+                        )
+                        brandSplashExitStarted = true
+                        brandSplashExit.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = splashBrandExitDurationMs().toInt(),
+                                easing = LinearEasing,
+                            ),
+                        )
+                        brandSplashVisible = false
+                    }
+                    LaunchedEffect(customSplashVisible, brandSplashVisible) {
+                        isAppScreenshotBlockedBySplash = customSplashVisible || brandSplashVisible
+                    }
+                    // 冷启动首页入场：等开屏真正开始让出画面（全屏开屏推近淡出 / 自定义壁纸层淡出 / 系统开屏淡出）后，
+                    // 驱动首页内容 1.04 → 1.0 落稳并下移 12dp → 0；只读取 Animatable 值，不触发重组，结束后移除图层。
+                    LaunchedEffect(splashContentRevealActive) {
+                        if (!splashContentRevealActive) return@LaunchedEffect
+                        val started = withTimeoutOrNull(
+                            splashContentRevealWaitTimeoutMs()
+                        ) {
+                            snapshotFlow {
+                                when {
+                                    showCustomSplashInitially -> customSplashDismissStarted
+                                    showBrandSplashInitially -> brandSplashExitStarted
+                                    else -> splashWallpaperExitStarted || systemSplashExited
+                                }
+                            }.first { it }
+                        }
+                        if (started == null) {
+                            Logger.w(TAG, "Content reveal wait timed out; skipping reveal animation")
+                            splashContentRevealActive = false
+                            return@LaunchedEffect
+                        }
+                        splashContentReveal.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = splashContentRevealDurationMs().toInt(),
+                                easing = LinearEasing,
+                            ),
+                        )
+                        splashContentRevealActive = false
                     }
 
                     if (customSplashVisible) {
@@ -1991,7 +2222,14 @@ class MainActivity : AppCompatActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = splashOverlayAlpha.value }
+                                .graphicsLayer {
+                                    val overlayAlpha = splashOverlayAlpha.value
+                                    alpha = overlayAlpha
+                                    // 壁纸淡出时轻微推近（1.0 → 1.06），与首页缩放淡入衔接。
+                                    val zoom = splashOverlayFadeScale(overlayAlpha)
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                }
                                 .background(MaterialTheme.colorScheme.background)
                         ) {
                             when (splashWallpaperLayout) {
@@ -2055,7 +2293,18 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    val homeFirstContentReady = homeFirstCardDrawn && systemSplashExited && !customSplashVisible
+                    if (brandSplashVisible) {
+                        BrandSplashOverlay(
+                            introProgress = brandSplashIntro,
+                            dwellProgress = brandSplashDwell,
+                            exitProgress = brandSplashExit,
+                            isDark = useDarkTheme,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    val homeFirstContentReady = homeFirstCardDrawn && systemSplashExited &&
+                        !customSplashVisible && !brandSplashVisible
                     LaunchedEffect(homeFirstContentReady) {
                         if (homeFirstContentReady && !ttfdReported) {
                             ttfdReported = true
@@ -2066,12 +2315,12 @@ class MainActivity : AppCompatActivity() {
                     BrandSuccessFeedbackHost(
                         bottomContentInset = brandFeedbackBottomInset,
                         extraBottomClearance = if (showAudioNowPlaying) 64.dp else 0.dp,
-                        enabled = systemSplashExited && !customSplashVisible &&
+                        enabled = systemSplashExited && !customSplashVisible && !brandSplashVisible &&
                             !isPipRenderingActive && !isFullscreenPlayerLocked && appScreenshotRegionBitmap == null
                     )
 
                     AppStatusPillHost(
-                        enabled = systemSplashExited && !customSplashVisible &&
+                        enabled = systemSplashExited && !customSplashVisible && !brandSplashVisible &&
                             !isPipRenderingActive && appScreenshotRegionBitmap == null,
                     )
 
@@ -2589,6 +2838,12 @@ class MainActivity : AppCompatActivity() {
             screenCaptureCallbackRegistered = false
         }
         StartupRecovery.onMainStopped(this)
+        // 开屏保持期间退到后台（回到桌面/切走/被其他界面覆盖）时立即放行，避免返回时仍停留在开屏。
+        if (holdSplashUntilHomeReadyAtCreate && !homeContentReady && !splashHoldReleased) {
+            Logger.d(TAG, "Splash hold released onStop before home content ready")
+            splashHoldReleased = true
+            requestSplashRecheck()
+        }
         AppRuntimeVisualGuardTracker.discardActiveWindow(runtimeVisualGuardSession)
         runtimeJankStats?.isTrackingEnabled = false
         super.onStop()

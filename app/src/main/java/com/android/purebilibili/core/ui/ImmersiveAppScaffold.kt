@@ -49,6 +49,13 @@ internal fun ImmersiveAppScaffold(
     // Keep false until any outgoing skeleton transition has left composition.
     blurContentReady: Boolean = true,
     wallpaperChrome: Boolean = false,
+    /**
+     * 页面顶栏按钮/胶囊使用液态玻璃时，顶栏本身必须透明，不能绘制不透明主题底色。
+     * 非 null 时显式覆盖顶栏玻璃判定（用于跟随首页「顶栏玻璃」场景开关）。
+     */
+    topBarLiquidGlassOverride: Boolean? = null,
+    // 作用于整个顶栏（含背景/模糊）的位移等修饰符，收起时顶栏背景需一起移出屏幕。
+    topBarModifier: Modifier = Modifier,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val config = LocalAppThemeConfig.current
@@ -86,7 +93,8 @@ internal fun ImmersiveAppScaffold(
     )
     val hazeActive = renderMode == TopChromeRenderMode.HAZE
     val progressiveActive = renderMode == TopChromeRenderMode.PROGRESSIVE
-    val fadeActive = config.progressiveTopFadeEnabled && !hazeActive
+    val topBarLiquidGlassActive = topBarLiquidGlassOverride == true
+    val fadeActive = config.progressiveTopFadeEnabled && !hazeActive && !topBarLiquidGlassActive
     val visibleWallpaperChrome = wallpaperChrome && LocalGlobalWallpaperBackdropVisible.current
     val chromeSurfaceColor = if (visibleWallpaperChrome) topBarSurfaceColor
         else globalWallpaperAwareChromeColor(topBarSurfaceColor)
@@ -101,10 +109,13 @@ internal fun ImmersiveAppScaffold(
                     backdrop = backdrop.takeIf { progressiveActive },
                     enabled = progressiveActive,
                     headerBlurActive = hazeActive,
+                    liquidGlassActive = topBarLiquidGlassActive,
+                    liquidGlassEnabledOverride = topBarLiquidGlassOverride,
                     surfaceColor = chromeSurfaceColor,
                     fadeEnabled = fadeActive,
                     opaqueBackgroundFallback = !visibleWallpaperChrome,
                     extendBelowBounds = false,
+                    outerModifier = topBarModifier,
                     modifier = Modifier.then(
                         if (progressiveActive || fadeActive) {
                             Modifier.background(Color.Transparent)
@@ -119,6 +130,8 @@ internal fun ImmersiveAppScaffold(
                                 .background(
                                     chromeSurfaceColor.copy(alpha = AppSurfaceTokens.FrostedScrimAlpha)
                                 )
+                        } else if (topBarLiquidGlassActive) {
+                            Modifier.background(Color.Transparent)
                         } else {
                             Modifier.background(chromeSurfaceColor)
                         }

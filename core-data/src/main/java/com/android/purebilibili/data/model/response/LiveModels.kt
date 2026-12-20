@@ -360,6 +360,63 @@ data class LiveAreaChild(
     val area_type: Int = 0
 )
 
+// --- 官方 App 直播分区列表 (xlive/app-interface/v2/index/getAreaList) ---
+@Serializable
+data class LiveAppAreaListResponse(
+    val code: Int = 0,
+    val msg: String = "",
+    val message: String = "",
+    val data: LiveAppAreaListData? = null
+)
+
+@Serializable
+data class LiveAppAreaListData(
+    val list: List<LiveAppAreaParent>? = null
+)
+
+@Serializable
+data class LiveAppAreaParent(
+    val id: Int = 0,
+    val name: String = "",
+    @SerialName("area_list") val areaList: List<LiveAppAreaItem>? = null
+)
+
+@Serializable
+data class LiveAppAreaItem(
+    val id: Int = 0,
+    val name: String = "",
+    val pic: String = "",
+    @SerialName("parent_id") val parentId: Int = 0,
+    @SerialName("parent_name") val parentName: String = "",
+    @SerialName("area_type") val areaType: Int = 0,
+    @SerialName("hot_status") val hotStatus: Int = 0
+) {
+    fun toLiveAreaChild(): LiveAreaChild = LiveAreaChild(
+        id = id.toString(),
+        parent_id = parentId.toString(),
+        name = name,
+        pic = pic,
+        parent_name = parentName,
+        area_type = areaType,
+        hot_status = hotStatus,
+    )
+
+    fun toLiveAreaNavigationTab(parentAreaId: Int, fallbackParentName: String = ""): LiveAreaNavigationTab =
+        LiveAreaNavigationTab(
+            id = id,
+            parentId = parentId.takeIf { it > 0 } ?: parentAreaId,
+            parentName = parentName.ifBlank { fallbackParentName },
+            name = name,
+            pic = pic,
+        )
+}
+
+fun LiveAppAreaParent.toLiveAreaParent(): LiveAreaParent = LiveAreaParent(
+    id = id,
+    name = name,
+    list = areaList.orEmpty().map { it.toLiveAreaChild() },
+)
+
 @Serializable
 data class LiveFavoriteTagEntry(
     val parentAreaId: Int = 0,

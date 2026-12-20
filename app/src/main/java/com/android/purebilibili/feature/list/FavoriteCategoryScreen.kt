@@ -955,7 +955,7 @@ private fun FavoritePgcCard(
                     dimInDarkTheme = true,
                     model = FormatUtils.fixImageUrl(item.cover),
                     contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().aspectRatio(PERSONAL_LIST_POSTER_ASPECT_RATIO),
                 )
                 if (item.badge.isNotBlank()) {
@@ -1072,9 +1072,12 @@ private fun FavoriteGenericCategoryCard(
         coverContent = {
             PageAwareAsyncImage(
                 dimInDarkTheme = true,
-                model = FormatUtils.fixImageUrl(item.cover),
+                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                    item.cover,
+                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+                ),
                 contentDescription = item.title,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
                     com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),

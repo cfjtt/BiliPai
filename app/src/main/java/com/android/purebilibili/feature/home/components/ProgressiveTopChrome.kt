@@ -205,6 +205,8 @@ internal fun BiliPaiImmersiveTopBar(
     /** True only when a real Haze effect is attached and ready to render. */
     headerBlurActive: Boolean = false,
     liquidGlassActive: Boolean = false,
+    // 显式覆盖（例如直播页跟随首页顶栏玻璃场景开关）；null 时沿用全局主题开关。
+    liquidGlassEnabledOverride: Boolean? = null,
     modifier: Modifier = Modifier,
     surfaceColor: Color = MaterialTheme.colorScheme.background,
     fadeEnabled: Boolean? = null,
@@ -213,13 +215,16 @@ internal fun BiliPaiImmersiveTopBar(
     wallpaperBackgroundFallback: Boolean = false,
     progressiveCompositeEnabled: Boolean = true,
     iconSurfaceColor: Color = Color.Transparent,
+    // 作用于整个顶栏（含底色/模糊层）的最外层修饰符，供页面做整体位移收起。
+    outerModifier: Modifier = Modifier,
     content: @androidx.compose.runtime.Composable () -> Unit,
 ) {
     val themeConfig = com.android.purebilibili.core.ui.LocalAppThemeConfig.current
     val active = shouldUseBiliPaiProgressiveTopBlur(enabled, backdrop != null) &&
         !isLowBlurBudgetForced()
     val solidFadeActive = (fadeEnabled ?: themeConfig.progressiveTopFadeEnabled) && !headerBlurActive
-    val effectiveLiquidGlass = liquidGlassActive || themeConfig.liquidGlassEnabled
+    val effectiveLiquidGlass = liquidGlassEnabledOverride
+        ?: (liquidGlassActive || themeConfig.liquidGlassEnabled)
     val nonGlassProgressiveScrim = shouldApplyNonGlassProgressiveTopScrim(
         liquidGlassActive = effectiveLiquidGlass,
         progressiveBlurActive = active,
@@ -264,7 +269,7 @@ internal fun BiliPaiImmersiveTopBar(
     val fallback = if (opaqueBackgroundFallback) resolveTopChromeFallback(
         progressiveBlurActive = active || solidFadeActive,
         headerBlurActive = headerBlurActive,
-        liquidGlassActive = liquidGlassActive,
+        liquidGlassActive = effectiveLiquidGlass,
         wallpaperVisible = wallpaperBackgroundFallback,
     ) else TopChromeFallback.NONE
     val fallbackColor = when (fallback) {
@@ -281,7 +286,7 @@ internal fun BiliPaiImmersiveTopBar(
         Modifier.sharedGlobalWallpaperBackground(surfaceColor.copy(alpha = 0f))
     } else Modifier
     androidx.compose.foundation.layout.Box(
-        modifier = backing.background(fallbackColor).then(modifier),
+        modifier = outerModifier.then(backing).background(fallbackColor).then(modifier),
     ) {
         // 两种特效共用相同绘制边界：先绘制模糊，再叠加渐隐，不增加第二个测量层。
         // 不改变玻璃开关关闭时的原生布局，也不改变任一特效的独立开关。
@@ -317,7 +322,7 @@ internal fun BiliPaiImmersiveTopBar(
         androidx.compose.runtime.CompositionLocalProvider(
             com.android.purebilibili.core.ui.components.LocalAppTopBarSurfaceColor provides iconBackground,
             com.android.purebilibili.core.ui.LocalImmersiveTopChromeActive provides
-                ((active || headerBlurActive) || solidFadeActive),
+                ((active || headerBlurActive) || solidFadeActive || effectiveLiquidGlass),
             com.android.purebilibili.core.ui.LocalProgressiveTopChromeActive provides
                 (active || solidFadeActive),
             content = content,

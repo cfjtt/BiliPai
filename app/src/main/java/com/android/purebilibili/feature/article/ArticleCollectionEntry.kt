@@ -173,7 +173,7 @@ private fun ArticleCollectionBody(
                             model = normalizeArticleLink(url),
                             contentDescription = null,
                             modifier = Modifier.width(80.dp).height(104.dp).clip(AppShapes.container(ContainerLevel.Card)),
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             colorFilter = rememberContentImageDimFilter(),
                         )
                         Spacer(Modifier.width(12.dp))
@@ -235,7 +235,7 @@ private fun ArticleCollectionBody(
                     PageAwareAsyncImage(
                         model = normalizeArticleLink(url),
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.size(64.dp).clip(AppShapes.container(ContainerLevel.Card)),
                         colorFilter = rememberContentImageDimFilter(),
                     )

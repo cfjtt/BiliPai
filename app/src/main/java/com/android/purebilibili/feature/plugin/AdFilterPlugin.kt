@@ -1056,7 +1056,7 @@ private fun AdFilterRecordCard(
                 .crossfade(true)
                 .build(),
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .width(92.dp)
                 .aspectRatio(16f / 9f)

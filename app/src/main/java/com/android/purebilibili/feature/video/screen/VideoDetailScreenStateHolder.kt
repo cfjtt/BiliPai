@@ -3951,9 +3951,11 @@ private fun VideoDetailRelatedCardLayoutProvider(
     homeSettingsState: State<com.android.purebilibili.core.store.HomeSettings>,
     content: @Composable () -> Unit,
 ) {
-    val homeFeedCardStyle = homeSettingsState.value.homeFeedCardStyle
-    val relatedVideoCardLayout = remember(homeFeedCardStyle) {
-        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(homeFeedCardStyle)
+    // 相关推荐固定使用默认 16:10 布局，不跟随首页封面比例设置。
+    val relatedVideoCardLayout = remember {
+        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(
+            com.android.purebilibili.core.store.HomeFeedCardStyle.BILIPAI,
+        )
     }
     androidx.compose.runtime.CompositionLocalProvider(
         com.android.purebilibili.feature.video.ui.components.LocalRelatedVideoCardLayout provides relatedVideoCardLayout,

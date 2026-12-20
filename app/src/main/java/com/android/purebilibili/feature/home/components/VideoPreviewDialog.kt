@@ -382,12 +382,12 @@ fun VideoPreviewDialog(
                                 // Cover Image (Always visible as background or placeholder)
                                 PageAwareAsyncImage(
                                     model = ImageRequest.Builder(LocalContext.current)
-                                        .data(FormatUtils.fixImageUrl(video.pic))
+                                        .data(com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(video.pic, previewCoverAspectRatio))
                                         .crossfade(true)
                                         .build(),
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(previewCoverAspectRatio)
+                                    contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(previewCoverAspectRatio)
                                 )
                                 com.android.purebilibili.core.ui.components.VideoStatusBadges(
                                     labels = video.statusLabels,

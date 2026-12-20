@@ -1292,7 +1292,7 @@ private fun PosterImage(
             model = FormatUtils.fixImageUrl(cover),
             contentDescription = title,
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
         )
         if (badge.isNotBlank()) {
             BangumiBadge(text = badge, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))

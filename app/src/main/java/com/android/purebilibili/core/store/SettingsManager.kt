@@ -391,6 +391,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     internal val KEY_HOME_FEED_CARD_WIDTH_PRESET =
         intPreferencesKey("home_feed_card_width_preset")
     internal val KEY_HOME_FEED_CARD_STYLE = intPreferencesKey("home_feed_card_style")
+    internal val KEY_HOME_COVER_DISPLAY_STRATEGY = intPreferencesKey("home_cover_display_strategy")
     internal val KEY_SINGLE_COLUMN_CARD_STYLE = intPreferencesKey("single_column_card_style")
     internal val KEY_HOME_HERO_CAROUSEL_ENABLED =
         booleanPreferencesKey("home_hero_carousel_enabled")
@@ -714,6 +715,9 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             ),
             homeFeedCardStyle = HomeFeedCardStyle.fromValue(
                 preferences[KEY_HOME_FEED_CARD_STYLE] ?: HomeFeedCardStyle.DEFAULT.value
+            ),
+            homeCoverDisplayStrategy = HomeCoverDisplayStrategy.fromValue(
+                preferences[KEY_HOME_COVER_DISPLAY_STRATEGY] ?: HomeCoverDisplayStrategy.DEFAULT.value
             ),
             singleColumnCardStyle = SingleColumnCardStyle.fromValue(
                 preferences[KEY_SINGLE_COLUMN_CARD_STYLE] ?: SingleColumnCardStyle.HORIZONTAL.value
@@ -2541,6 +2545,19 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     suspend fun setHomeFeedCardStyle(context: Context, style: HomeFeedCardStyle) {
         context.settingsDataStore.edit { preferences ->
             preferences[KEY_HOME_FEED_CARD_STYLE] = style.value
+        }
+    }
+
+    fun getHomeCoverDisplayStrategy(context: Context): Flow<HomeCoverDisplayStrategy> =
+        context.settingsDataStore.data.map { preferences ->
+            HomeCoverDisplayStrategy.fromValue(
+                preferences[KEY_HOME_COVER_DISPLAY_STRATEGY] ?: HomeCoverDisplayStrategy.DEFAULT.value
+            )
+        }.distinctUntilChanged()
+
+    suspend fun setHomeCoverDisplayStrategy(context: Context, strategy: HomeCoverDisplayStrategy) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_HOME_COVER_DISPLAY_STRATEGY] = strategy.value
         }
     }
 
@@ -4879,7 +4896,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
 
     internal fun normalizeFeedSources(sources: List<FeedSource>): List<FeedSource> {
         val distinct = sources.distinct()
-        return if (distinct.isNotEmpty()) distinct else listOf(FeedSource.WEB)
+        return if (distinct.isNotEmpty()) distinct else listOf(FeedSource.MOBILE)
     }
 
     internal fun encodeFeedSources(sources: List<FeedSource>): String =
@@ -4892,7 +4909,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             ?.distinct()
             .orEmpty()
         if (parsed.isNotEmpty()) return parsed
-        return legacyType?.let(::resolveFeedSourcesFromLegacyType) ?: listOf(FeedSource.WEB)
+        return legacyType?.let(::resolveFeedSourcesFromLegacyType) ?: listOf(FeedSource.MOBILE)
     }
 
     internal fun deriveLegacyFeedApiType(sources: List<FeedSource>): FeedApiType {

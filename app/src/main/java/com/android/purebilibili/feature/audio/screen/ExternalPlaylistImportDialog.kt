@@ -657,7 +657,7 @@ fun ExternalPlaylistImportDialog(
                                         model = cover,
                                         contentDescription = null,
                                         modifier = Modifier.size(42.dp).clip(AppShapes.container(ContainerLevel.Chip)),
-                                        contentScale = ContentScale.Crop,
+                                        contentScale = ContentScale.Fit,
                                     )
                                 }
                                 IconButton(
@@ -753,7 +753,7 @@ fun ExternalPlaylistImportDialog(
                                             contentDescription = null,
                                             modifier = Modifier.size(width = 64.dp, height = 42.dp)
                                                 .clip(AppShapes.container(ContainerLevel.Chip)),
-                                            contentScale = ContentScale.Crop,
+                                            contentScale = ContentScale.Fit,
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column {

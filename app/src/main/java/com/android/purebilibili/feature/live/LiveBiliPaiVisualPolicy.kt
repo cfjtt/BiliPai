@@ -12,7 +12,11 @@ internal data class LiveBiliPaiHomeMetrics(
     val cardRadiusDp: Int,
     val coverAspectRatio: Float,
     val followAvatarSizeDp: Int,
-    val followItemExtentDp: Int
+    val followItemExtentDp: Int,
+    /** 网格左右贴边与卡片间距，对齐首页视频流（2dp / 4dp / 6dp）。 */
+    val gridOuterPaddingDp: Int = 2,
+    val gridItemSpacingDp: Int = 4,
+    val gridVerticalSpacingDp: Int = 6,
 )
 
 internal data class LiveVisualSpec(
@@ -103,6 +107,7 @@ internal data class LiveMedalBadgeVisualSpec(
 
 internal fun resolveLiveVisualSpec(
     tabPresentation: AppTopTabPresentation,
+    coverAspectRatio: Float = LIVE_ROOM_COVER_ASPECT_RATIO,
 ): LiveVisualSpec {
     // 列表在所有材质中共用内容几何，材质差异由 App 组件负责；外边距与首页其他 Tab 统一为 PageHorizontal (16dp)。
     val safeSpaceDp = com.android.purebilibili.core.ui.AppSpacingTokens.PageHorizontal.value.toInt()
@@ -114,9 +119,12 @@ internal fun resolveLiveVisualSpec(
             safeSpaceDp = safeSpaceDp,
             cardSpaceDp = cardSpaceDp,
             cardRadiusDp = 12,
-            coverAspectRatio = LIVE_ROOM_COVER_ASPECT_RATIO,
+            coverAspectRatio = coverAspectRatio,
             followAvatarSizeDp = 45,
             followItemExtentDp = 70,
+            gridOuterPaddingDp = 2,
+            gridItemSpacingDp = 4,
+            gridVerticalSpacingDp = 6,
         ),
         roomCardDetailsMinHeightDp = roomCardDetailsMinHeightDp,
         playerButtonTouchTargetDp = 48,
@@ -159,8 +167,9 @@ internal fun resolveLiveBiliPaiHomeMetrics(): LiveBiliPaiHomeMetrics {
 
 internal fun resolveLiveBiliPaiHomeMetrics(
     tabPresentation: AppTopTabPresentation,
+    coverAspectRatio: Float = LIVE_ROOM_COVER_ASPECT_RATIO,
 ): LiveBiliPaiHomeMetrics {
-    return resolveLiveVisualSpec(tabPresentation).homeMetrics
+    return resolveLiveVisualSpec(tabPresentation, coverAspectRatio).homeMetrics
 }
 
 internal fun resolveLiveBiliPaiGridColumns(

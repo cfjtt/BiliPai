@@ -385,10 +385,10 @@
     <string name="w17_lg_pres_ios26">iOS 26 Glass</string>
     <string name="w17_lg_pres_ios26_d">Thick bevel &amp; top sheen without chromatic dispersion</string>
     <string name="w17_feed_web_d">Uses Bilibili Web recommendation feed</string>
-    <string name="w17_feed_mob_d">Uses mobile feed (anonymous fallback; prompts &amp; uses web if unavailable)</string>
+    <string name="w17_feed_mob_d">Uses the official Bilibili Android app feed API (app.bilibili.com/x/v2/feed/index); anonymous fallback and web fallback when unavailable</string>
     <string name="w17_feed_mix_d">Merges Web and authorized Mobile feeds; Web only without mobile login</string>
     <string name="w17_feed_src_web_d">Uses Web Home recommendations API</string>
-    <string name="w17_feed_src_mob_d">Uses Mobile feed API (anonymous when unauthenticated)</string>
+    <string name="w17_feed_src_mob_d">Uses the official Bilibili Android app feed API (app.bilibili.com/x/v2/feed/index); anonymous when unauthenticated</string>
     <string name="w17_feed_src_pc_d">Uses official PC client parameters (~30 items per request)</string>
     <string name="w17_upd_stable_d">Stable releases only</string>
     <string name="w17_upd_beta_d">Includes beta and pre-release builds</string>

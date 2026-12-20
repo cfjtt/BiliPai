@@ -92,7 +92,7 @@ class LiveAreaIndexReuseStructureTest {
         val screen = loadSource("app/src/main/java/com/android/purebilibili/feature/live/LiveListScreen.kt")
 
         // 首屏 areaList 为空时仍然要走一次 getLiveAreaIndex()，不能因为缓存而跳过首次数据。
-        assertTrue(screen.contains("if (_uiState.value.areaList.isEmpty())"))
+        assertTrue(screen.contains("areaList.isEmpty()"))
         assertTrue(screen.contains("LiveRepository.getLiveAreaIndex()"))
         // 不再直接裸调 web area list 接口。
         assertFalse(screen.contains("NetworkModule.api.getLiveAreaList()"))

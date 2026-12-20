@@ -2807,7 +2807,7 @@ internal fun DynamicNativeLinkCard(
                         modifier = Modifier
                             .size(width = 88.dp, height = 56.dp)
                             .clip(AppShapes.container(ContainerLevel.Chip)),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Fit
                     )
                 }
             } else {
@@ -3504,7 +3504,7 @@ fun DynamicCardCompact(
                 modifier = Modifier
                     .size(width = coverWidth, height = coverHeight)
                     .clip(AppShapes.container(ContainerLevel.Chip)),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
         }
     }

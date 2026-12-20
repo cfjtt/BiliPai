@@ -923,7 +923,7 @@
     <string name="w16a_hl_up_av_backfill_t">首頁與熱門卡片補全 UP 主頭像</string>
     <string name="w16a_hl_up_av_backfill_d">開啟「顯示 UP 主頭像」後自動為缺少頭像的推薦與熱門卡片補全並快取頭像。</string>
     <string name="w16a_hl_hot_subtab_t">熱門子分類滑動切換更順滑</string>
-    <string name="w16a_hl_hot_subtab_d">子分類切換列固定懸浮於頁頂並隨滑動進度聯動指示器，左右切換不再錯位。</string>
+    <string name="w16a_hl_hot_subtab_d">子分類切換列隨頂欄一起在瀏覽時收起、下拉時展開，並動態貼合頂部間距，左右切換不再錯位。</string>
     <string name="w16a_hl_donate_badge">贊助支持</string>
     <string name="w16a_hl_pb_diag_rpt_t">播放異常支援複製診斷報告</string>
     <string name="w16a_hl_pb_diag_rpt_d">播放遇到異常時可直接檢視並複製診斷報告，方便定位網路與播放問題。</string>
@@ -1079,6 +1079,7 @@
     <string name="w16a_upd_found_fmt">發現新版本 v%1$s</string>
     <string name="w16a_upd_up_to_date">已是最新版本</string>
     <string name="w16a_upd_api_err_fmt">更新介面異常：HTTP %1$d</string>
+    <string name="w16a_upd_rate_limited">GitHub 更新介面暫時被限流，請稍後重試</string>
     <string name="w16a_upd_wait_dl">等待下載</string>
     <string name="w16a_upd_download">下載更新</string>
     <string name="w16a_upd_sw_gh">已切換至 GitHub 下載</string>
@@ -1091,6 +1092,7 @@
     <string name="w16a_upd_size_exceeded">安裝檔超過預期大小</string>
     <string name="w16a_upd_incomplete">安裝檔下載不完整</string>
     <string name="w16a_upd_sha_fail">安裝檔 SHA-256 校驗失敗</string>
+    <string name="w16a_upd_signature_mismatch">更新包與目前應用簽章不一致，無法覆蓋安裝。請先解除安裝目前應用，再重新安裝更新包</string>
     <string name="w16a_upd_missing_name">更新安裝檔名稱遺失</string>
     <string name="w16a_upd_missing_url">更新下載位址遺失</string>
     <string name="w16a_upd_no_sha_gh">此版本未提供 SHA-256，請使用 GitHub 下載</string>

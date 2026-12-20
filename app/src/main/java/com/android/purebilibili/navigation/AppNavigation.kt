@@ -7842,8 +7842,13 @@ private fun AppNavigationChromeCompositionLocals(
                 showBadges = showUpBadges,
                 showAvatars = showUpAvatars,
             ),
+        // 卡片封面比例设置对所有视频/直播卡片生效（首页推荐、热门、直播、关注、动态等）。
         com.android.purebilibili.core.ui.LocalVideoCardCoverAspectRatio provides
-            com.android.purebilibili.feature.home.resolveHomeFeedCoverAspectRatio(homeSettings.homeFeedCardStyle),
+            com.android.purebilibili.feature.home.resolveHomeFeedCoverAspectRatio(
+                homeSettings.homeFeedCardStyle,
+            ),
+        com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy provides
+            homeSettings.homeCoverDisplayStrategy,
         com.android.purebilibili.core.ui.LocalFullVideoCardContentVisible provides
             homeSettings.showFullVideoCardContent,
         com.android.purebilibili.core.ui.LocalVideoCardLongPressEnabled provides

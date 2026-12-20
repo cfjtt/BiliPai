@@ -511,7 +511,7 @@ internal fun CollectionEpisodeRow(
                     PageAwareAsyncImage(
                         model = coverRequest,
                         contentDescription = episode.title,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

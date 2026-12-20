@@ -330,7 +330,7 @@ private fun TimelineEpisodeCard(
                     ),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
 
                 // 已追番标记

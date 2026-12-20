@@ -254,7 +254,7 @@ private fun PublicWebLinkPreviewCard(
                     model = image.toString(),
                     contentDescription = null,
                     imageLoader = PublicContentImageLoader.forLinkPreview(LocalContext.current),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     loadingAllowed = pageAllowsLoading && cardVisible,
                     onError = { imageFailed = true },
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),

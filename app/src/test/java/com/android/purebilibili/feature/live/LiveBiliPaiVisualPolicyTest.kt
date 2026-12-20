@@ -21,6 +21,20 @@ class LiveBiliPaiVisualPolicyTest {
     }
 
     @Test
+    fun `live metrics follow selected cover aspect ratio`() {
+        assertEquals(
+            4f / 3f,
+            resolveLiveBiliPaiHomeMetrics(AppTopTabPresentation.MOVING_CAPSULE, 4f / 3f).coverAspectRatio,
+        )
+        assertEquals(
+            16f / 9f,
+            resolveLiveVisualSpec(AppTopTabPresentation.MATERIAL_UNDERLINE, 16f / 9f).homeMetrics.coverAspectRatio,
+        )
+        // 未传比例时保持默认 16:10，兼容既有调用。
+        assertEquals(16f / 10f, resolveLiveBiliPaiHomeMetrics().coverAspectRatio)
+    }
+
+    @Test
     fun `live visual spec preserves chrome presentation density`() {
         val ios = resolveLiveVisualSpec(AppTopTabPresentation.MOVING_CAPSULE)
         val md3 = resolveLiveVisualSpec(AppTopTabPresentation.MATERIAL_UNDERLINE)

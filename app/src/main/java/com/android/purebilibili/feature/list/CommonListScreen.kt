@@ -3395,8 +3395,8 @@ internal fun CommonListContent(
     )
     val homeFeedCardStyle by remember(context) { SettingsManager.getHomeFeedCardStyle(context) }
         .collectAsStateWithLifecycle(initialValue = HomeFeedCardStyle.DEFAULT)
-    val cardLayout = remember(homeFeedCardStyle) {
-        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(homeFeedCardStyle)
+    val cardLayout = remember {
+        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(HomeFeedCardStyle.BILIPAI)
     }
     val gridOuterPaddingDp = if (isPersonalList) 12 else cardLayout.outerPaddingDp
     val gridItemSpacingDp = if (isPersonalList) 12 else cardLayout.itemSpacingDp
@@ -4111,7 +4111,7 @@ private fun HistoryArticleCard(
                     model = article.pic,
                     contentDescription = article.title,
                     modifier = coverModifier,
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
             }
             Column(
@@ -4384,7 +4384,7 @@ private fun FavoriteSubscribedFolderPreview(
     coverUrl: String?,
     title: String
 ) {
-    val shape = AppShapes.mediaCover()
+    val shape = AppShapes.mediaCardShape()
     val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
     Box(
         modifier = Modifier
@@ -4397,10 +4397,10 @@ private fun FavoriteSubscribedFolderPreview(
         if (coverUrl != null) {
             PageAwareAsyncImage(
                 dimInDarkTheme = true,
-                model = FormatUtils.fixImageUrl(coverUrl),
+                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(coverUrl, coverAspectRatio),
                 contentDescription = stringResource(R.string.pm_lst_latest_cover_desc, title),
                 modifier = Modifier.fillMaxSize(),
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio)
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio)
             )
         } else {
             AppIcon(

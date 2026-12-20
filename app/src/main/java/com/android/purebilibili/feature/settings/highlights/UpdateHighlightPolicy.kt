@@ -895,7 +895,7 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         id = "popular_subcategory_swipe_641",
         introducedVersionCode = 641,
         title = localizedString(R.string.w16a_hl_hot_subtab_t, "热门子分类滑动切换更顺滑"),
-        description = localizedString(R.string.w16a_hl_hot_subtab_d, "子分类切换栏固定悬浮于页顶并随滑动进度联动指示器，左右切换「综合热门 / 排行榜 / 每周必看 / 入站必刷」不再错位。"),
+        description = localizedString(R.string.w16a_hl_hot_subtab_d, "子分类切换栏随顶栏一起在浏览时收起、下拉时展开，并动态贴合顶部间距，左右切换「综合热门 / 排行榜 / 每周必看 / 入站必刷」不再错位。"),
         icon = UpdateHighlightIcon.TUNE,
     ),
     UpdateHighlight(

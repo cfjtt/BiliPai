@@ -250,16 +250,19 @@ private fun FavoriteFolderCard(
             modifier = Modifier
                 .width(150.dp)
                 .aspectRatio(coverAspectRatio)
-                .clip(AppShapes.mediaCover())
+                .clip(AppShapes.mediaCardShape())
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             if (coverUrl != null) {
                 PageAwareAsyncImage(
                     dimInDarkTheme = true,
-                    model = FormatUtils.fixImageUrl(coverUrl),
+                    model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                        coverUrl,
+                        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+                    ),
                     contentDescription = folder.title,
-                    contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                    contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

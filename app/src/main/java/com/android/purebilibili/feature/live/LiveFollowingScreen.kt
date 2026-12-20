@@ -72,8 +72,9 @@ fun LiveFollowingScreen(
 ) {
     var coverToSave by remember { mutableStateOf<LiveRoomCardUiModel?>(null) }
     val topChromePolicy = rememberAppTopChromePolicy()
-    val visualSpec = remember(topChromePolicy.tabPresentation) {
-        resolveLiveVisualSpec(topChromePolicy.tabPresentation)
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val visualSpec = remember(topChromePolicy.tabPresentation, liveCoverAspectRatio) {
+        resolveLiveVisualSpec(topChromePolicy.tabPresentation, liveCoverAspectRatio)
     }
     val metrics = visualSpec.homeMetrics
     val windowSizeClass = LocalWindowSizeClass.current
@@ -202,6 +203,7 @@ fun LiveFollowingScreen(
             }
             isLoading -> ContentVideoGridSkeletonFixedColumns(
                 columns = gridColumns,
+                coverAspectRatio = liveCoverAspectRatio,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -227,13 +229,13 @@ fun LiveFollowingScreen(
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = metrics.safeSpaceDp.dp,
-                        end = metrics.safeSpaceDp.dp,
+                        start = metrics.gridOuterPaddingDp.dp,
+                        end = metrics.gridOuterPaddingDp.dp,
                         top = innerPadding.calculateTopPadding() + AppSpacingTokens.Small,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), LocalBottomBarContentPadding.current, 100.dp),
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp),
-                    verticalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gridItemSpacingDp.dp),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gridVerticalSpacingDp.dp),
                 ) {
                     items(items, key = { it.roomid }, contentType = { "live_room" }) { item ->
                         val card = remember(item) {

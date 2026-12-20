@@ -111,6 +111,7 @@ internal fun settingsFocusKey(
         "home_list" -> when (settingId) {
             "appearance.full_video_card_content_visible",
             "appearance.home_feed_card_style",
+            "appearance.home_cover_display_strategy",
             "appearance.compact_video_stats_on_cover",
             "appearance.home_duration_style",
             "appearance.home_publish_time_visible",

@@ -22,6 +22,10 @@ class FeedSettingsSelectionPolicyTest {
     @Test
     fun `legacy feed api type migrates to ordered feed sources`() {
         assertEquals(
+            listOf(SettingsManager.FeedSource.MOBILE),
+            SettingsManager.decodeFeedSources(raw = null, legacyType = null),
+        )
+        assertEquals(
             listOf(SettingsManager.FeedSource.WEB),
             SettingsManager.decodeFeedSources(raw = null, legacyType = SettingsManager.FeedApiType.WEB),
         )

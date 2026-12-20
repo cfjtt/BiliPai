@@ -495,7 +495,7 @@ internal fun PlayerPanelMediaRow(title: String, cover: String, durationSeconds: 
         .padding(horizontal = 12.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (cover.isNotBlank()) Box(Modifier.then(if (episodePresentation) Modifier.weight(0.67f, fill = false).widthIn(max = 160.dp) else Modifier.width(160.dp)).height(100.dp)) {
-            PageAwareAsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop,
+            PageAwareAsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().then(if (episodePresentation) Modifier.clip(com.android.purebilibili.core.ui.AppShapes.container(com.android.purebilibili.core.ui.ContainerLevel.Chip)) else Modifier))
             if (partCoverIndex != null) Text(
                 text = partCoverIndex.removePrefix("P"),

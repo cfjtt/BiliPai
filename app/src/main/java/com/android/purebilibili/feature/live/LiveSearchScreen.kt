@@ -81,7 +81,8 @@ fun LiveSearchScreen(
     val userList = rememberLazyGridState()
     val chrome = rememberAppTopChromePolicy()
     val glass = LocalAppThemeConfig.current.liquidGlassEnabled
-    val spec = resolveLiveVisualSpec(chrome.tabPresentation)
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val spec = resolveLiveVisualSpec(chrome.tabPresentation, liveCoverAspectRatio)
     val window = LocalWindowSizeClass.current
     val columns = resolveLiveBiliPaiGridColumns(window.widthDp.value.toInt(), window.isTablet)
     var coverToSave by remember { mutableStateOf<LiveRoomCardUiModel?>(null) }
@@ -247,7 +248,7 @@ fun LiveSearchScreen(
                 ) {
                     when {
                         results.loading && results.items.isEmpty() -> if (page == 0) {
-                            ContentVideoGridSkeletonFixedColumns(columns = columns)
+                            ContentVideoGridSkeletonFixedColumns(columns = columns, coverAspectRatio = liveCoverAspectRatio)
                         } else {
                             ContentMediaListSkeleton(useUserRow = true)
                         }

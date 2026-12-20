@@ -58,7 +58,7 @@ class HomeLayoutPreviewPolicyTest {
         val preview = resolveHomePreviewLayout(settings, portrait, true)
         assertEquals(3, preview.columns)
         assertEquals(4f / 3f, preview.card.coverAspectRatio)
-        assertEquals(8, preview.card.itemSpacingDp)
+        assertEquals(4, preview.card.itemSpacingDp)
         assertEquals(5, resolveHomePreviewLayout(settings.copy(homeFeedCardWidthPreset = HomeFeedCardWidthPreset.COMPACT), portrait, false).columns)
     }
 

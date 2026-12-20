@@ -108,8 +108,15 @@ internal data class AppUpdateReleaseCandidate(
     val buildMetadata: AppReleaseBuildMetadata? = null
 )
 
+/**
+ * GitHub REST API 未认证请求被限流（HTTP 403/429，未登录每小时仅 60 次，共享出口 IP 很容易用尽）。
+ * 抛出后更新检查会退回不限额的 Release 网页源（releases.atom + expanded_assets）。
+ */
+internal class GitHubRateLimitException(message: String) : IOException(message)
+
 object AppUpdateChecker {
-    private const val RELEASES_API = "https://api.github.com/repos/jay3-yy/BiliPai/releases"
+    // 自动更新源指向本 fork 自己的 GitHub Release（owner/name 由 BuildConfig 注入）。
+    private val RELEASES_API: String get() = AppUpdateRepository.apiReleasesUrl
     private const val CONNECT_TIMEOUT_MS = 6000L
     private const val READ_TIMEOUT_MS = 8000L
     private const val CALL_TIMEOUT_MS = 15000L
@@ -151,14 +158,17 @@ object AppUpdateChecker {
             val releaseUrl = release.releaseUrl
             val releaseNotes = release.releaseNotes
             val publishedAt = release.publishedAt
-            val assets = release.assets
-            val buildMetadata = assets
+            val rawAssets = release.assets
+            val buildMetadata = rawAssets
                 .firstOrNull { it.isBuildMetadata }
                 ?.downloadUrl
                 ?.let { metadataUrl ->
                     fetchOptionalMetadata(metadataUrl)
                 }
                 ?.let(::parseBuildMetadata)
+            // 网页源（expanded_assets）里的资产大小是四舍五入显示值（如 36.6 MB），
+            // 用 build-metadata.json 中精确的字节数覆盖，避免下载完成时按近似大小判定“不完整”。
+            val assets = reconcileAppUpdateAssetSizes(rawAssets, buildMetadata)
             val verificationMetadata = assets
                 .firstOrNull { it.isVerificationMetadata }
                 ?.downloadUrl
@@ -210,6 +220,20 @@ object AppUpdateChecker {
         val direct = try {
             selectLatestReleaseCandidate(fetch(RELEASES_API), includePrerelease)
         } catch (error: IOException) {
+            // GitHub API 被限流时，先退回不限额的 Release 网页源（Atom + 资产列表），
+            // 避免共享出口 IP 用尽 60 次/小时配额后“检查更新”直接报 HTTP 403。
+            val webFallback = if (error is GitHubRateLimitException) {
+                try {
+                    loadReleaseCandidateFromWeb(fetch, includePrerelease)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (webError: IOException) {
+                    null
+                }
+            } else {
+                null
+            }
+            if (webFallback != null) return webFallback
             if (mirror == null) throw error
             null
         }
@@ -220,11 +244,183 @@ object AppUpdateChecker {
         return officialReleaseFromMirror(candidate)
     }
 
+    /**
+     * 不经过 GitHub REST API 的更新源：
+     * 1. 读取 `releases.atom`（与 Releases 页面同一份公开数据，不受 API 配额限制）拿到标签、时间与说明；
+     * 2. 读取 `releases/expanded_assets/<tag>` 网页片段拿到资产名、下载地址、大小与 sha256。
+     * 资产下载链接仍固定为本仓库官方 Release 地址，校验逻辑与 API 源一致。
+     */
+    internal suspend fun loadReleaseCandidateFromWeb(
+        fetch: suspend (String) -> String,
+        includePrerelease: Boolean,
+    ): AppUpdateReleaseCandidate? {
+        val atom = fetch("${AppUpdateRepository.webReleasesUrl}.atom")
+        val entries = parseReleaseAtomFeed(atom)
+        for (entry in entries) {
+            if (!includePrerelease && (entry.isPrerelease || isPrereleaseVersion(entry.tagName))) continue
+            val assets = try {
+                parseExpandedAssetsHtml(
+                    html = fetch("${AppUpdateRepository.webReleasesUrl}/expanded_assets/${entry.tagName}"),
+                    tagName = entry.tagName,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: IOException) {
+                continue
+            }
+            if (assets.none(AppUpdateAsset::isApk)) continue
+            return entry.copy(assets = assets)
+        }
+        return null
+    }
+
+    /** 用 build-metadata.json 中精确的产物字节数覆盖 Release 资产列表里的近似大小。 */
+    internal fun reconcileAppUpdateAssetSizes(
+        assets: List<AppUpdateAsset>,
+        buildMetadata: AppReleaseBuildMetadata?,
+    ): List<AppUpdateAsset> {
+        val artifacts = buildMetadata?.artifacts.orEmpty()
+        if (artifacts.isEmpty()) return assets
+        return assets.map { asset ->
+            val exactSize = artifacts
+                .firstOrNull { it.name.equals(asset.name, ignoreCase = true) }
+                ?.sizeBytes
+                ?: 0L
+            if (exactSize > 0L && exactSize != asset.sizeBytes) {
+                asset.copy(sizeBytes = exactSize)
+            } else {
+                asset
+            }
+        }
+    }
+
+    /** 解析 GitHub `releases.atom` 订阅源；条目按发布时间倒序返回。 */
+    internal fun parseReleaseAtomFeed(atomXml: String): List<AppUpdateReleaseCandidate> {
+        return Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(atomXml)
+            .mapNotNull { match ->
+                val entry = match.groupValues[1]
+                val hrefs = Regex("<link[^>]*href=\"([^\"]+)\"[^>]*>").findAll(entry)
+                    .map { it.groupValues[1] }
+                    .toList()
+                val releaseLink = hrefs.firstOrNull { it.contains("/releases/tag/") }.orEmpty()
+                val tagName = releaseLink.substringAfter("/releases/tag/", "").trim().ifBlank {
+                    Regex("<id>[^<]*/([^/<]+)</id>").find(entry)?.groupValues?.get(1).orEmpty().trim()
+                }
+                if (tagName.isBlank()) return@mapNotNull null
+                val updated = Regex("<updated>([^<]+)</updated>").find(entry)
+                    ?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
+                val contentHtml = Regex("<content[^>]*>(.*?)</content>", RegexOption.DOT_MATCHES_ALL)
+                    .find(entry)?.groupValues?.get(1).orEmpty()
+                AppUpdateReleaseCandidate(
+                    tagName = tagName,
+                    releaseUrl = releaseLink.ifBlank { "${AppUpdateRepository.webReleasesUrl}/tag/$tagName" },
+                    releaseNotes = atomHtmlToReleaseNotes(contentHtml),
+                    publishedAt = updated,
+                    assets = emptyList(),
+                    isPrerelease = isPrereleaseVersion(tagName),
+                    isImmutable = false,
+                )
+            }
+            .sortedByDescending { it.publishedAt.orEmpty() }
+            .toList()
+    }
+
+    /** 解析 `releases/expanded_assets/<tag>` 网页片段中的资产列表（名称、下载地址、大小、sha256）。 */
+    internal fun parseExpandedAssetsHtml(html: String, tagName: String): List<AppUpdateAsset> {
+        return Regex("<li[^>]*>(.*?)</li>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(html)
+            .mapNotNull { match ->
+                val row = match.groupValues[1]
+                val href = Regex("href=\"([^\"]*/releases/download/[^\"]+)\"").find(row)
+                    ?.groupValues?.get(1)?.trim().orEmpty()
+                if (href.isBlank()) return@mapNotNull null
+                val encodedName = href.substringAfterLast('/').substringBefore('?')
+                val name = runCatching { java.net.URLDecoder.decode(encodedName, "UTF-8") }
+                    .getOrDefault(encodedName)
+                if (name.isBlank()) return@mapNotNull null
+                val downloadUrl = if (href.startsWith("http://") || href.startsWith("https://")) {
+                    href
+                } else {
+                    "https://github.com$href"
+                }
+                val digest = Regex("sha256:[0-9a-fA-F]{64}").find(row)?.value.orEmpty()
+                val sizeBytes = parseAssetSizeBytes(
+                    Regex(">\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(Bytes|KB|MB|GB)\\s*<", RegexOption.IGNORE_CASE)
+                        .find(row)?.let { "${it.groupValues[1]} ${it.groupValues[2]}" }
+                )
+                AppUpdateAsset(
+                    name = name,
+                    downloadUrl = downloadUrl,
+                    sizeBytes = sizeBytes,
+                    contentType = assetContentTypeForName(name),
+                    digest = digest,
+                )
+            }
+            .toList()
+    }
+
+    private fun parseAssetSizeBytes(text: String?): Long {
+        if (text.isNullOrBlank()) return 0L
+        val parts = text.trim().split(Regex("\\s+"))
+        val value = parts.getOrNull(0)?.toDoubleOrNull() ?: return 0L
+        val multiplier = when (parts.getOrNull(1)?.lowercase()) {
+            "gb" -> 1024.0 * 1024.0 * 1024.0
+            "mb" -> 1024.0 * 1024.0
+            "kb" -> 1024.0
+            else -> 1.0
+        }
+        return (value * multiplier).toLong()
+    }
+
+    private fun assetContentTypeForName(name: String): String = when {
+        name.endsWith(".apk", ignoreCase = true) -> "application/vnd.android.package-archive"
+        name.endsWith(".json", ignoreCase = true) -> "application/json"
+        name.endsWith(".txt", ignoreCase = true) -> "text/plain"
+        else -> "application/octet-stream"
+    }
+
+    /** 把 Atom 中的转义 HTML 说明还原成更新弹窗可解析的 Markdown 风格文本。 */
+    private fun atomHtmlToReleaseNotes(rawContent: String): String {
+        var text = decodeHtmlEntities(rawContent)
+        text = Regex("<h[1-6][^>]*>(.*?)</h[1-6]>", RegexOption.DOT_MATCHES_ALL).replace(text) { match ->
+            "## " + match.groupValues[1].replace(Regex("<[^>]+>"), "").trim()
+        }
+        text = Regex("<li[^>]*>(.*?)</li>", RegexOption.DOT_MATCHES_ALL).replace(text) { match ->
+            "- " + match.groupValues[1].replace(Regex("<[^>]+>"), "").trim()
+        }
+        text = text.replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        text = text.replace(Regex("</(p|div|pre|ul|ol)>", RegexOption.IGNORE_CASE), "\n")
+        text = text.replace(Regex("<[^>]+>"), "")
+        return text
+            .lineSequence()
+            .map { it.trimEnd() }
+            .joinToString("\n")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+            .take(4000)
+    }
+
+    private fun decodeHtmlEntities(text: String): String {
+        var result = text
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&#x27;", "'")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+        result = Regex("&#(\\d+);").replace(result) { match ->
+            match.groupValues[1].toIntOrNull()?.let { codePoint -> String(Character.toChars(codePoint)) } ?: match.value
+        }
+        return result
+    }
+
     // 镜像只能提示版本。下载链接固定为该仓库、该标签的官方 APK，不能由镜像自证校验值。
     private fun officialReleaseFromMirror(candidate: AppUpdateReleaseCandidate): AppUpdateReleaseCandidate? {
         val tag = candidate.tagName
         if (!tag.matches(Regex("[vV]?[0-9][A-Za-z0-9._+ -]*"))) return null
-        val releases = "https://github.com/jay3-yy/BiliPai/releases".toHttpUrl()
+        val releases = AppUpdateRepository.webReleasesUrl.toHttpUrl()
         val assets = candidate.assets.mapNotNull { asset ->
             if (!asset.name.endsWith(".apk", ignoreCase = true) ||
                 asset.name.any { it == '/' || it == '\\' || it.isISOControl() }
@@ -253,15 +449,35 @@ object AppUpdateChecker {
 
     private suspend fun fetchRemoteText(url: String): String {
         currentCoroutineContext().ensureActive()
-        val request = Request.Builder()
+        val isApiRequest = url.toHttpUrl().host.equals("api.github.com", ignoreCase = true)
+        val requestBuilder = Request.Builder()
             .url(url)
             .get()
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
             .header("User-Agent", "BiliPai-UpdateChecker")
-            .build()
-        return httpClient.newCall(request).execute().use { response ->
+        if (isApiRequest) {
+            requestBuilder
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+        } else {
+            requestBuilder.header("Accept", "*/*")
+        }
+        return httpClient.newCall(requestBuilder.build()).execute().use { response ->
+            val bodyText = response.body.string()
             if (!response.isSuccessful) {
+                if (isRateLimitedResponse(
+                        code = response.code,
+                        remaining = response.header("X-RateLimit-Remaining"),
+                        retryAfter = response.header("Retry-After"),
+                        body = bodyText,
+                    )
+                ) {
+                    throw GitHubRateLimitException(
+                        localizedString(
+                            R.string.w16a_upd_rate_limited,
+                            "GitHub 更新接口暂时被限流，请稍后重试",
+                        )
+                    )
+                }
                 throw IOException(
                     localizedString(
                         R.string.w16a_upd_api_err_fmt,
@@ -270,8 +486,21 @@ object AppUpdateChecker {
                     )
                 )
             }
-            response.body.string()
+            bodyText
         }
+    }
+
+    private fun isRateLimitedResponse(
+        code: Int,
+        remaining: String?,
+        retryAfter: String?,
+        body: String,
+    ): Boolean {
+        if (code == 429) return true
+        if (code != 403) return false
+        return remaining == "0" ||
+            !retryAfter.isNullOrBlank() ||
+            body.contains("rate limit", ignoreCase = true)
     }
 
     internal fun normalizeVersion(version: String): String = com.android.purebilibili.data.repository.ReleaseVersionPolicy.normalizeVersion(version)
@@ -337,7 +566,7 @@ object AppUpdateChecker {
         if (tagName.isBlank()) return null
         val releaseUrl = releaseObject["html_url"]?.jsonPrimitive?.content
             ?.takeIf { it.isNotBlank() }
-            ?: "https://github.com/jay3-yy/BiliPai/releases"
+            ?: AppUpdateRepository.webReleasesUrl
         val releaseNotes = releaseObject["body"]?.jsonPrimitive?.content.orEmpty().trim()
         val publishedAt = releaseObject["published_at"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
         val isPrerelease = releaseObject["prerelease"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false

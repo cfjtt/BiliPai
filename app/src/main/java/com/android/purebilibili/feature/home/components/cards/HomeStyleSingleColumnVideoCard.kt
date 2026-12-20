@@ -172,28 +172,26 @@ internal fun HomeStyleSingleColumnVideoCard(
     val cardShape = if (compactPartition) overrideShape ?: AppShapes.container(ContainerLevel.Card)
         else androidx.compose.ui.graphics.RectangleShape
     val cardCornerDp = if (compactPartition) cardCornerRadiusDp?.dp ?: AppShapes.containerCornerDp(ContainerLevel.Card) else 0.dp
-    val coverCornerDp = cardCornerRadiusDp?.dp ?: AppShapes.mediaCoverCornerDp(
-        if (compactPartition) ContainerLevel.Card else ContainerLevel.MediaCover,
-    )
-    val coverRequestSpec = remember(densityValue, useLowQualityCover, coverAspectRatio) {
+    val coverCornerDp = cardCornerRadiusDp?.dp ?: AppShapes.mediaCardCornerDp()
+    val coverDisplayStrategy = com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy.current
+    val coverRequestSpec = remember(densityValue, useLowQualityCover, coverAspectRatio, coverDisplayStrategy) {
         resolveHomeCoverRequestSpec(
             cardWidthDp = HORIZONTAL_VIDEO_CARD_COVER_WIDTH_DP.toFloat(),
             density = densityValue,
             useLowQualityCover = useLowQualityCover,
             coverAspectRatio = coverAspectRatio,
+            strategy = coverDisplayStrategy,
         )
     }
-    val stationaryCoverUrl = remember(video.pic, video.pic43, coverRequestSpec) {
-        val rawCoverUrl = if (coverRequestSpec.preferOfficial43Cover && video.pic43.isNotBlank()) {
-            video.pic43
-        } else {
-            video.pic
-        }
-        coverRequestSpec.resolveUrl(rawCoverUrl)
+    val stationaryCoverSource = remember(video.pic, video.pic43, coverRequestSpec) {
+        com.android.purebilibili.feature.home.resolveHomeCoverImageSource(
+            video = video,
+            useLowQualityCover = useLowQualityCover,
+            requestSpec = coverRequestSpec,
+        )
     }
-    val stationaryCoverCacheKey = remember(stationaryCoverUrl, coverRequestSpec) {
-        "${stationaryCoverUrl}_${coverRequestSpec.cacheKeySuffix}"
-    }
+    val stationaryCoverUrl = stationaryCoverSource.url
+    val stationaryCoverCacheKey = stationaryCoverSource.cacheKey
     val coverRequest = remember(context, stationaryCoverUrl, stationaryCoverCacheKey, coverRequestSpec) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -327,14 +325,15 @@ internal fun HomeStyleSingleColumnVideoCard(
         },
         coverOverlayModifier = nativeCardSnapshot.coverOverlayModifier,
         coverContent = {
-            com.android.purebilibili.core.ui.components.PageAwareAsyncImage(
-                dimInDarkTheme = true,
+            val singleCoverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio)
+            val singleCoverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(coverAspectRatio)
+            HomeCardCoverImage(
                 loadingAllowed = com.android.purebilibili.feature.home.LocalHomeCardCoverLoadingAllowed.current
                     ?: com.android.purebilibili.core.ui.components.LocalPageImageLoadingAllowed.current,
                 model = coverRequest,
-                contentDescription = null,
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                contentScale = singleCoverContentScale,
                 modifier = Modifier.fillMaxSize(),
+                backdrop = singleCoverBackdrop,
             )
         },
         coverOverlayContent = {

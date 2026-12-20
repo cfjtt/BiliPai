@@ -676,10 +676,10 @@ private fun UpPreviewVideoCard(
                 .background(colors.coverPlaceholderColor)
         ) {
             PageAwareAsyncImage(
-                model = FormatUtils.fixImageUrl(item.coverUrl),
+                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(item.coverUrl, coverAspectRatio),
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale(coverAspectRatio),
+                contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(coverAspectRatio),
             )
             com.android.purebilibili.core.ui.components.VideoStatusBadges(
                 labels = item.statusLabels,

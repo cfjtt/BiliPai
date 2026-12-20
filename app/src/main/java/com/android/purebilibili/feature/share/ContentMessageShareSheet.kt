@@ -194,7 +194,7 @@ internal fun ContentMessageShareSheet(payload: ContentSharePayload, onDismiss: (
                         PageAwareAsyncImage(
                             model = payload.cover,
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(width = 76.dp, height = 48.dp)
                                 .clip(RoundedCornerShape(8.dp)),

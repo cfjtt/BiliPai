@@ -59,6 +59,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.channels.Channel
@@ -66,8 +69,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -91,6 +97,15 @@ import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.AppDropdownMenu
 import com.android.purebilibili.core.ui.components.AppDropdownMenuItem
 import com.android.purebilibili.core.store.LiveBlockField
+import com.android.purebilibili.core.store.resolveEffectiveHomeSettings
+import com.android.purebilibili.feature.home.components.resolveHomeTopChromeLiquidGlassEnabled
+import com.android.purebilibili.feature.home.components.biliPaiFloatingDockShell
+import com.android.purebilibili.feature.home.components.resolveFloatingDockGeometryScale
+import com.android.purebilibili.feature.home.components.resolveHomeTopPresetStyle
+import com.android.purebilibili.feature.home.components.resolveHomeTopSearchLiquidGlassEnabled
+import com.android.purebilibili.feature.home.resolvePopularSubBarFollowHeaderOffsetPx
+import com.android.purebilibili.feature.home.resolvePopularSubBarRevealFraction
+import com.android.purebilibili.feature.home.resolvePopularSubBarTranslationYPx
 import com.android.purebilibili.core.theme.AppUiStyle
 import com.android.purebilibili.core.theme.LocalAppUiStyle
 import com.android.purebilibili.core.ui.AppChromeSizeTokens
@@ -622,9 +637,21 @@ internal fun LiveListScreen(
     modifier: Modifier = Modifier,
     embeddedInHome: Boolean = false,
     isCurrentPage: Boolean = true,
-    contentTopPadding: androidx.compose.ui.unit.Dp = AppSpacingTokens.None,
+    /**
+     * 嵌入首页时由首页顶栏收起进度驱动的内容顶部避让。
+     * 传入 State 而不是 Dp：避让值只在 [liveContent] 自己的重组作用域里读取，
+     * 顶栏收起动画逐帧改值不会让整个直播页主体跟着逐帧重组。
+     */
+    contentTopPaddingState: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp>? = null,
     scrollToTopRequestId: Int = 0,
     scrollToTopChannel: Channel<Unit>? = null,
+    /** 嵌入首页时与首页顶栏共用收起进度，分类栏随顶栏一起滑出/滑回。 */
+    headerOffsetProvider: (() -> Float)? = null,
+    headerCollapseDistancePx: Float = 0f,
+    /** 嵌入首页时首页搜索行高度，用于「仅搜索」模式下分类栏跟随搜索行上移。 */
+    headerSearchRowHeightPx: Float = 0f,
+    subBarTopPadding: androidx.compose.ui.unit.Dp? = null,
+    subBarHorizontalPadding: androidx.compose.ui.unit.Dp? = null,
     viewModel: LiveListViewModel = viewModel(),
     globalHazeState: HazeState? = null
 ) {
@@ -638,6 +665,20 @@ internal fun LiveListScreen(
     }
     val context = LocalContext.current
     val palette = rememberLiveChromePalette()
+    // 直播页沿用首页顶栏的液态玻璃等设置，避免全局主题与首页设置不一致。
+    val homeSettings = com.android.purebilibili.feature.settings.rememberSettingsHomeConfiguration()
+    val effectiveHomeSettings = remember(homeSettings) {
+        resolveEffectiveHomeSettings(homeSettings)
+    }
+    val liveTabLiquidGlassEnabled = resolveHomeTopChromeLiquidGlassEnabled(effectiveHomeSettings)
+    val liveSearchLiquidGlassEnabled = resolveHomeTopSearchLiquidGlassEnabled(effectiveHomeSettings)
+    val homeHeaderCollapseMode = effectiveHomeSettings.homeHeaderCollapseMode
+    // 「隐藏首页分类栏」同时作用于直播页的子分类栏（推荐/网游…）：隐藏时只保留头像+搜索行。
+    val liveSubBarVisible = !effectiveHomeSettings.hideTopTabs
+    val liveHeaderCollapseSearch = homeHeaderCollapseMode.collapseSearch
+    // 隐藏分类栏后没有可收起的子分类栏，只保留搜索行的收起逻辑。
+    val liveHeaderCollapseTabs = homeHeaderCollapseMode.collapseTabs && liveSubBarVisible
+    val liveHeaderCollapseEnabled = liveHeaderCollapseSearch || liveHeaderCollapseTabs
     val coroutineScope = rememberCoroutineScope()
     var actionCard by remember { mutableStateOf<LiveRoomCardUiModel?>(null) }
     var actionCardBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -648,8 +689,9 @@ internal fun LiveListScreen(
     var feedbackSource by remember { mutableStateOf<com.android.purebilibili.core.ui.components.AppGlassMenuSource?>(null) }
 
     val topChromePolicy = rememberAppTopChromePolicy()
-    val visualSpec = remember(topChromePolicy.tabPresentation) {
-        resolveLiveVisualSpec(topChromePolicy.tabPresentation)
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val visualSpec = remember(topChromePolicy.tabPresentation, liveCoverAspectRatio) {
+        resolveLiveVisualSpec(topChromePolicy.tabPresentation, liveCoverAspectRatio)
     }
     val metrics = visualSpec.homeMetrics
     val gridBottomPadding = LocalBottomBarContentPadding.current
@@ -720,15 +762,60 @@ internal fun LiveListScreen(
         }
     }
 
-    fun resetLiveCategoryScroll() {
-        val category = liveGridState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == LIVE_HOME_CATEGORY_KEY }
-        if (category != null && category.offset.y <= 0) {
-            liveGridState.requestScrollToItem(category.index)
-        }
+    // 直播页只维护一份采样源，挂在直播网格上（不含顶栏与子 tab 浮层）：
+    // 顶栏头像/搜索/分区按钮与直播子 tab 共用这份 backdrop，避免采样源嵌套或把玻璃自身录进背景。
+    val standaloneGlassActive = !embeddedInHome &&
+        (liveTabLiquidGlassEnabled || liveSearchLiquidGlassEnabled)
+    val liveBackdropSource = if (liveTabLiquidGlassEnabled || liveSearchLiquidGlassEnabled) {
+        com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource(
+            isolateContentDrawing = true,
+            recordingEnabled = isCurrentPage,
+            backdropBackground = if (LocalGlobalWallpaperBackdropVisible.current) {
+                Color.Unspecified
+            } else {
+                palette.backgroundTop
+            },
+        )
+    } else null
+    val liveBackdrop = liveBackdropSource?.takeIf { it.isReady }?.backdrop
+
+    // 独立直播页的顶栏高度、内容行高度与收起位移；嵌入首页时由首页顶栏驱动，这里保持 0。
+    var liveTopBarHeightPx by remember { mutableIntStateOf(0) }
+    var liveTopBarRowHeightPx by remember { mutableIntStateOf(0) }
+    val liveHeaderOffsetPx = remember { mutableFloatStateOf(0f) }
+    // 独立入口没有首页传入的收起进度：分类栏与网格位移改为跟随直播页自己的顶栏收起位移，
+    // 否则顶栏滑出后分类栏仍停在原位，看起来像顶栏没有完全收起。
+    val liveHeaderOffsetProvider: () -> Float = remember(headerOffsetProvider) {
+        headerOffsetProvider ?: { liveHeaderOffsetPx.floatValue }
+    }
+    val liveHeaderCollapseDistancePx = if (headerOffsetProvider != null) {
+        headerCollapseDistancePx
+    } else {
+        liveTopBarHeightPx.toFloat()
+    }
+    // 子分类栏的收起进度与「首页顶栏显示」设置同步：
+    // 「仅搜索」/「始终显示」不收起分类栏；「仅标签」/「都收起」/「仅回顶显示」随顶栏收起。
+    val liveSubBarCollapseDistancePx = when {
+        !liveSubBarVisible -> 0f
+        headerOffsetProvider != null -> if (liveHeaderCollapseTabs) headerCollapseDistancePx else 0f
+        else -> if (liveHeaderCollapseTabs) liveTopBarHeightPx.toFloat() else 0f
+    }
+    // 「仅搜索」模式只收起搜索行、保留分类栏：分类栏跟随顶栏分类 Tab 上移搜索行高度。
+    val liveSubBarFollowCollapseDistancePx = when {
+        !liveSubBarVisible || !liveHeaderCollapseSearch || liveHeaderCollapseTabs -> 0f
+        headerOffsetProvider != null -> headerCollapseDistancePx
+        else -> liveTopBarHeightPx.toFloat()
+    }
+    val liveSubBarSearchRowHeightPx = if (headerOffsetProvider != null) {
+        headerSearchRowHeightPx
+    } else {
+        liveTopBarRowHeightPx.toFloat()
     }
 
     // 顶部避让属于可滚动内容；视口保持全高，让卡片经过顶栏下方供模糊采样。
-    val liveContent: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { topInset ->
+    // 避让值通过 provider 在内容 lambda 自己的重组作用域内读取，避免嵌入首页时整页逐帧重组。
+    val liveContent: @Composable (() -> androidx.compose.ui.unit.Dp) -> Unit = { topPaddingProvider ->
+        val topInset = topPaddingProvider()
         AdaptivePullToRefreshBox(
             isRefreshing = state.isLoading,
             onRefresh = viewModel::refresh,
@@ -767,6 +854,16 @@ internal fun LiveListScreen(
                 showFirstFrame = state.showFirstFrame,
                 bottomPadding = gridBottomPadding,
                 topPadding = topInset,
+                subBarTopPadding = subBarTopPadding ?: topInset,
+                subBarHorizontalPadding = subBarHorizontalPadding ?: 10.dp,
+                showCategoryBar = liveSubBarVisible,
+                headerOffsetProvider = liveHeaderOffsetProvider,
+                headerCollapseDistancePx = liveSubBarCollapseDistancePx,
+                subBarFollowCollapseDistancePx = liveSubBarFollowCollapseDistancePx,
+                subBarSearchRowHeightPx = liveSubBarSearchRowHeightPx,
+                liquidGlassEnabled = liveTabLiquidGlassEnabled,
+                miuixBackdrop = liveBackdrop,
+                gridBackdropModifier = liveBackdropSource?.modifier ?: Modifier,
                 metrics = metrics,
                 visualSpec = visualSpec,
                 onLiveClick = onLiveClick,
@@ -776,7 +873,6 @@ internal fun LiveListScreen(
                     // 静默丢弃会让拖动松手后的选中被吞掉，指示器弹回旧分 Tab。
                     if (index != state.selectedAreaIndex) {
                         viewModel.selectHomeArea(index)
-                        resetLiveCategoryScroll()
                     }
                 },
                 onToggleFirstFrame = viewModel::toggleShowFirstFrame,
@@ -786,7 +882,6 @@ internal fun LiveListScreen(
                 onSortTagSelected = { sort ->
                     if (!state.isLoading) {
                         viewModel.selectSortTag(sort)
-                        resetLiveCategoryScroll()
                     }
                 },
                 onLoadMore = viewModel::loadMore,
@@ -815,47 +910,151 @@ internal fun LiveListScreen(
     if (embeddedInHome) {
         // 首页负责顶栏，直播内容与独立入口共用同一张壁纸。
         Box(Modifier.fillMaxSize().then(pageBackground)) {
-            liveContent(contentTopPadding)
+            liveContent { contentTopPaddingState?.value ?: AppSpacingTokens.None }
         }
     } else {
-        // 独立直播页的搜索胶囊只采样列表兄弟层，不能把顶栏录入自己的玻璃背景。
-        val searchBackdrop = if (com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled) {
-            com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()
-        } else null
+        // 独立直播页的顶栏按钮、搜索胶囊与直播子 tab 共用同一份采样源；
+        // 顶栏收起/显示跟随「导航布局-顶部标签-首页顶栏显示」设置。
+        val searchBackdrop = liveBackdropSource
+        val liveHeaderNestedScrollConnection = remember(
+            liveHeaderCollapseEnabled,
+            homeHeaderCollapseMode,
+        ) {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPreScroll(
+                    available: androidx.compose.ui.geometry.Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                ): androidx.compose.ui.geometry.Offset {
+                    if (!liveHeaderCollapseEnabled ||
+                        homeHeaderCollapseMode == com.android.purebilibili.core.store.HomeHeaderCollapseMode.SHOW_AT_TOP_ONLY
+                    ) {
+                        return androidx.compose.ui.geometry.Offset.Zero
+                    }
+                    if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput &&
+                        available.y != 0f && liveTopBarHeightPx > 0
+                    ) {
+                        liveHeaderOffsetPx.floatValue = (
+                            liveHeaderOffsetPx.floatValue + available.y
+                            ).coerceIn(-liveTopBarHeightPx.toFloat(), 0f)
+                    }
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+
+                override suspend fun onPreFling(
+                    available: androidx.compose.ui.unit.Velocity,
+                ): androidx.compose.ui.unit.Velocity {
+                    if (!liveHeaderCollapseEnabled ||
+                        homeHeaderCollapseMode == com.android.purebilibili.core.store.HomeHeaderCollapseMode.SHOW_AT_TOP_ONLY
+                    ) {
+                        return androidx.compose.ui.unit.Velocity.Zero
+                    }
+                    val maxCollapse = liveTopBarHeightPx.toFloat()
+                    if (maxCollapse > 0f) {
+                        val target = if (
+                            liveHeaderOffsetPx.floatValue <= -maxCollapse * 0.35f ||
+                            available.y < -250f
+                        ) -maxCollapse else 0f
+                        androidx.compose.animation.core.animate(
+                            initialValue = liveHeaderOffsetPx.floatValue,
+                            targetValue = target,
+                            initialVelocity = 0f,
+                        ) { value, _ ->
+                            liveHeaderOffsetPx.floatValue = value
+                        }
+                    }
+                    return androidx.compose.ui.unit.Velocity.Zero
+                }
+            }
+        }
+        // 切换顶栏显示模式或隐藏分类栏时复位收起进度，避免残留旧位移。
+        LaunchedEffect(homeHeaderCollapseMode, liveSubBarVisible) {
+            liveHeaderOffsetPx.floatValue = 0f
+        }
+        // 关闭收起时立即复位；「仅回顶显示」只在列表回到顶部时显示顶栏。
+        LaunchedEffect(
+            liveHeaderCollapseEnabled,
+            liveHeaderCollapseSearch,
+            liveHeaderCollapseTabs,
+            homeHeaderCollapseMode,
+            liveSubBarVisible,
+            liveGridState,
+            liveTopBarHeightPx,
+        ) {
+            if (!liveHeaderCollapseEnabled) {
+                liveHeaderOffsetPx.floatValue = 0f
+                return@LaunchedEffect
+            }
+            if (homeHeaderCollapseMode ==
+                com.android.purebilibili.core.store.HomeHeaderCollapseMode.SHOW_AT_TOP_ONLY
+            ) {
+                snapshotFlow {
+                    liveGridState.firstVisibleItemIndex == 0 &&
+                        liveGridState.firstVisibleItemScrollOffset < 24
+                }.collect { atTop ->
+                    liveHeaderOffsetPx.floatValue = if (atTop) 0f else -liveTopBarHeightPx.toFloat()
+                }
+            }
+        }
         ImmersiveAppScaffold(
-            modifier = Modifier.fillMaxSize(),
+            // 与首页/通用列表一致：滚动连接挂在 Scaffold 最外层，保证列表滚动一定能冒泡到顶栏收起逻辑。
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(liveHeaderNestedScrollConnection),
             containerColor = if (wallpaperVisible) Color.Transparent else palette.backgroundTop,
-            topBarSurfaceColor = if (wallpaperVisible) wallpaperScrim.copy(alpha = 0.24f) else palette.backgroundTop,
+            topBarSurfaceColor = when {
+                standaloneGlassActive -> Color.Transparent
+                wallpaperVisible -> wallpaperScrim.copy(alpha = 0.24f)
+                else -> palette.backgroundTop
+            },
             wallpaperChrome = wallpaperVisible,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             blurContentReady = state.initialLoadComplete && state.contentLoadComplete,
-            chromeBackdropSource = searchBackdrop,
+            chromeBackdropSource = liveBackdropSource,
+            topBarLiquidGlassOverride = standaloneGlassActive,
+            // 整个顶栏（含底色/玻璃模糊层）一起上移，避免只移动内容导致顶部残留背景条。
+            // 「仅标签」模式不收起头像/搜索行，只有「仅搜索」「都收起」「仅回顶显示」才收起。
+            topBarModifier = Modifier.graphicsLayer {
+                translationY = if (liveHeaderCollapseSearch) liveHeaderOffsetPx.floatValue else 0f
+            },
             topBar = {
                 Box(
-                    Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                    ),
+                    Modifier
+                        // onSizeChanged 必须放在 windowInsetsPadding 之前，否则测到的只是不含状态栏
+                        // 安全区的内容高度，收起距离不足，头像/搜索栏会在状态栏区域残留一截。
+                        .onSizeChanged { liveTopBarHeightPx = it.height }
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                        ),
                 ) {
-                    LiveListHeader(
-                        metrics = metrics,
-                        user = user,
-                        onAvatarClick = onAvatarClick,
-                        showNavigationBack = showNavigationBack,
-                        onBack = onBack,
-                        onSearchClick = onSearchClick,
-                        onAreaListClick = onAreaListClick,
-                        searchBackdrop = searchBackdrop?.takeIf { it.isReady }?.backdrop,
-                    )
+                    Box(Modifier.onSizeChanged { liveTopBarRowHeightPx = it.height }) {
+                        LiveListHeader(
+                            metrics = metrics,
+                            user = user,
+                            onAvatarClick = onAvatarClick,
+                            showNavigationBack = showNavigationBack,
+                            onBack = onBack,
+                            onSearchClick = onSearchClick,
+                            onAreaListClick = onAreaListClick,
+                            searchBackdrop = liveBackdrop,
+                            searchLiquidGlassEnabled = liveSearchLiquidGlassEnabled,
+                            topLiquidGlassEnabled = liveTabLiquidGlassEnabled,
+                            homeSettings = effectiveHomeSettings,
+                        )
+                    }
                 }
             },
         ) { padding ->
             Box(
-                Modifier.fillMaxSize()
-                    .then(searchBackdrop?.modifier ?: Modifier)
+                Modifier
+                    .fillMaxSize()
                     .then(pageBackground)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             ) {
-                liveContent(padding.calculateTopPadding())
+                // 列表不再整体平移（否则滚动 + 平移会双重位移）；顶栏只由自身图层滑出，
+                // 分类栏占位由网格内的低开销图层位移补偿，避免滚动时每帧重排。
+                Box(Modifier.fillMaxSize()) {
+                    liveContent { padding.calculateTopPadding() }
+                }
             }
         }
     }
@@ -948,6 +1147,17 @@ internal fun LiveHomeContent(
     showFirstFrame: Boolean,
     bottomPadding: androidx.compose.ui.unit.Dp,
     topPadding: androidx.compose.ui.unit.Dp,
+    subBarTopPadding: androidx.compose.ui.unit.Dp = topPadding,
+    subBarHorizontalPadding: androidx.compose.ui.unit.Dp = 10.dp,
+    /** 「隐藏首页分类栏」开启时为 false：不渲染子分类栏，也不为它预留列表顶部空间。 */
+    showCategoryBar: Boolean = true,
+    headerOffsetProvider: () -> Float = { 0f },
+    headerCollapseDistancePx: Float = 0f,
+    subBarFollowCollapseDistancePx: Float = 0f,
+    subBarSearchRowHeightPx: Float = 0f,
+    liquidGlassEnabled: Boolean = true,
+    miuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop? = null,
+    gridBackdropModifier: Modifier = Modifier,
     metrics: LiveBiliPaiHomeMetrics,
     visualSpec: LiveVisualSpec,
     onLiveClick: (Long, String, String) -> Unit,
@@ -969,6 +1179,19 @@ internal fun LiveHomeContent(
     )
     val skeletonVisible = showInitialSkeleton || (isLoading && contentItems.isEmpty())
     val window = androidx.compose.ui.platform.LocalWindowInfo.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val livePalette = rememberLiveChromePalette()
+    var categoryBarHeightPx by remember { mutableIntStateOf(0) }
+    val categoryBarHeightDp = with(density) { categoryBarHeightPx.toDp() }
+    // 分类栏与首页顶栏共用同一份收起进度：上滑随顶栏滑出，下拉 / 回顶滑回。
+    val revealFractionState = remember(headerOffsetProvider, headerCollapseDistancePx) {
+        derivedStateOf {
+            resolvePopularSubBarRevealFraction(
+                headerOffsetPx = headerOffsetProvider(),
+                collapseDistancePx = headerCollapseDistancePx,
+            )
+        }
+    }
     Box(Modifier.fillMaxSize().then(skeletonAnimationGate.modifier)) {
         val skeletonLayout = if (skeletonVisible) {
             with(androidx.compose.ui.platform.LocalDensity.current) {
@@ -980,18 +1203,29 @@ internal fun LiveHomeContent(
                 animated = (showInitialSkeleton || showContentSkeleton) && skeletonAnimationGate.active,
             ),
         )
+        Box(modifier = Modifier.fillMaxSize().then(gridBackdropModifier)) {
         LazyVerticalGrid(
             columns = LiveRoomGridCells(),
             state = gridState,
-            modifier = Modifier.fillMaxSize(),
+            // 分类栏占位固定，收起进度只在绘制阶段补偿位移，避免滚动时逐帧重组/重排列表。
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = if (showCategoryBar) {
+                        -categoryBarHeightPx.toFloat() * (1f - revealFractionState.value)
+                    } else {
+                        0f
+                    }
+                },
             contentPadding = PaddingValues(
-                start = metrics.safeSpaceDp.dp,
-                end = metrics.safeSpaceDp.dp,
-                top = topPadding + metrics.cardSpaceDp.dp,
+                start = metrics.gridOuterPaddingDp.dp,
+                end = metrics.gridOuterPaddingDp.dp,
+                top = topPadding + (if (showCategoryBar) categoryBarHeightDp else 0.dp) +
+                    AppSpacingTokens.ExtraSmall,
                 bottom = maxOf(bottomPadding, 100.dp)
             ),
-            horizontalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp),
-            verticalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp)
+            horizontalArrangement = Arrangement.spacedBy(metrics.gridItemSpacingDp.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridVerticalSpacingDp.dp)
         ) {
             if (showInitialSkeleton) {
                 liveHomeHeaderSkeletonItems(showFollowSection, metrics, skeletonColor)
@@ -1025,30 +1259,6 @@ internal fun LiveHomeContent(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     AppText(followError, modifier = Modifier.weight(1f), color = rememberLiveChromePalette().secondaryText)
                     AppTextButton(onClick = onRetry) { AppText(stringResource(R.string.common_retry)) }
-                }
-            }
-            item(key = LIVE_HOME_CATEGORY_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp),
-                ) {
-                    LiveAreaHomeChipRow(
-                        areaEntries = resolveLiveHomeAreaEntries(areaEntries, areaList),
-                        selectedAreaIndex = selectedAreaIndex,
-                        showFirstFrame = showFirstFrame,
-                        onAreaSelected = onAreaSelected,
-                        onToggleFirstFrame = onToggleFirstFrame,
-                        onAreaListClick = onAreaListClick,
-                        onMatchClick = onMatchClick,
-                        matchTarget = matchTarget,
-                    )
-                    if (selectedParentAreaId > 0 && sortTags.isNotEmpty()) {
-                        LiveSortTagChipRow(
-                            tags = sortTags,
-                            selectedSortType = selectedSortType,
-                            onSortTagSelected = onSortTagSelected,
-                        )
-                    }
                 }
             }
             when {
@@ -1116,6 +1326,58 @@ internal fun LiveHomeContent(
                 }
             }
         }
+        }
+        if (!showInitialSkeleton && showCategoryBar) {
+            // 顶部分类栏固定在列表上方，与首页顶栏共用收起进度：上滑滑出、下拉滑回。
+            val barBackground = if (LocalGlobalWallpaperBackdropVisible.current || liquidGlassEnabled) {
+                Color.Transparent
+            } else {
+                livePalette.backgroundTop
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = subBarTopPadding)
+                    .graphicsLayer {
+                        translationY = resolvePopularSubBarTranslationYPx(
+                            revealFraction = revealFractionState.value,
+                            subBarTopPx = subBarTopPadding.toPx(),
+                            subBarHeightPx = categoryBarHeightPx.toFloat(),
+                        ) + resolvePopularSubBarFollowHeaderOffsetPx(
+                            headerOffsetPx = headerOffsetProvider(),
+                            collapseDistancePx = subBarFollowCollapseDistancePx,
+                            headerRowHeightPx = subBarSearchRowHeightPx,
+                        )
+                    }
+                    .onSizeChanged { categoryBarHeightPx = it.height }
+                    .background(barBackground)
+                    .padding(horizontal = subBarHorizontalPadding),
+                verticalArrangement = Arrangement.spacedBy(metrics.cardSpaceDp.dp),
+            ) {
+                LiveAreaHomeChipRow(
+                    areaEntries = resolveLiveHomeAreaEntries(areaEntries, areaList),
+                    selectedAreaIndex = selectedAreaIndex,
+                    showFirstFrame = showFirstFrame,
+                    onAreaSelected = onAreaSelected,
+                    onToggleFirstFrame = onToggleFirstFrame,
+                    onAreaListClick = onAreaListClick,
+                    onMatchClick = onMatchClick,
+                    matchTarget = matchTarget,
+                    liquidGlassEnabled = liquidGlassEnabled,
+                    miuixBackdrop = miuixBackdrop,
+                )
+                if (selectedParentAreaId > 0 && sortTags.isNotEmpty()) {
+                    LiveSortTagChipRow(
+                        tags = sortTags,
+                        selectedSortType = selectedSortType,
+                        onSortTagSelected = onSortTagSelected,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        miuixBackdrop = miuixBackdrop,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1129,20 +1391,38 @@ private fun LiveListHeader(
     onSearchClick: () -> Unit,
     onAreaListClick: () -> Unit,
     searchBackdrop: top.yukonga.miuix.kmp.blur.Backdrop? = null,
+    searchLiquidGlassEnabled: Boolean = true,
+    topLiquidGlassEnabled: Boolean = true,
+    homeSettings: com.android.purebilibili.core.store.HomeSettings? = null,
 ) = NavigationControlMotionGroup {
     val palette = rememberLiveChromePalette()
-    val compactChrome = rememberAppTopChromePolicy().compactChromeSpec
+    val topChromePolicy = rememberAppTopChromePolicy()
+    val compactChrome = topChromePolicy.compactChromeSpec
+    val presetStyle = remember(topChromePolicy, homeSettings?.topTabLabelMode) {
+        resolveHomeTopPresetStyle(topChromePolicy, homeSettings?.topTabLabelMode ?: 2)
+    }
     val searchField = if (LocalGlobalWallpaperBackdropVisible.current) {
         resolveGlobalWallpaperProtectiveColor(palette.searchField, lightAlpha = 0.64f, darkAlpha = 0.72f)
     } else palette.searchField
     val searchShape = AppShapes.container(ContainerLevel.Pill)
     val search = rememberSystemWindowNavigationControl(BiliPaiNavKey.LiveSearch, searchShape, onSearchClick)
     val areas = rememberSystemWindowNavigationControl(BiliPaiNavKey.LiveArea, CircleShape, onAreaListClick)
+    // 与首页顶栏头像/右侧按钮一致：开启顶栏液态玻璃时使用同一套浮动玻璃外壳与采样源。
+    val topActionGlassModifier = if (topLiquidGlassEnabled && searchBackdrop != null) {
+        Modifier.biliPaiFloatingDockShell(
+            backdrop = searchBackdrop,
+            containerColor = AppSurfaceTokens.surfaceContainerHigh(),
+            pressProgress = 0f,
+            shape = CircleShape,
+            enabled = true,
+            lensIntensity = resolveFloatingDockGeometryScale(48f),
+        )
+    } else Modifier
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                horizontal = metrics.safeSpaceDp.dp,
+                horizontal = presetStyle.searchRowHorizontalPadding,
                 vertical = AppSpacingTokens.Small,
             )
     ) {
@@ -1155,7 +1435,7 @@ private fun LiveListHeader(
                     onClick = onBack,
                     color = Color.Transparent,
                     shape = CircleShape,
-                    modifier = Modifier.size(AppSpacingTokens.TripleExtraLarge)
+                    modifier = Modifier.size(AppSpacingTokens.TripleExtraLarge).then(topActionGlassModifier)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         AppIcon(
@@ -1174,7 +1454,7 @@ private fun LiveListHeader(
                     onClick = avatar?.onClick ?: onAvatarClick,
                     color = Color.Transparent,
                     shape = CircleShape,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).then(topActionGlassModifier),
                 ) {
                     com.android.purebilibili.feature.home.components.HomeTopAvatarContent(
                         user = user,
@@ -1186,44 +1466,41 @@ private fun LiveListHeader(
             }
             // 中间槽位弹性占位，胶囊本身限制宽度；手机、窄分屏会按可用宽度收缩。
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                com.android.purebilibili.feature.home.components.BottomBarMatchedReusableLiquidDock(
-                    shape = searchShape,
-                    modifier = Modifier.widthIn(max = 220.dp).fillMaxWidth(),
-                    backdrop = searchBackdrop,
-                    reuseEnabled = true,
-                    elasticFeedbackEnabled = true,
-                    useNeutralLiquidContainer = true,
-                    shellLensIntensity = com.android.purebilibili.feature.home.components
-                        .resolveFloatingDockGeometryScale(compactChrome.primaryHeightDp.toFloat()),
-                    captureShellForContent = false,
-                ) { liquidChromeActive ->
-                    // 玻璃外壳拥有材质；关闭时保留原生 Surface 的颜色、形状与点击行为。
-                    AppSurface(
-                        onClick = search.onClick,
-                        color = if (liquidChromeActive) Color.Transparent else searchField,
+                if (searchLiquidGlassEnabled) {
+                    com.android.purebilibili.feature.home.components.BottomBarMatchedReusableLiquidDock(
                         shape = searchShape,
-                        modifier = Modifier.fillMaxWidth().height(compactChrome.primaryHeightDp.dp).then(search.modifier),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = compactChrome.inputHorizontalPaddingDp.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AppIcon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = palette.secondaryText,
-                            )
-                            Spacer(Modifier.width(AppSpacingTokens.Medium))
-                            AppText(
-                                text = stringResource(R.string.sm_live_search_hint),
-                                color = palette.secondaryText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        modifier = Modifier.widthIn(max = 220.dp).fillMaxWidth(),
+                        backdrop = searchBackdrop,
+                        reuseEnabled = true,
+                        materialEnabled = searchLiquidGlassEnabled,
+                        elasticFeedbackEnabled = true,
+                        useNeutralLiquidContainer = true,
+                        shellLensIntensity = com.android.purebilibili.feature.home.components
+                            .resolveFloatingDockGeometryScale(compactChrome.primaryHeightDp.toFloat()),
+                        captureShellForContent = false,
+                    ) { liquidChromeActive ->
+                        // 玻璃外壳拥有材质；关闭时保留原生 Surface 的颜色、形状与点击行为。
+                        LiveHeaderSearchPill(
+                            onClick = search.onClick,
+                            shape = searchShape,
+                            height = compactChrome.primaryHeightDp.dp,
+                            inputHorizontalPadding = compactChrome.inputHorizontalPaddingDp.dp,
+                            containerColor = if (liquidChromeActive) Color.Transparent else searchField,
+                            modifier = Modifier.fillMaxWidth().then(search.modifier),
+                            palette = palette,
+                        )
                     }
+                } else {
+                    // 跟随首页搜索玻璃设置：关闭时使用普通原生胶囊，不启用液态玻璃外壳。
+                    LiveHeaderSearchPill(
+                        onClick = search.onClick,
+                        shape = searchShape,
+                        height = compactChrome.primaryHeightDp.dp,
+                        inputHorizontalPadding = compactChrome.inputHorizontalPaddingDp.dp,
+                        containerColor = searchField,
+                        modifier = Modifier.widthIn(max = 220.dp).fillMaxWidth().then(search.modifier),
+                        palette = palette,
+                    )
                 }
             }
             // 关注直播入口收敛到页内「已关注」分类与关注主播行，头部不再重复；
@@ -1236,6 +1513,7 @@ private fun LiveListHeader(
                 modifier = Modifier
                     .size(AppSpacingTokens.TripleExtraLarge)
                     .then(areas.modifier)
+                    .then(topActionGlassModifier)
                     .semantics { contentDescription = allAreasDesc }
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1246,6 +1524,44 @@ private fun LiveListHeader(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LiveHeaderSearchPill(
+    onClick: () -> Unit,
+    shape: androidx.compose.ui.graphics.Shape,
+    height: androidx.compose.ui.unit.Dp,
+    inputHorizontalPadding: androidx.compose.ui.unit.Dp,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    palette: LiveChromePalette,
+) {
+    AppSurface(
+        onClick = onClick,
+        color = containerColor,
+        shape = shape,
+        modifier = modifier.height(height),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = inputHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = palette.secondaryText,
+            )
+            Spacer(Modifier.width(AppSpacingTokens.Medium))
+            AppText(
+                text = stringResource(R.string.sm_live_search_hint),
+                color = palette.secondaryText,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -1399,6 +1715,8 @@ private fun LiveAreaHomeChipRow(
     onAreaListClick: () -> Unit,
     onMatchClick: () -> Unit,
     matchTarget: BiliPaiNavKey.Web?,
+    liquidGlassEnabled: Boolean = true,
+    miuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop? = null,
 ) = NavigationControlMotionGroup {
     val recommendLabel = stringResource(R.string.sm_live_tab_recommend)
     val categoryOptions = remember(areaEntries, recommendLabel) {
@@ -1417,7 +1735,6 @@ private fun LiveAreaHomeChipRow(
     val selectedCategory = selectedAreaIndex
     val allAreas = rememberSystemWindowNavigationControl(BiliPaiNavKey.LiveArea, CircleShape, onAreaListClick)
     val matches = rememberSystemWindowNavigationControl(matchTarget, CircleShape, onMatchClick)
-    val liquidGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1436,6 +1753,8 @@ private fun LiveAreaHomeChipRow(
                 // 标签集合异步更新时仍平滑调整槽宽，关闭玻璃后沿用原生标签布局。
                 liquidGlassAdaptIndicatorToLabel = true,
                 liquidGlassAnimateLabelWidthChanges = true,
+                liquidGlassEnabledOverride = liquidGlassEnabled,
+                miuixBackdrop = miuixBackdrop,
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 8.dp),
@@ -1497,6 +1816,8 @@ internal fun LiveSortTagChipRow(
     tags: List<com.android.purebilibili.data.model.response.LiveSecondSortTag>,
     selectedSortType: String?,
     onSortTagSelected: (String?) -> Unit,
+    liquidGlassEnabled: Boolean = true,
+    miuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop? = null,
 ) {
     if (tags.isEmpty()) return
     val options = remember(tags) {
@@ -1510,12 +1831,13 @@ internal fun LiveSortTagChipRow(
     val selectedValue = selectedSortType
         ?.takeIf { selected -> options.any { it.value == selected } }
         ?: options.first().value
-    val liquidGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
     if (liquidGlassEnabled) {
         AppThemeAdaptiveTabRow(
             // 排序标签与分类共用玻璃动态宽度策略，原生分支保留自身布局。
             liquidGlassAdaptIndicatorToLabel = true,
             liquidGlassAnimateLabelWidthChanges = true,
+            liquidGlassEnabledOverride = liquidGlassEnabled,
+            miuixBackdrop = miuixBackdrop,
             role = com.android.purebilibili.core.ui.components.AppTabRowRole.FILTER,
             centerContent = false,
             options = options,

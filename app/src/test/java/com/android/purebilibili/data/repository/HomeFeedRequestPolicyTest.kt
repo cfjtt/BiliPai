@@ -3,7 +3,10 @@ package com.android.purebilibili.data.repository
 import com.android.purebilibili.core.network.AppSignUtils
 import com.android.purebilibili.core.store.HomeFeedCardStyle
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.data.model.response.LiveAppAreaItem
+import com.android.purebilibili.data.model.response.LiveAppAreaParent
 import com.android.purebilibili.data.model.response.VideoItem
+import com.android.purebilibili.data.model.response.toLiveAreaParent
 import kotlinx.coroutines.CancellationException
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -21,7 +24,7 @@ class HomeFeedRequestPolicyTest {
         assertEquals(AppSignUtils.TV_APP_KEY, initial["appkey"])
         assertEquals("android", initial["mobi_app"])
         assertEquals("android", initial["device"])
-        assertEquals("8130300", initial["build"])
+        assertEquals("8430300", initial["build"])
         assertEquals("test-token", initial["access_key"])
         assertEquals("true", initial["pull"])
         assertEquals("false", next["pull"])
@@ -33,6 +36,50 @@ class HomeFeedRequestPolicyTest {
         assertEquals("5", initial["flush"])
         assertEquals("8", next["flush"])
         assertEquals("124", next["ts"])
+        // 官方 Android 客户端推荐参数
+        assertEquals("android", initial["platform"])
+        assertEquals("zh-Hans_CN", initial["c_locale"])
+        assertEquals("zh-Hans_CN", initial["s_locale"])
+        assertEquals("master", initial["channel"])
+        assertEquals("0", initial["login_event"])
+        assertEquals("16848", initial["fnval"])
+        assertEquals("0", initial["fnver"])
+        assertEquals("0", initial["force_host"])
+        assertEquals("1", initial["fourk"])
+        assertEquals("1", initial["old_pegasus"])
+        assertEquals("32", initial["qn"])
+        assertEquals("1", initial["qn_policy"])
+        assertEquals("1", initial["player_net"])
+        assertEquals("1", initial["auto_refresh_state"])
+        assertEquals("1", initial["inline_sound"])
+        assertEquals("2", initial["inline_sound_cold_state"])
+        assertEquals("0", initial["guidance"])
+        assertEquals("0", initial["https_url_req"])
+        assertEquals("123", initial["column_timestamp"])
+        assertNull(initial["window_size_type"])
+        assertNull(initial["raw_window_size_type"])
+    }
+
+    @Test
+    fun anonymousOfficialAndroidParamsMatchOfficialAppWithoutAccessKey() {
+        val params = buildSignedHomeAnonymousFeedParams(
+            idx = 0,
+            columns = 1,
+            flush = HOME_FEED_FLUSH_PULL_DOWN,
+            timestampSec = 123L,
+        )
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, params["appkey"])
+        assertNull(params["access_key"])
+        assertEquals("android", params["mobi_app"])
+        assertEquals("android", params["platform"])
+        assertEquals("android", params["device"])
+        assertEquals("8430300", params["build"])
+        assertEquals("1", params["login_event"])
+        assertEquals("6", params["flush"])
+        assertEquals("true", params["pull"])
+        assertEquals("1", params["column"])
+        assertEquals("123", params["column_timestamp"])
+        assertEquals(AppSignUtils.signForAndroidApi(params - "sign")["sign"], params["sign"])
     }
 
     @Test
@@ -87,6 +134,337 @@ class HomeFeedRequestPolicyTest {
         assertEquals("true", next["pull"])
         assertEquals("test-token", next["access_key"])
         assertNotEquals(initial["sign"], next["sign"])
+    }
+
+    @Test
+    fun hdCredentialFourByThreeUsesOfficialAndroidPhoneParams() {
+        val loggedIn = buildSignedHomeHdCredentialOfficialPhoneFeedParams(
+            idx = 12,
+            accessToken = "test-token",
+            columns = 2,
+            flush = HOME_FEED_FLUSH_PULL_DOWN,
+            timestampSec = 123L,
+        )
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, loggedIn["appkey"])
+        assertEquals("test-token", loggedIn["access_key"])
+        assertEquals("android", loggedIn["mobi_app"])
+        assertEquals("android", loggedIn["device"])
+        assertEquals("android", loggedIn["platform"])
+        assertEquals("8430300", loggedIn["build"])
+        assertEquals("16848", loggedIn["fnval"])
+        assertEquals("zh-Hans_CN", loggedIn["c_locale"])
+        assertEquals("1", loggedIn["old_pegasus"])
+        assertEquals("2", loggedIn["column"])
+        assertEquals("6", loggedIn["flush"])
+        assertEquals("12", loggedIn["idx"])
+        assertEquals("0", loggedIn["login_event"])
+        assertEquals("true", loggedIn["pull"])
+        assertNotNull(loggedIn["sign"])
+
+        val anonymous = buildSignedHomeHdCredentialOfficialPhoneFeedParams(
+            idx = 0,
+            accessToken = null,
+            columns = 2,
+            timestampSec = 123L,
+        )
+        assertNull(anonymous["access_key"])
+        assertEquals("1", anonymous["login_event"])
+        assertEquals("2", anonymous["column"])
+        assertEquals("android", anonymous["mobi_app"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, anonymous["appkey"])
+    }
+
+    @Test
+    fun officialPopularParamsMatchAndroidAppAndCredentialPlatform() {
+        val hd = buildOfficialPopularParams(
+            page = 2,
+            pageSize = 30,
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD,
+            timestampSec = 123L,
+        )
+        assertEquals("2", hd["pn"])
+        assertEquals("30", hd["ps"])
+        assertEquals("android", hd["mobi_app"])
+        assertEquals("android", hd["device"])
+        assertEquals("android", hd["platform"])
+        assertEquals("8430300", hd["build"])
+        assertEquals("zh-Hans_CN", hd["c_locale"])
+        assertEquals("zh-Hans_CN", hd["s_locale"])
+        assertEquals("16848", hd["fnval"])
+        assertEquals("0", hd["login_event"])
+        assertEquals("123", hd["ts"])
+        assertEquals("test-token", hd["access_key"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, hd["appkey"])
+        assertEquals(AppSignUtils.signForAndroidHdApi(hd - "sign")["sign"], hd["sign"])
+
+        val anonymous = buildOfficialPopularParams(
+            page = 1,
+            pageSize = 30,
+            accessToken = null,
+            platform = null,
+            timestampSec = 123L,
+        )
+        assertNull(anonymous["access_key"])
+        assertEquals("1", anonymous["login_event"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, anonymous["appkey"])
+        assertEquals(AppSignUtils.signForAndroidApi(anonymous - "sign")["sign"], anonymous["sign"])
+    }
+
+    @Test
+    fun officialPreciousParamsMatchAndroidAppAndCredentialPlatform() {
+        val hd = buildOfficialPreciousParams(
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD,
+            timestampSec = 123L,
+        )
+        assertEquals("1", hd["page"])
+        assertEquals("100", hd["page_size"])
+        assertEquals("android", hd["mobi_app"])
+        assertEquals("android", hd["device"])
+        assertEquals("android", hd["platform"])
+        assertEquals("8430300", hd["build"])
+        assertEquals("16848", hd["fnval"])
+        assertEquals("0", hd["login_event"])
+        assertEquals("123", hd["ts"])
+        assertEquals("test-token", hd["access_key"])
+        assertEquals(officialAndroidAppDeviceName(), hd["device_name"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, hd["appkey"])
+        assertEquals(AppSignUtils.signForAndroidHdApi(hd - "sign")["sign"], hd["sign"])
+
+        val tv = buildOfficialPreciousParams(
+            accessToken = "tv-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_TV,
+            timestampSec = 124L,
+        )
+        assertEquals(AppSignUtils.TV_APP_KEY, tv["appkey"])
+        assertEquals(AppSignUtils.signForTvLogin(tv - "sign")["sign"], tv["sign"])
+
+        val anonymous = buildOfficialPreciousParams(
+            accessToken = null,
+            platform = null,
+            timestampSec = 125L,
+        )
+        assertNull(anonymous["access_key"])
+        assertEquals("1", anonymous["login_event"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, anonymous["appkey"])
+        assertEquals(AppSignUtils.signForAndroidApi(anonymous - "sign")["sign"], anonymous["sign"])
+    }
+
+    @Test
+    fun officialDynamicFeedParamsUseAppPlatformAndSignByCredential() {
+        val hd = buildOfficialDynamicFeedParams(
+            type = "video",
+            offset = "123456",
+            updateBaseline = "654321",
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD,
+            timestampSec = 123L,
+        )
+        assertEquals("video", hd["type"])
+        assertEquals("123456", hd["offset"])
+        assertEquals("654321", hd["update_baseline"])
+        assertEquals("android", hd["mobi_app"])
+        assertEquals("android", hd["platform"])
+        assertEquals("8430300", hd["build"])
+        assertEquals("test-token", hd["access_key"])
+        assertEquals(officialAndroidAppDeviceName(), hd["device_name"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, hd["appkey"])
+        assertEquals(AppSignUtils.signForAndroidHdApi(hd - "sign")["sign"], hd["sign"])
+        assertEquals(
+            com.android.purebilibili.core.network.DYNAMIC_FEED_FEATURES,
+            hd["features"],
+        )
+
+        val firstPage = buildOfficialDynamicFeedParams(
+            type = "all",
+            offset = "",
+            updateBaseline = "",
+            accessToken = null,
+            platform = null,
+            timestampSec = 124L,
+        )
+        assertNull(firstPage["offset"])
+        assertNull(firstPage["update_baseline"])
+        assertNull(firstPage["access_key"])
+        assertEquals("1", firstPage["login_event"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, firstPage["appkey"])
+        assertEquals(AppSignUtils.signForAndroidApi(firstPage - "sign")["sign"], firstPage["sign"])
+    }
+
+    @Test
+    fun officialLiveAreaListParamsUseAppPlatformAndEncodedSign() {
+        val hd = buildOfficialLiveAreaListParams(
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD,
+            timestampSec = 123L,
+        )
+        assertEquals("appkey", hd["actionKey"])
+        assertEquals("8430300", hd["build"])
+        assertEquals("8.43.0", hd["version"])
+        assertEquals("zh_CN", hd["c_locale"])
+        assertEquals("zh_CN", hd["s_locale"])
+        assertEquals("master", hd["channel"])
+        assertEquals("android", hd["device"])
+        assertEquals("android", hd["mobi_app"])
+        assertEquals("android", hd["platform"])
+        assertEquals("0", hd["disable_rcmd"])
+        assertEquals(officialAndroidAppDeviceName(), hd["device_name"])
+        assertEquals("123", hd["ts"])
+        assertEquals("test-token", hd["access_key"])
+        assertEquals(OFFICIAL_LIVE_STATISTICS, hd["statistics"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, hd["appkey"])
+        assertEquals(AppSignUtils.signForAndroidHdLogin(hd - "sign")["sign"], hd["sign"])
+
+        val android = buildOfficialLiveAreaListParams(
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID,
+            timestampSec = 124L,
+        )
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, android["appkey"])
+        assertEquals(AppSignUtils.signForAndroidEncodedApi(android - "sign")["sign"], android["sign"])
+
+        val tv = buildOfficialLiveAreaListParams(
+            accessToken = "tv-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_TV,
+            timestampSec = 125L,
+        )
+        assertEquals(AppSignUtils.TV_APP_KEY, tv["appkey"])
+        assertEquals(AppSignUtils.signForTvApi(tv - "sign")["sign"], tv["sign"])
+
+        val anonymous = buildOfficialLiveAreaListParams(
+            accessToken = null,
+            platform = null,
+            timestampSec = 126L,
+        )
+        assertNull(anonymous["access_key"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, anonymous["appkey"])
+        assertEquals(AppSignUtils.signForAndroidEncodedApi(anonymous - "sign")["sign"], anonymous["sign"])
+    }
+
+    @Test
+    fun officialLiveFollowingParamsMatchAppAndKeepWebPagingFields() {
+        val params = buildOfficialLiveFollowingParams(
+            page = 3,
+            pageSize = 9,
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID,
+            timestampSec = 123L,
+        )
+        assertEquals("3", params["page"])
+        assertEquals("9", params["page_size"])
+        assertEquals("1", params["ignoreRecord"])
+        assertEquals("true", params["hit_ab"])
+        assertEquals("appkey", params["actionKey"])
+        assertEquals("8430300", params["build"])
+        assertEquals("8.43.0", params["version"])
+        assertEquals("android", params["mobi_app"])
+        assertEquals("android", params["platform"])
+        assertEquals("android", params["device"])
+        assertEquals(officialAndroidAppDeviceName(), params["device_name"])
+        assertEquals("test-token", params["access_key"])
+        assertEquals("123", params["ts"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, params["appkey"])
+        assertEquals(AppSignUtils.signForAndroidEncodedApi(params - "sign")["sign"], params["sign"])
+    }
+
+    @Test
+    fun officialLiveSecondListParamsMatchAppAndAreaFields() {
+        val params = buildOfficialLiveSecondListParams(
+            page = 2,
+            parentAreaId = 1,
+            areaId = 145,
+            pageSize = 30,
+            sortType = "online",
+            accessToken = "test-token",
+            platform = TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID_HD,
+            timestampSec = 123L,
+        )
+        assertEquals("2", params["page"])
+        assertEquals("30", params["page_size"])
+        assertEquals("1", params["parent_area_id"])
+        assertEquals("145", params["area_id"])
+        assertEquals("online", params["sort_type"])
+        assertEquals("0", params["module_select"])
+        assertEquals("0", params["qn"])
+        assertEquals("1", params["tag_version"])
+        assertEquals("912", params["fnval"])
+        assertEquals("android", params["mobi_app"])
+        assertEquals("android", params["platform"])
+        assertEquals("android", params["device"])
+        assertEquals(officialAndroidAppDeviceName(), params["device_name"])
+        assertEquals("test-token", params["access_key"])
+        assertEquals("123", params["ts"])
+        assertEquals(OFFICIAL_LIVE_STATISTICS, params["statistics"])
+        assertEquals(AppSignUtils.ANDROID_HD_APP_KEY, params["appkey"])
+        assertEquals(AppSignUtils.signForAndroidHdLogin(params - "sign")["sign"], params["sign"])
+
+        val withoutSort = buildOfficialLiveSecondListParams(
+            page = 1,
+            parentAreaId = 0,
+            areaId = 0,
+            sortType = null,
+            accessToken = null,
+            platform = null,
+            timestampSec = 124L,
+        )
+        assertNull(withoutSort["sort_type"])
+        assertNull(withoutSort["access_key"])
+        assertEquals(AppSignUtils.ANDROID_APP_KEY, withoutSort["appkey"])
+        assertEquals(AppSignUtils.signForAndroidEncodedApi(withoutSort - "sign")["sign"], withoutSort["sign"])
+    }
+
+    @Test
+    fun officialLiveAreaListResponseMapsToWebAreaModel() {
+        val parent = LiveAppAreaParent(
+            id = 1,
+            name = "娱乐",
+            areaList = listOf(
+                LiveAppAreaItem(
+                    id = 0,
+                    name = "全部娱乐",
+                    pic = "pic0",
+                    parentId = 1,
+                    parentName = "娱乐",
+                    areaType = 1,
+                ),
+                LiveAppAreaItem(
+                    id = 145,
+                    name = "颜值",
+                    pic = "pic145",
+                    parentId = 1,
+                    parentName = "娱乐",
+                    areaType = 2,
+                    hotStatus = 3,
+                ),
+            ),
+        ).toLiveAreaParent()
+        assertEquals(1, parent.id)
+        assertEquals("娱乐", parent.name)
+        assertEquals(listOf("0", "145"), parent.list.orEmpty().map { it.id })
+        assertEquals(listOf("1", "1"), parent.list.orEmpty().map { it.parent_id })
+        assertEquals("全部娱乐", parent.list.orEmpty().first().name)
+        assertEquals(3, parent.list.orEmpty().last().hot_status)
+
+        val tabs = LiveAppAreaItem(
+            id = 145,
+            name = "颜值",
+            pic = "pic145",
+            parentId = 1,
+            parentName = "娱乐",
+        ).toLiveAreaNavigationTab(parentAreaId = 1)
+        assertEquals(145, tabs.id)
+        assertEquals(1, tabs.parentId)
+        assertEquals("娱乐", tabs.parentName)
+        assertEquals("颜值", tabs.name)
+        assertEquals("pic145", tabs.pic)
+    }
+
+    @Test
+    fun fourByThreeSelectsOfficialPhoneDoubleColumnCovers() {
+        assertEquals(2, mobileFeedCoverColumn(HomeFeedCardStyle.OFFICIAL))
+        assertEquals(1, mobileFeedCoverColumn(HomeFeedCardStyle.CURRENT))
+        assertEquals(1, mobileFeedCoverColumn(HomeFeedCardStyle.BILIPAI))
     }
 
     @Test

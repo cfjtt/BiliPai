@@ -122,11 +122,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.graphics.Outline
 import android.view.LayoutInflater
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.media.AudioManager
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -6023,6 +6025,9 @@ internal fun VideoPlayerNativeOutput(
     var playerViewRef by playerViewState
     var hasCurrentOutputFrame by hasCurrentOutputFrameState
     var outputHandoffFrame by outputHandoffFrameState
+    val videoCornerRadiusPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp().toPx()
+    }
     AndroidView(
         factory = { ctx ->
             hasCurrentOutputFrame = false
@@ -6047,6 +6052,12 @@ internal fun VideoPlayerNativeOutput(
             // 在绑定可能立刻派发首帧的小窗播放器前，先注册持久监听。
             playerState.attachPlayerListeners()
             playerViewRef = playerView
+            // 播放中的视频画面始终保留与首页封面一致的圆角（含竖屏/横屏全屏）。
+            val roundedVideoCorners = true
+            applyRoundedVideoOutline(playerView, roundedVideoCorners, videoCornerRadiusPx)
+            (playerView.videoSurfaceView as? View)?.let { surfaceView ->
+                applyRoundedVideoOutline(surfaceView, roundedVideoCorners, videoCornerRadiusPx)
+            }
             if (isPortraitFullscreen) hasCurrentOutputFrame = false
             playerView.player = if (shouldBindDirectPlayerView) playerState.player else null
             playerView.setKeepContentOnPlayerReset(
@@ -7267,4 +7278,30 @@ private fun rememberVideoPlayerHapticsAndDrawerState(
         endDrawerReservedWidthProvider = endDrawerReservedWidthProvider,
         landscapeCommentReservedWidthDp = landscapeCommentReservedWidthDp,
     )
+}
+
+/** 给播放器 View / SurfaceView 设置圆角轮廓，使 SurfaceView 输出也能被圆角裁切。 */
+private fun applyRoundedVideoOutline(
+    view: View,
+    enabled: Boolean,
+    radiusPx: Float,
+) {
+    if (!enabled) {
+        view.clipToOutline = false
+        return
+    }
+    val provider = view.outlineProvider
+    if (provider is RoundedVideoOutlineProvider) {
+        provider.radiusPx = radiusPx
+        view.invalidateOutline()
+    } else {
+        view.outlineProvider = RoundedVideoOutlineProvider(radiusPx)
+    }
+    view.clipToOutline = true
+}
+
+private class RoundedVideoOutlineProvider(var radiusPx: Float) : ViewOutlineProvider() {
+    override fun getOutline(view: View, outline: Outline) {
+        outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+    }
 }

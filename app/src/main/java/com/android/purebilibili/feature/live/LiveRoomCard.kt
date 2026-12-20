@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -92,8 +93,13 @@ internal fun LiveRoomCard(
     searchResult: Boolean = false,
 ) {
     val topChromePolicy = rememberAppTopChromePolicy()
-    val visualSpec = androidx.compose.runtime.remember(topChromePolicy.tabPresentation) { resolveLiveVisualSpec(topChromePolicy.tabPresentation) }
+    val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val visualSpec = androidx.compose.runtime.remember(topChromePolicy.tabPresentation, liveCoverAspectRatio) {
+        resolveLiveVisualSpec(topChromePolicy.tabPresentation, liveCoverAspectRatio)
+    }
     val metrics = visualSpec.homeMetrics
+    val cardCornerRadius = AppShapes.mediaCardCornerDp()
+    val cardShape = AppShapes.customContainer(cardCornerRadius)
     val sharedTransitionScope = LocalSharedTransitionScope.current
     val animatedVisibilityScope = LocalAnimatedVisibilityScope.current
     val cardColor = AppSurfaceTokens.cardContainer()
@@ -110,7 +116,7 @@ internal fun LiveRoomCard(
         title = model.title,
         hostName = model.hostName,
         color = cardColor,
-        cornerRadius = metrics.cardRadiusDp.dp,
+        cornerRadius = cardCornerRadius,
         onClick = onClick,
         enabled = enableSharedCoverTransition,
     )
@@ -136,7 +142,7 @@ internal fun LiveRoomCard(
             )
     ) {
     AppSurface(
-        shape = RoundedCornerShape(metrics.cardRadiusDp.dp),
+        shape = cardShape,
         color = if (wallpaperVisible) Color.Transparent else cardColor,
         border = null,
         tonalElevation = AppSpacingTokens.None,
@@ -144,8 +150,15 @@ internal fun LiveRoomCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
+            // 按卡片自身比例（跟随设置：16:9 / 4:3 / 16:10）请求并居中裁切铺满。
+            val liveCoverRequestUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                model.coverUrl,
+                liveCoverAspectRatio,
+                widthFraction = 0.5f,
+            )
             LiveRoomCover(
                 modifier = Modifier.fillMaxWidth(),
+                aspectRatio = liveCoverAspectRatio,
                 sharedElementModifier = if (
                     enableSharedCoverTransition &&
                     !containerTransition.enabled &&
@@ -164,12 +177,13 @@ internal fun LiveRoomCard(
                     Modifier
                 },
             ) {
-                PageAwareAsyncImage(
-                    dimInDarkTheme = true,
-                    model = model.coverUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                val liveCoverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(liveCoverAspectRatio)
+                val liveCoverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(liveCoverAspectRatio)
+                com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
+                    model = liveCoverRequestUrl,
+                    contentScale = liveCoverContentScale,
                     modifier = Modifier.fillMaxSize(),
+                    backdrop = liveCoverBackdrop,
                 )
                 Box(
                     modifier = Modifier
@@ -277,10 +291,16 @@ internal fun LiveRoomCard(
 internal fun LiveRoomCover(
     modifier: Modifier = Modifier,
     sharedElementModifier: Modifier = Modifier,
+    aspectRatio: Float = LIVE_ROOM_COVER_ASPECT_RATIO,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // 封面四个角统一圆角，避免底边贴到卡片信息区后变成直角。
+    val coverShape = AppShapes.customContainer(AppShapes.mediaCardCornerDp())
     Box(
-        modifier = modifier.aspectRatio(LIVE_ROOM_COVER_ASPECT_RATIO).then(sharedElementModifier),
+        modifier = modifier
+            .aspectRatio(aspectRatio)
+            .clip(coverShape)
+            .then(sharedElementModifier),
         content = content,
     )
 }

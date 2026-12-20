@@ -167,6 +167,17 @@ object AppShapes {
         liquidGlassEnabled = LocalAppThemeConfig.current.liquidGlassEnabled,
     )
 
+    /**
+     * 全站媒体卡片/封面统一圆角：与首页封面图片一致（ContainerLevel.Card 经当前主题缩放；
+     * MD3 10.8dp、MIUIX 16dp）。播放器画面、直播卡片、动态卡片、相关推荐等都复用该半径。
+     */
+    @Composable
+    fun mediaCardCornerDp(): Dp = containerCornerDp(ContainerLevel.Card)
+
+    /** 与 [mediaCardCornerDp] 对应的形状（MIUIX 非玻璃为连续曲率）。 */
+    @Composable
+    fun mediaCardShape(): Shape = customContainer(mediaCardCornerDp())
+
     /** 显式覆盖半径时按当前材质返回连续曲率或圆角形状。 */
     @Composable
     fun customContainer(radius: Dp): Shape =

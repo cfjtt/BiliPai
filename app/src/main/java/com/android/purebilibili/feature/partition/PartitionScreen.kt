@@ -2002,9 +2002,12 @@ internal fun PartitionSeasonRankCard(
         },
         coverContent = {
             com.android.purebilibili.core.ui.components.PageAwareAsyncImage(
-                model = video.pic,
+                model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                    video.pic,
+                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+                ),
                 contentDescription = video.title,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
         },

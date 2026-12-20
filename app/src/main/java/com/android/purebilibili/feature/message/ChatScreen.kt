@@ -1405,7 +1405,7 @@ private fun MessageLargeVideoCard(
     onLongPress: (() -> Unit)? = null,
 ) {
     val cardShape = AppShapes.container(ContainerLevel.ProminentCard)
-    val cardCorner = AppShapes.containerCornerDp(ContainerLevel.ProminentCard)
+    val cardCorner = AppShapes.mediaCardCornerDp()
     val contentTypography = feedContentTypography(FeedTitleHierarchy.Standard)
     val glassContentColors = rememberMessageGlassContentColors(
         defaultOnSurface = AppContentColors.primaryText(),
@@ -1480,7 +1480,7 @@ private fun MessageLargeVideoCard(
                 .fillMaxWidth()
                 .aspectRatio(MESSAGE_LARGE_VIDEO_COVER_ASPECT_RATIO)
                 .onPlaced { coverCoordinates.value = it }
-                .clip(AppShapes.topRounded(cardCorner))
+                .clip(AppShapes.customContainer(cardCorner))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (preview.cover.isNotBlank()) {
@@ -1488,7 +1488,7 @@ private fun MessageLargeVideoCard(
                     model = preview.cover,
                     contentDescription = preview.title,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                 )
             }
 
@@ -1600,7 +1600,7 @@ private fun MessageHorizontalVideoCard(
                         model = coverUrl,
                         contentDescription = title,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                 }
             },

@@ -63,7 +63,7 @@ fun BangumiCard(
                 model = FormatUtils.fixImageUrl(item.cover),
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             // 渐变遮罩
@@ -157,7 +157,7 @@ fun BangumiSearchCard(
                 model = FormatUtils.fixImageUrl(item.cover),
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             // 角标
@@ -251,7 +251,7 @@ fun BangumiSearchCardGrid(
                 model = FormatUtils.fixImageUrl(item.cover),
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
 
             Box(

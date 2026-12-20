@@ -171,14 +171,15 @@ private fun DynamicLiveRoomCard(
         ) {
             if (!coverUrl.isNullOrBlank()) {
                 val context = LocalContext.current
-                val request = remember(context, coverUrl) {
-                    val url = if (coverUrl.startsWith("http://")) {
-                        coverUrl.replaceFirst("http://", "https://")
-                    } else {
-                        coverUrl
-                    }
+                val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+                val liveCoverRequestUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
+                    if (coverUrl.startsWith("http://")) coverUrl.replaceFirst("http://", "https://") else coverUrl,
+                    liveCoverAspectRatio,
+                    widthFraction = 0.8f,
+                )
+                val request = remember(context, liveCoverRequestUrl) {
                     ImageRequest.Builder(context)
-                        .data(url)
+                        .data(liveCoverRequestUrl)
                         .httpHeaders(LIVE_CARD_BILIBILI_REFERER_HEADERS)
                         .crossfade(true)
                         .build()
@@ -186,14 +187,17 @@ private fun DynamicLiveRoomCard(
                 LiveRoomCover(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(AppShapes.container(ContainerLevel.Chip))
+                        .clip(AppShapes.customContainer(AppShapes.mediaCardCornerDp()))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
+                    aspectRatio = liveCoverAspectRatio,
                 ) {
-                    PageAwareAsyncImage(
+                    val liveCoverContentScale = com.android.purebilibili.feature.home.homeCoverContentScale(liveCoverAspectRatio)
+                    val liveCoverBackdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(liveCoverAspectRatio)
+                    com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
                         model = request,
-                        contentDescription = null,
+                        contentScale = liveCoverContentScale,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
+                        backdrop = liveCoverBackdrop,
                     )
                     DynamicLiveBadge(
                         modifier = Modifier
