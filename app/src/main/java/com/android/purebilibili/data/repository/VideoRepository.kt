@@ -426,6 +426,24 @@ object VideoRepository {
     }
 
     /**
+     * 首页预加载路径不在关键路径上等待设备激活：
+     * 之前每次冷启动都会先串行 await 一次 `ExClimbWuzhi` 网络请求再发推荐请求，
+     * 首刷 `consumeOrAwait` 又会 join 等待预加载完成，白白多出一个网络往返。
+     * 这里改为后台触发激活，推荐请求立即发出；激活失败不影响推荐结果。
+     */
+    private fun triggerPlaybackBuvidActivationAsync() {
+        AppScope.ioScope.launch {
+            try {
+                ensurePlaybackBuvid()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // 激活仅用于风控标记，失败时保持既有容错：不阻塞首屏、不影响推荐请求。
+            }
+        }
+    }
+
+    /**
      * 公开的 buvid3 初始化函数 - 供其他 Repository 调用
      */
     suspend fun ensureBuvid3() {
@@ -841,7 +859,7 @@ object VideoRepository {
                     }
                     HomeFeedSource.MOBILE -> {
                         val mobileIndex = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex
-                        if (preloading) ensurePlaybackBuvid()
+                        if (preloading) triggerPlaybackBuvidActivationAsync()
                         val mobileResult = fetchMobileFeed(
                             idx = sourceIdx,
                             flush = flush,
@@ -881,8 +899,8 @@ object VideoRepository {
                     HomeFeedSource.WEB -> fetchWebFeed(sourceIdx, refreshCount)
                     HomeFeedSource.DESKTOP -> fetchDesktopFeed(sourceIdx)
                     HomeFeedSource.MOBILE -> {
-                        // 设备标识只阻塞移动端，不能拖住同时请求的网页与桌面端。
-                        if (preloading) ensurePlaybackBuvid()
+                        // 设备激活改为后台触发，不能拖住推荐流请求（网页与桌面端同样并行）。
+                        if (preloading) triggerPlaybackBuvidActivationAsync()
                         fetchMobileFeed(
                             idx = sourceIdx,
                             flush = flush,

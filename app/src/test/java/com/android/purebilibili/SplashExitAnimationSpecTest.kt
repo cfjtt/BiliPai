@@ -9,9 +9,9 @@ class SplashExitAnimationSpecTest {
     @Test
     fun usesExpectedTimingAndGeometry() {
         assertEquals(180L, splashSystemFadeDurationMs())
-        assertEquals(800L, splashBrandIntroDurationMs())
-        assertEquals(320L, splashBrandDwellDurationMs())
-        assertEquals(560L, splashBrandExitDurationMs())
+        assertEquals(600L, splashBrandIntroDurationMs())
+        assertEquals(120L, splashBrandDwellDurationMs())
+        assertEquals(420L, splashBrandExitDurationMs())
         assertEquals(180L, splashExitDurationMs())
         assertEquals(600L, splashContentRevealDurationMs())
         assertEquals(splashExitDurationMs() + 500L, splashExitWaitTimeoutMs())
@@ -27,8 +27,8 @@ class SplashExitAnimationSpecTest {
         assertEquals(7, SPLASH_WAVE_LETTER_COUNT)
         assertEquals("bilipai", SPLASH_WAVE_TEXT)
         assertEquals(4, SPLASH_WAVE_PINK_START_INDEX)
-        assertEquals(52f, SPLASH_WAVE_LETTER_STAGGER_MS, 0.001f)
-        assertEquals(430f, SPLASH_WAVE_LETTER_DURATION_MS, 0.001f)
+        assertEquals(40f, SPLASH_WAVE_LETTER_STAGGER_MS, 0.001f)
+        assertEquals(360f, SPLASH_WAVE_LETTER_DURATION_MS, 0.001f)
         assertEquals(20f, SPLASH_WAVE_LETTER_DROP_DP, 0.001f)
         assertEquals(-15f, SPLASH_WAVE_LETTER_RISE_DP, 0.001f)
         assertEquals(3f, SPLASH_WAVE_LETTER_OVERSHOOT_DP, 0.001f)
@@ -40,11 +40,11 @@ class SplashExitAnimationSpecTest {
 
     @Test
     fun lettersJumpInSequenceAndSettleBackToRest() {
-        // 依次起跳：第 0 个字母从 0ms 起跳，后面的字母按 52ms 延迟
+        // 依次起跳：第 0 个字母从 0ms 起跳，后面的字母按 40ms 延迟
         assertEquals(0f, splashWaveLetterProgress(0f, 0), 0.001f)
         assertEquals(1f, splashWaveLetterProgress(1f, 0), 0.001f)
         assertEquals(0f, splashWaveLetterProgress(0f, 1), 0.001f)
-        val firstStart = 52f / splashBrandIntroDurationMs()
+        val firstStart = SPLASH_WAVE_LETTER_STAGGER_MS / splashBrandIntroDurationMs()
         assertTrue(splashWaveLetterProgress(firstStart - 0.01f, 1) == 0f)
         assertTrue(splashWaveLetterProgress(firstStart + 0.01f, 1) > 0f)
         for (index in 0 until SPLASH_WAVE_LETTER_COUNT) {
@@ -74,6 +74,19 @@ class SplashExitAnimationSpecTest {
         assertTrue(fall.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
         val settle = (72..100).map { splashWaveLetterOffsetDp(it / 100f) }
         assertTrue(settle.zipWithNext().all { (previous, next) -> next <= previous + 0.0001f })
+    }
+
+    @Test
+    fun contentFadesInBeforeWaveAndEqualizerBounce() {
+        // 内容整体淡入：前 150ms 从透明到不透明，随后保持 1（退场由整层 splashExitAlpha 淡出）。
+        assertEquals(150L, splashBrandContentFadeInDurationMs())
+        assertEquals(0f, splashBrandContentAlpha(0f), 0.001f)
+        assertEquals(1f, splashBrandContentAlpha(150f / splashBrandIntroDurationMs()), 0.001f)
+        assertEquals(1f, splashBrandContentAlpha(1f), 0.001f)
+        val alphas = (0..100).map { splashBrandContentAlpha(it / 100f) }
+        assertTrue(alphas.all { it in 0f..1.0001f })
+        assertTrue(alphas.zipWithNext().all { (previous, next) -> next >= previous - 0.0001f })
+        assertTrue(splashBrandContentAlpha(0.125f) > 0.5f)
     }
 
     @Test

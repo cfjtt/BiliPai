@@ -179,9 +179,9 @@ class SplashHomeReadyPolicyTest {
 
     @Test
     fun homeSettleWindowAndTimeoutAreBounded() {
-        assertEquals(240L, splashHomeSettleStableMs())
-        assertEquals(1_600L, splashHomeSettleTimeoutMs())
-        assertTrue(splashHomeSettleStableMs() in 120L..500L)
-        assertTrue(splashHomeSettleTimeoutMs() in 800L..3_000L)
+        assertEquals(120L, splashHomeSettleStableMs())
+        assertEquals(500L, splashHomeSettleTimeoutMs())
+        assertTrue(splashHomeSettleStableMs() in 100L..500L)
+        assertTrue(splashHomeSettleTimeoutMs() in 300L..1_200L)
     }
 }

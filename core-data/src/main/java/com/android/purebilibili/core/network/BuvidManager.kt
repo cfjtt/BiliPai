@@ -2,6 +2,7 @@ package com.android.purebilibili.core.network
 
 import com.android.purebilibili.core.store.StoredAccountSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -9,12 +10,40 @@ import kotlinx.coroutines.sync.withLock
 object BuvidManager {
     private val mutex = Mutex()
     private val activatedSessions = mutableSetOf<String>()
+    private val inFlight = mutableMapOf<String, CompletableDeferred<Unit>>()
 
-    suspend fun ensureBuvid3(account: StoredAccountSession? = null): Unit = mutex.withLock {
+    suspend fun ensureBuvid3(account: StoredAccountSession? = null) {
         val session = account?.let(AccountCookieSession::from) ?: AccountCookieSession.main()
         val cookies = AccountCookieStore.read(NetworkModule.appContext, session)
         val key = session.storageKey + ":" + cookies["buvid3"].orEmpty()
-        if (!activatedSessions.add(key)) return@withLock
+
+        // 锁内只做登记/取进行中的任务，网络请求放在锁外：
+        // 否则后台预加载触发的设备激活会持锁阻塞评论、排行等后续请求。
+        var alreadyActivated = false
+        var pending: CompletableDeferred<Unit>? = null
+        var isOwner = false
+        mutex.withLock {
+            if (key in activatedSessions) {
+                alreadyActivated = true
+            } else {
+                val existing = inFlight[key]
+                if (existing != null) {
+                    pending = existing
+                } else {
+                    val deferred = CompletableDeferred<Unit>()
+                    inFlight[key] = deferred
+                    pending = deferred
+                    isOwner = true
+                }
+            }
+        }
+        if (alreadyActivated) return
+        val waiter = pending ?: return
+        if (!isOwner) {
+            waiter.await()
+            return
+        }
+
         val api = if (account != null) NetworkModule.playbackApi() else NetworkModule.api
         try {
             val random = kotlin.random.Random
@@ -30,11 +59,23 @@ object BuvidManager {
                 })
             }.toString()
             api.activateSessionBuvid(mapOf("payload" to payload))
+            mutex.withLock {
+                activatedSessions.add(key)
+                inFlight.remove(key)
+            }
+            waiter.complete(Unit)
         } catch (cancelled: CancellationException) {
-            activatedSessions.remove(key)
+            mutex.withLock { inFlight.remove(key) }
+            waiter.complete(Unit)
             throw cancelled
         } catch (error: Exception) {
             CoreDataLog.w("BuvidManager", "Device activation failed: ${error.message}")
+            // 与既有行为一致：激活失败也记入已处理，避免同一会话反复重试。
+            mutex.withLock {
+                activatedSessions.add(key)
+                inFlight.remove(key)
+            }
+            waiter.complete(Unit)
         }
     }
 }

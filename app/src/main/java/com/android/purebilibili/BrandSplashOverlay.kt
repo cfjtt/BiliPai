@@ -40,7 +40,7 @@ private const val SPLASH_WAVE_EQUALIZER_TOP_GAP_DP = 14
 /**
  * 冷启动全屏开屏「音浪跳字 · 缩放淡出」(Wave Wordmark Splash)：
  * 纯黑全屏底（浅色模式为纯白），不含任何 App 图标；
- * 小写粗圆体 "bilipai"（bili 白、pai 品牌粉）逐字波浪跳起，下方五根粉白音浪条淡入并持续律动，
+ * 小写粗圆体 "bilipai"（bili 白、pai 品牌粉）整体淡入并逐字波浪跳起，下方五根粉白音浪条淡入并持续律动，
  * 停留片刻后整层轻微放大到 1.06 并淡出（fade-through）露出首页，
  * 首页在下方从 1.04 倍、下移 12dp 轻轻落稳。
  *
@@ -85,6 +85,10 @@ internal fun BrandSplashOverlay(
         // 字标 + 音浪：整体顶部位于屏幕 44% 高度，水平居中。
         Column(
             modifier = Modifier
+                // 内容整体淡入（背景纯色幕布保持不透明，与系统开屏同底色交叉溶解）。
+                .graphicsLayer {
+                    alpha = splashBrandContentAlpha(introProgress.value)
+                }
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val width = constraints.maxWidth

@@ -96,6 +96,7 @@ class SplashExitAnimationPolicyTest {
         assertFalse(overlay.contains("drawWithCache"))
         assertFalse(overlay.contains("Canvas("))
         assertTrue(overlay.contains("graphicsLayer"))
+        assertTrue(overlay.contains("splashBrandContentAlpha("))
         assertTrue(overlay.contains("splashWaveLetterProgress("))
         assertTrue(overlay.contains("splashWaveLetterOffsetDp("))
         assertTrue(overlay.contains("splashEqualizerBarScaleAt("))

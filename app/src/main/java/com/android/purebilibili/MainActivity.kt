@@ -1070,9 +1070,10 @@ class MainActivity : AppCompatActivity() {
         if (runColdStartSplash && userAgreementAcked && !explicitStartupNavigation &&
             launchIntent?.action == Intent.ACTION_MAIN
         ) {
-            // 竖屏流优先时由目标页请求数据。偏好缓存缺失时，等导航确认入口。
+            // 竖屏流优先时由目标页请求数据；仅缓存明确为 true 时跳过预加载，
+            // 缓存缺失（首次启动/恢复备份后）也提前预加载，避免首页首屏数据晚到导致开屏等待更久。
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                if (SettingsManager.getCachedLaunchToPortraitFeedOnStartup(applicationContext) == false) {
+                if (SettingsManager.getCachedLaunchToPortraitFeedOnStartup(applicationContext) != true) {
                     VideoRepository.preloadHomeData(this)
                 }
             }

@@ -8,11 +8,12 @@ import kotlin.math.sin
  *
  * 纯黑全屏（浅色模式为纯白），不含任何 App 图标，用字标与音浪完成一次完整开屏：
  * 1. 系统开屏窗口只做一次极短的整窗淡出（仅 View.alpha），与 Compose 全屏开屏同底色交叉溶解；
- * 2. Compose 全屏开屏层接管：小写粗圆体 "bilipai"（bili 白、pai 品牌粉）逐字波浪跳起，
+ * 2. Compose 全屏开屏层接管：小写粗圆体 "bilipai"（bili 白、pai 品牌粉）整体淡入并逐字波浪跳起，
  *    下方五根粉白音浪条随之淡入并持续律动；
- * 3. 停留 320ms 让字标与音浪落稳；
+ * 3. 停留 120ms 让字标与音浪落稳；
  * 4. 整层以缓入缓出曲线轻微放大到 1.06 并淡出（fade-through），同时首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
- * 5. 入场后等待首页首屏数据落稳（最长 1.6 秒兜底）再退场，全程约 1.7 秒起，首页完全落稳后整层从组合中移除，稳态零开销。
+ * 5. 入场后最多再等首页首屏数据落稳 500ms（超时直接退场，由首页骨架屏/缓存接管），
+ *    全程约 1.1 秒起、最长约 1.6 秒，首页完全落稳后整层从组合中移除，稳态零开销。
  *
  * 性能约束：字母与音浪只改 graphicsLayer 的 alpha / translationY / scaleY，
  * 整层只改 translationY（RenderNode 属性），无渐变重绘、无 RenderEffect 实时模糊、无 3D 或额外图层，
@@ -23,13 +24,13 @@ import kotlin.math.sin
 internal fun splashSystemFadeDurationMs(): Long = 180L
 
 /** 全屏开屏入场（字母波浪跳起 + 音浪律动）时长。 */
-internal fun splashBrandIntroDurationMs(): Long = 800L
+internal fun splashBrandIntroDurationMs(): Long = 600L
 
 /** 入场完成后到开始退场的停留，让字标落稳。 */
-internal fun splashBrandDwellDurationMs(): Long = 320L
+internal fun splashBrandDwellDurationMs(): Long = 120L
 
 /** 全屏开屏退场（整层缩放淡出）时长。 */
-internal fun splashBrandExitDurationMs(): Long = 560L
+internal fun splashBrandExitDurationMs(): Long = 420L
 
 internal fun splashExitDurationMs(): Long = splashSystemFadeDurationMs()
 
@@ -58,9 +59,9 @@ internal const val SPLASH_WAVE_LETTER_COUNT = 7
 internal const val SPLASH_WAVE_TEXT = "bilipai"
 internal const val SPLASH_WAVE_PINK_START_INDEX = 4
 
-/** 字母波浪节奏：每 52ms 依次起跳，单个字母动画 430ms。 */
-internal const val SPLASH_WAVE_LETTER_STAGGER_MS = 52f
-internal const val SPLASH_WAVE_LETTER_DURATION_MS = 430f
+/** 字母波浪节奏：每 40ms 依次起跳，单个字母动画 360ms（6*40+360 = 600ms，正好在入场结束时全部落稳）。 */
+internal const val SPLASH_WAVE_LETTER_STAGGER_MS = 40f
+internal const val SPLASH_WAVE_LETTER_DURATION_MS = 360f
 
 /** 字母波浪位移（dp）：起跳前在下方 20dp，弹到上方 -15dp，回落到 +3dp 过冲，最后落稳到 0。 */
 internal const val SPLASH_WAVE_LETTER_DROP_DP = 20f
@@ -83,7 +84,7 @@ private const val WAVE_RISE_END = 0.42f
 private const val WAVE_FALL_END = 0.72f
 private const val LETTER_FADE_IN_END = 0.16f
 
-/** 某个字母当前的局部进度（0..1）：随入场进度依次延迟 52ms 起跳，单字母持续 430ms。 */
+/** 某个字母当前的局部进度（0..1）：随入场进度依次延迟 40ms 起跳，单字母持续 360ms。 */
 internal fun splashWaveLetterProgress(progress: Float, index: Int): Float {
     val elapsedMs = progress.coerceIn(0f, 1f) * splashBrandIntroDurationMs().toFloat()
     return ((elapsedMs - index * SPLASH_WAVE_LETTER_STAGGER_MS) / SPLASH_WAVE_LETTER_DURATION_MS)
@@ -114,6 +115,21 @@ internal fun splashWaveLetterOffsetDp(letterProgress: Float): Float {
                 (0f - SPLASH_WAVE_LETTER_OVERSHOOT_DP) *
                 easeInOutCubic((p - WAVE_FALL_END) / (1f - WAVE_FALL_END))
     }
+}
+
+/** 开屏内容（字标 + 音浪）整体淡入时长：入场前 150ms 从透明淡入，随后字标逐字跳起、音浪律动。 */
+internal fun splashBrandContentFadeInDurationMs(): Long = 150L
+
+/**
+ * 开屏内容整体淡入透明度：入场前 150ms 从 0 → 1（ease-out cubic），之后保持 1。
+ * 纯色幕布背景保持不透明（与系统开屏同底色交叉溶解），只让字标与音浪淡入，
+ * 避免整层透明淡入时闪出一帧窗口背景。
+ */
+internal fun splashBrandContentAlpha(progress: Float): Float {
+    val elapsedMs = progress.coerceIn(0f, 1f) * splashBrandIntroDurationMs().toFloat()
+    return easeOutCubic(
+        (elapsedMs / splashBrandContentFadeInDurationMs().coerceAtLeast(1L)).coerceIn(0f, 1f)
+    )
 }
 
 /** 入场已进行的毫秒数（用于音浪律动的时间轴）。 */
