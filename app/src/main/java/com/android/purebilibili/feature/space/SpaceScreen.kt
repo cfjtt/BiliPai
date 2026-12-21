@@ -2083,9 +2083,47 @@ private fun SpaceContent(
             (watchLocateEntry != null || watchHistoryRecords.isNotEmpty())
         val showVideoSummary = (!pinContentTabs || state.isSearchMode) &&
             (state.videos.isNotEmpty() || state.totalVideos > 0)
+        // 吸顶时只保留主标签（主页/动态/投稿）：二级栏与数量/排序行改为普通列表项，
+        // 随内容滚出隐藏，回滑到顶部时重新出现。
+        val displayedContributionTabsForSecondary = remember(state.contributionTabs, state.totalAudios) {
+            resolveDisplayedSpaceContributionTabs(
+                tabs = state.contributionTabs,
+                totalAudios = state.totalAudios,
+            )
+        }
+        val secondarySwitchItems = remember(displayedContributionTabsForSecondary) {
+            resolveSpaceSecondarySwitchItems(
+                contributionTabs = displayedContributionTabsForSecondary,
+                hasCheese = false,
+            )
+        }
+        val showPinnedSecondaryRow = pinContentTabs &&
+            shouldShowSpaceSecondarySwitch(selectedMainTab) &&
+            secondarySwitchItems.isNotEmpty()
+        val showPinnedVideoSummary = pinContentTabs && !state.isSearchMode &&
+            selectedMainTab == SpaceMainTab.CONTRIBUTION &&
+            selectedContributionTab.subTab in setOf(SpaceSubTab.VIDEO, SpaceSubTab.CHARGING_VIDEO) &&
+            (state.videos.isNotEmpty() || state.totalVideos > 0)
+        val selectedSecondarySwitchId = resolveSelectedSpaceSecondarySwitchId(
+            selectedTab = selectedMainTab,
+            selectedContributionTabId = selectedContributionTabId,
+        )
+        val onSecondarySwitchSelected: (String) -> Unit = { id ->
+            val switchItem = secondarySwitchItems.firstOrNull { it.id == id }
+            if (switchItem != null) {
+                when (switchItem.targetTab) {
+                    SpaceMainTab.CONTRIBUTION -> {
+                        onMainTabSelected(SpaceMainTab.CONTRIBUTION)
+                        switchItem.contributionTabId?.let(onContributionTabSelected)
+                    }
+                    else -> onMainTabSelected(switchItem.targetTab)
+                }
+            }
+        }
         // 资料头、主标签，以及视频列表前实际插入的整行条目。
         val contributionVideoItemStartIndex = 2 + (if (showSearch && state.isSearchMode) 1 else 0) +
-            (if (showWatchHistoryRow) 1 else 0) + (if (showVideoSummary) 1 else 0)
+            (if (showWatchHistoryRow) 1 else 0) + (if (showVideoSummary) 1 else 0) +
+            (if (showPinnedSecondaryRow) 1 else 0) + (if (showPinnedVideoSummary) 1 else 0)
         val canLocateOnPage = isPageActive && !isInitialLoading && isVideoContribution && pagerState.settledPage == page
         val reduceMotion = com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
         LaunchedEffect(
@@ -2178,23 +2216,12 @@ private fun SpaceContent(
                 }
             }
         }
-        val pinnedTabsDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        // 吸顶副本只保留主标签胶囊；不再铺整行底色/分隔线，二级栏与数量/排序行随内容滚出。
         val pinnedTabsContent: @Composable () -> Unit = {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .onSizeChanged { pinnedTabsHeights[primaryTab] = it.height }
-                    .background(MaterialTheme.colorScheme.surface)
-                    // 吸顶导航底部细分隔线：与下方滚过的列表卡片分层，避免标题贴着排序行。
-                    .drawWithContent {
-                        drawContent()
-                        drawLine(
-                            color = pinnedTabsDividerColor,
-                            start = Offset(0f, size.height - 0.5f),
-                            end = Offset(size.width, size.height - 0.5f),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    },
             ) {
                 SpaceContentTabs(
                     mainTabs = state.mainTabs,
@@ -2218,18 +2245,9 @@ private fun SpaceContent(
                     pagerState = pagerState,
                     page = page,
                     mainTabsSlot = mainTabsSlot,
+                    showSecondarySwitch = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (selectedMainTab == SpaceMainTab.CONTRIBUTION &&
-                    selectedContributionTab.subTab in setOf(SpaceSubTab.VIDEO, SpaceSubTab.CHARGING_VIDEO) &&
-                    !state.isSearchMode && (state.videos.isNotEmpty() || state.totalVideos > 0)
-                ) {
-                    SpaceContributionVideoSummaryBar(
-                        totalCount = state.totalVideos.takeIf { it > 0 } ?: state.videos.size,
-                        currentOrder = state.sortOrder,
-                        onSelectSortOrder = onSelectSortOrder,
-                    )
-                }
             }
         }
         // 瀑布流不提供原生吸顶 item；每页用独立顶层承接标签，跨栏占位保留滚动几何。
@@ -2424,6 +2442,21 @@ private fun SpaceContent(
                         page = page,
                         mainTabsSlot = mainTabsSlot,
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            if (showPinnedSecondaryRow) {
+                // 二级栏（视频/图文/音频…）跟随内容滚动：上滑时滚出视口，回顶重新出现。
+                item(
+                    key = "space_pinned_secondary_switch",
+                    contentType = "space_pinned_secondary_switch",
+                    span = StaggeredGridItemSpan.FullLine,
+                ) {
+                    SpaceSecondarySwitchRow(
+                        items = secondarySwitchItems,
+                        selectedId = selectedSecondarySwitchId,
+                        onSelect = onSecondarySwitchSelected,
                     )
                 }
             }
@@ -2984,9 +3017,9 @@ private fun SpaceContent(
             SpaceMainTab.CONTRIBUTION -> {
                 when (selectedContributionTab.subTab) {
                     SpaceSubTab.VIDEO, SpaceSubTab.CHARGING_VIDEO -> {
-                        // 开启渐进模糊时，数量与排序只属于列表，滚出后不创建顶栏悬浮副本。
-                        // 关闭时仍由吸顶标签区域承接，玻璃、MD3 与 Miuix 共用此边界。
-                        if (showVideoSummary) {
+                        // 数量与排序只属于列表，随内容滚出后不创建顶栏悬浮副本；
+                        // 关闭渐进模糊时同样由列表承接，吸顶只保留主标签胶囊。
+                        if (showVideoSummary || showPinnedVideoSummary) {
                             item(key = "space_video_summary_bar", span = StaggeredGridItemSpan.FullLine) {
                                 SpaceContributionVideoSummaryBar(
                                     totalCount = state.totalVideos.takeIf { it > 0 } ?: state.videos.size,
@@ -4577,6 +4610,7 @@ private fun SpaceContentTabs(
     page: Int,
     onMainTabReselected: (() -> Unit)? = null,
     mainTabsSlot: (@Composable () -> Unit)? = null,
+    showSecondarySwitch: Boolean = true,
 ) {
     val displayedMainTabs = remember(mainTabs, selectedMainTab, hasCheese) {
         resolveSpaceDisplayedMainTabs(
@@ -4631,7 +4665,7 @@ private fun SpaceContentTabs(
             indicatorPositionProvider = { pagerState.tabIndicatorPosition },
             isScrollInProgressProvider = { pagerState.isScrollInProgress },
         )
-        if (shouldShowSpaceSecondarySwitch(selectedMainTab) && secondarySwitchItems.isNotEmpty()) {
+        if (showSecondarySwitch && shouldShowSpaceSecondarySwitch(selectedMainTab) && secondarySwitchItems.isNotEmpty()) {
             SpaceSecondarySwitchRow(
                 items = secondarySwitchItems,
                 selectedId = selectedSecondarySwitchId,

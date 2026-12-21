@@ -333,7 +333,40 @@ class SpaceScreenStructureTest {
         assertTrue(source.contains(".padding(top = chromeTopInset)"))
         assertFalse(source.contains("animateFloatAsState("))
         assertTrue(source.contains("val collapsedTitleAlpha by remember("))
-        assertTrue(source.contains("outlineVariant.copy(alpha = 0.5f)"))
+        // 吸顶副本不再铺整行底色与分隔线，避免像遮罩盖住滚动内容。
+        assertFalse(source.contains("outlineVariant.copy(alpha = 0.5f)"))
+        assertFalse(source.contains("pinnedTabsDividerColor"))
+    }
+
+    @Test
+    fun `pinned space tabs keep only main tabs while secondary and summary scroll with content`() {
+        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val pinnedTabs = source
+            .substringAfter("val pinnedTabsContent")
+            .substringBefore("// 瀑布流")
+        val contentTabs = source
+            .substringAfter("private fun SpaceContentTabs(")
+            .substringBefore("private fun SpaceSecondarySwitchRow(")
+
+        // 吸顶副本只保留主标签胶囊，不再包含二级栏与数量/排序行。
+        assertFalse(pinnedTabs.contains("SpaceContributionVideoSummaryBar("))
+        assertFalse(pinnedTabs.contains(".background("))
+        assertTrue(pinnedTabs.contains("showSecondarySwitch = false"))
+        assertTrue(contentTabs.contains("showSecondarySwitch: Boolean = true"))
+        assertTrue(
+            contentTabs.contains("if (showSecondarySwitch && shouldShowSpaceSecondarySwitch(selectedMainTab)"),
+            "SpaceContentTabs 需要按 showSecondarySwitch 决定是否绘制二级栏"
+        )
+        // 二级栏与数量/排序行改为普通列表项，随内容滚出隐藏、回顶重新出现。
+        assertTrue(source.contains("val showPinnedSecondaryRow = pinContentTabs &&"))
+        assertTrue(source.contains("val showPinnedVideoSummary = pinContentTabs && !state.isSearchMode"))
+        assertTrue(source.contains("key = \"space_pinned_secondary_switch\""))
+        assertTrue(source.contains("key = \"space_video_summary_bar\", span = StaggeredGridItemSpan.FullLine"))
+        assertTrue(source.contains("if (showVideoSummary || showPinnedVideoSummary) {"))
+        assertTrue(
+            source.contains("(if (showPinnedSecondaryRow) 1 else 0) + (if (showPinnedVideoSummary) 1 else 0)"),
+            "视频起始索引需要把新增的整行列表项计入"
+        )
     }
 
     private fun loadSource(path: String): String {
