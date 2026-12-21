@@ -3660,10 +3660,35 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
         isInPipMode = isInPipMode,
     )
     // 进场预缓冲可能在转场未结束、playWhenReady 仍为 false 时先渲染出首帧；
-    // 黑底占位模式下必须等播放器真正进入播放态再揭开画面，避免黑屏后停在首帧。
+    // 黑底占位模式下不仅等 isPlaying，还要等播放进度真实推进一小段，
+    // 否则音频输出初始化期间会看到首帧静止卡一下再开始播放。
+    var entryPlaybackAdvancing by remember(currentPlaybackIdentity, player) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(currentPlaybackIdentity, player, observedIsPlaying) {
+        if (!observedIsPlaying || entryPlaybackAdvancing) return@LaunchedEffect
+        var playbackStartPositionMs = player.currentPosition
+        while (true) {
+            val currentPositionMs = player.currentPosition
+            if (currentPositionMs < playbackStartPositionMs) {
+                playbackStartPositionMs = currentPositionMs
+            }
+            if (hasPlaybackAdvancedEnoughForBlackEntryReveal(
+                    playbackStartPositionMs = playbackStartPositionMs,
+                    currentPositionMs = currentPositionMs,
+                    isPlaying = player.isPlaying,
+                )
+            ) {
+                entryPlaybackAdvancing = true
+                break
+            }
+            if (!player.isPlaying) break
+            withFrameNanos { }
+        }
+    }
     val canRevealFirstFrame = isPlayerSurfaceReady && shouldCommitSmoothCoverReveal(
         isPlaybackConfirmed = uiState is VideoPlaybackUiState.Success &&
-            (!blackLoadingEntryPlaceholder || observedIsPlaying),
+            (!blackLoadingEntryPlaceholder || entryPlaybackAdvancing),
         isFirstFrameRendered = isFirstFrameRendered,
         forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
         shouldKeepCoverForManualStart = keepCoverForManualStart,

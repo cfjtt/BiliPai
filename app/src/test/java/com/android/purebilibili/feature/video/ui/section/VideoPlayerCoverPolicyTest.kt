@@ -123,6 +123,14 @@ class VideoPlayerCoverPolicyTest {
     }
 
     @Test
+    fun blackEntryRevealWaitsUntilPlaybackPositionActuallyAdvances() {
+        assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1000L, isPlaying = true))
+        assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1100L, isPlaying = true))
+        assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1300L, isPlaying = false))
+        assertTrue(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1150L, isPlaying = true))
+    }
+
+    @Test
     fun coverBootstrap_reusesFirstFrameButStillStartsFromCoverForReentry() {
         // 已出画后回首页再进：可跳过等首帧，但必须再走 smooth reveal，否则无封面过渡。
         val reused = resolveVideoPlayerCoverBootstrapState(
