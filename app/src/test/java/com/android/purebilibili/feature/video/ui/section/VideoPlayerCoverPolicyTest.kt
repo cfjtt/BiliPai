@@ -131,6 +131,16 @@ class VideoPlayerCoverPolicyTest {
     }
 
     @Test
+    fun blackEntryRevealCommitsPausedFrameOnlyAfterPlaybackStarted() {
+        // 尚未播放过（预缓冲暂停帧）不能揭开。
+        assertFalse(shouldRevealBlackEntryPlaceholderOnPause(hasObservedEntryPlayback = false, playWhenReady = false))
+        // 起播后缓冲欠载：playWhenReady 仍为 true，不能提前揭开冻结帧。
+        assertFalse(shouldRevealBlackEntryPlaceholderOnPause(hasObservedEntryPlayback = true, playWhenReady = true))
+        // 起播后用户手动暂停：揭开当前暂停帧，避免永久黑屏。
+        assertTrue(shouldRevealBlackEntryPlaceholderOnPause(hasObservedEntryPlayback = true, playWhenReady = false))
+    }
+
+    @Test
     fun coverBootstrap_reusesFirstFrameButStillStartsFromCoverForReentry() {
         // 已出画后回首页再进：可跳过等首帧，但必须再走 smooth reveal，否则无封面过渡。
         val reused = resolveVideoPlayerCoverBootstrapState(

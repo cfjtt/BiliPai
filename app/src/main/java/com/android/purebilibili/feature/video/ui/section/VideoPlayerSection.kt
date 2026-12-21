@@ -2098,6 +2098,7 @@ private fun VideoPlayerSectionContent(
             showControlsState = showControlsState,
             hasAutoHiddenControlsForCurrentVideo = hasAutoHiddenControlsForCurrentVideo,
             observedIsPlaying = observedIsPlaying,
+            observedPlayWhenReady = observedPlayWhenReady,
             seekSliderMovingProvider = { seekSliderMoving },
             controlsVisibleProvider = { showControls && !isScreenLocked },
             pipNoDanmakuEnabled = pipNoDanmakuEnabled,
@@ -2755,6 +2756,7 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
     showControlsState: MutableState<Boolean>,
     hasAutoHiddenControlsForCurrentVideo: MutableState<Boolean>,
     observedIsPlaying: Boolean,
+    observedPlayWhenReady: Boolean,
     seekSliderMovingProvider: () -> Boolean,
     controlsVisibleProvider: () -> Boolean,
     pipNoDanmakuEnabled: Boolean,
@@ -2982,6 +2984,7 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
         showControlsState = showControlsState,
         hasAutoHiddenControlsForCurrentVideo = hasAutoHiddenControlsForCurrentVideo,
         observedIsPlaying = observedIsPlaying,
+        observedPlayWhenReady = observedPlayWhenReady,
         seekSliderMovingProvider = seekSliderMovingProvider,
         suppressTransientOverlaysForTransition = state.suppressTransientOverlaysForTransition,
         controlsVisibleProvider = controlsVisibleProvider,
@@ -3618,6 +3621,7 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
     showControlsState: MutableState<Boolean>,
     hasAutoHiddenControlsForCurrentVideo: MutableState<Boolean>,
     observedIsPlaying: Boolean,
+    observedPlayWhenReady: Boolean,
     seekSliderMovingProvider: () -> Boolean,
     suppressTransientOverlaysForTransition: Boolean,
     controlsVisibleProvider: () -> Boolean,
@@ -3665,8 +3669,23 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
     var entryPlaybackAdvancing by remember(currentPlaybackIdentity, player) {
         mutableStateOf(false)
     }
-    LaunchedEffect(currentPlaybackIdentity, player, observedIsPlaying) {
-        if (!observedIsPlaying || entryPlaybackAdvancing) return@LaunchedEffect
+    var hasObservedEntryPlayback by remember(currentPlaybackIdentity, player) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(currentPlaybackIdentity, player, observedIsPlaying, observedPlayWhenReady) {
+        if (observedIsPlaying) hasObservedEntryPlayback = true
+        if (entryPlaybackAdvancing) return@LaunchedEffect
+        if (!observedIsPlaying) {
+            // 用户在起播 150ms 窗口内手动暂停：直接揭开暂停帧，不能一直黑屏。
+            if (shouldRevealBlackEntryPlaceholderOnPause(
+                    hasObservedEntryPlayback = hasObservedEntryPlayback,
+                    playWhenReady = observedPlayWhenReady,
+                )
+            ) {
+                entryPlaybackAdvancing = true
+            }
+            return@LaunchedEffect
+        }
         var playbackStartPositionMs = player.currentPosition
         while (true) {
             val currentPositionMs = player.currentPosition

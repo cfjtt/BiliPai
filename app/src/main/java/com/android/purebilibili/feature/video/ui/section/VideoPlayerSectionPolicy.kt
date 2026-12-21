@@ -1472,6 +1472,16 @@ internal fun hasPlaybackAdvancedEnoughForBlackEntryReveal(
 }
 
 /**
+ * 黑底占位等待「进度真实推进」期间，如果用户已经手动暂停（播放过但 playWhenReady=false），
+ * 不应继续停留在黑屏：直接揭开当前暂停帧，避免暂停状态下永远看不到画面。
+ * 缓冲欠载时 playWhenReady 仍为 true，不会误触发。
+ */
+internal fun shouldRevealBlackEntryPlaceholderOnPause(
+    hasObservedEntryPlayback: Boolean,
+    playWhenReady: Boolean,
+): Boolean = hasObservedEntryPlayback && !playWhenReady
+
+/**
  * 是否处于「CoverFirst 手动起播」垫封面。
  *
  * - **自动播放开启时永远 false**：进场封面只靠首帧 / smooth reveal，不得用 manual-start 逻辑
