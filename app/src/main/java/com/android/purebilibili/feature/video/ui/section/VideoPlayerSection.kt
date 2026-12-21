@@ -3650,8 +3650,20 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
             isPlayerSurfaceReady && !forceCoverDuringReturnAnimation && !keepCoverForManualStart,
     )
 
+    // 自动播放进入详情页时不用卡片封面占位：纯黑底直到真正起播，不显示任何加载提示。
+    val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
+        autoPlayOnOpen = autoPlayOnOpenEnabled,
+        keepCoverForManualStart = keepCoverForManualStart,
+        forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
+        isFullscreen = isFullscreen,
+        isPortraitFullscreen = isPortraitFullscreen,
+        isInPipMode = isInPipMode,
+    )
+    // 进场预缓冲可能在转场未结束、playWhenReady 仍为 false 时先渲染出首帧；
+    // 黑底占位模式下必须等播放器真正进入播放态再揭开画面，避免黑屏后停在首帧。
     val canRevealFirstFrame = isPlayerSurfaceReady && shouldCommitSmoothCoverReveal(
-        isPlaybackConfirmed = uiState is VideoPlaybackUiState.Success,
+        isPlaybackConfirmed = uiState is VideoPlaybackUiState.Success &&
+            (!blackLoadingEntryPlaceholder || observedIsPlaying),
         isFirstFrameRendered = isFirstFrameRendered,
         forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
         shouldKeepCoverForManualStart = keepCoverForManualStart,
@@ -3678,15 +3690,6 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
         shouldKeepCoverForManualStart = keepCoverForManualStart,
         hasStartedSmoothReveal = hasStartedSmoothReveal,
         isSurfaceRevealSettling = isSurfaceRevealSettling,
-    )
-    // 自动播放进入详情页时不用卡片封面占位：纯黑底直到首帧就绪，不显示任何加载提示。
-    val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
-        autoPlayOnOpen = autoPlayOnOpenEnabled,
-        keepCoverForManualStart = keepCoverForManualStart,
-        forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
-        isFullscreen = isFullscreen,
-        isPortraitFullscreen = isPortraitFullscreen,
-        isInPipMode = isInPipMode,
     )
     val showCover = holdEntryCoverUnderlay && !blackLoadingEntryPlaceholder
     val coverPresentation = rememberVideoPlayerCoverPresentation(
