@@ -2907,6 +2907,8 @@ internal fun VideoDetailScreenStateHolder(
 
     // 沉浸式状态栏控制
     var playerChromeCollapsedByScroll by remember(currentBvid) { mutableStateOf(false) }
+    // 播放器控件显隐（清晰透出模式下联动状态栏图标：点击视频显示，控件自动隐藏后再次隐藏）。
+    val playerControlsVisibleState = remember(currentBvid) { mutableStateOf(false) }
     val uiSuccessState = uiState as? VideoPlaybackUiState.Success
     val statusBarCid = uiSuccessState?.info?.takeIf { it.bvid == currentBvid }?.cid ?: playbackTargetCid
     val systemBarsState = rememberVideoDetailSystemBarsCoordinator(
@@ -2923,6 +2925,8 @@ internal fun VideoDetailScreenStateHolder(
         isPipMode = isPipMode,
         isScreenActive = isScreenActive,
         immersiveVideoPageStatusBar = immersiveVideoPageStatusBar,
+        clearVideoPageStatusBar = clearVideoPageStatusBar,
+        playerControlsVisibleState = playerControlsVisibleState,
         hideGlobalStatusBar = hideGlobalStatusBar,
         reapplyGeneration = systemBarsReapplyGeneration,
     )
@@ -3038,7 +3042,9 @@ internal fun VideoDetailScreenStateHolder(
             animatedViewportWidth = layout.viewportWidth,
             viewportWidthProvider = layout.viewportWidthProvider,
             contentTopInset = layout.contentTopInset,
+            surfaceTopInset = layout.surfaceTopInset,
             statusBarBackdrop = layout.statusBarBackdrop,
+            playerControlsVisibleState = playerControlsVisibleState,
             inlinePlayerAlpha = layout.alpha,
             inlinePlayerScale = layout.scale,
             isFullscreen = layout.isFullscreen,
@@ -4403,6 +4409,8 @@ private fun rememberVideoDetailSystemBarsCoordinator(
     isPipMode: Boolean,
     isScreenActive: Boolean,
     immersiveVideoPageStatusBar: Boolean,
+    clearVideoPageStatusBar: Boolean = false,
+    playerControlsVisibleState: State<Boolean>? = null,
     hideGlobalStatusBar: Boolean,
     reapplyGeneration: Int,
 ): VideoDetailSystemBarsState {
@@ -4432,6 +4440,12 @@ private fun rememberVideoDetailSystemBarsCoordinator(
             hideGlobalStatusBar = hideGlobalStatusBar,
         )
     }
+    // 清晰透出：展开播放且控件隐藏时隐藏状态栏图标；点击视频显示控件时恢复，
+    // 顶部下拉由系统 BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE 临时显示。
+    val clearModeStatusBarHidden = clearVideoPageStatusBar &&
+        !useTabletLayout && !isLandscape && !isFullscreenMode && !isPortraitFullscreen && !isPipMode &&
+        isScreenActive && !playerChromeCollapsedByScroll &&
+        playerControlsVisibleState?.value != true
     val useTabletPlayerStatusBarBackdrop = immersiveVideoPageStatusBar && useTabletLayout &&
         isScreenActive && !isFullscreenMode && !isPortraitFullscreen && !isPipMode &&
         !systemBarsVisibilityPolicy.hideStatusBars
@@ -4442,6 +4456,7 @@ private fun rememberVideoDetailSystemBarsCoordinator(
         isLightBackground,
         backgroundColor,
         useCollapsedPlayerChromeAppearance,
+        clearModeStatusBarHidden,
     ) {
         resolveVideoDetailSystemBarsApplySpec(
             visibilityPolicy = systemBarsVisibilityPolicy,
@@ -4453,6 +4468,7 @@ private fun rememberVideoDetailSystemBarsCoordinator(
             blackColor = Color.Black.toArgb(),
             transientBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
             useTabletPlayerStatusBarBackdrop = useTabletPlayerStatusBarBackdrop,
+            hideStatusBarForClearMode = clearModeStatusBarHidden,
         )
     }
     VideoDetailSystemBarsEffect(

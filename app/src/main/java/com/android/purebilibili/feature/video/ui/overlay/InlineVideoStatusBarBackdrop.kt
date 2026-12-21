@@ -64,7 +64,7 @@ internal class InlineVideoStatusBarState(
     val targetCid: Long,
     val coverImage: MutableState<InlineStatusBarImage?>,
     val ambientFrame: MutableState<ImageBitmap?>,
-    /** 清晰透出：状态栏区域按原画面清晰输出（不做模糊、不叠压暗蒙层），仅按画面亮度反色图标。 */
+    /** 清晰透出：视频画面上延铺满状态栏区域，状态栏背景保持透明（仅收起时压黑），图标按原画面亮度反色。 */
     val clearMode: Boolean = false,
 ) {
     var videoBoundsInWindow: (() -> Rect?)? by mutableStateOf(null)
@@ -122,7 +122,16 @@ internal fun InlineVideoStatusBarBackdrop(
             .fillMaxWidth()
             .height(state.height)
             .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
-            .drawBehind { drawRect(Color.Black) },
+            .drawBehind {
+                if (clearMode) {
+                    // 清晰透出：展开态视频画面本身铺到状态栏下方，这里保持透明；
+                    // 播放器收起时按折叠进度压黑，避免状态栏区域透出页面内容。
+                    val blackout = state.collapseProgress.value.coerceIn(0f, 1f)
+                    if (blackout > 0f) drawRect(Color.Black.copy(alpha = blackout))
+                } else {
+                    drawRect(Color.Black)
+                }
+            },
     ) {
         val cover = remember(state.coverImage, residentCover, openingCover) {
             // 同一张常驻封面同时供入场和等待首帧使用，避免挂载播放器时重切模糊来源。
@@ -136,10 +145,14 @@ internal fun InlineVideoStatusBarBackdrop(
                 darkStatusBarIcons = darkStatusBarIcons,
             )
         }
+        if (clearMode) {
+            // 清晰透出：画面由视频表面直接铺满状态栏，不再绘制额外的条带或蒙层。
+            return@Box
+        }
 
         val showTopEdge by remember(state, cover) {
             derivedStateOf {
-                (state.clearMode || shouldRenderInlineStatusBarBlur()) &&
+                shouldRenderInlineStatusBarBlur() &&
                     state.collapseProgress.value < 1f &&
                     (state.ambientFrame.value != null || cover.value != null)
             }
@@ -164,19 +177,12 @@ internal fun InlineVideoStatusBarBackdrop(
                 .graphicsLayer { alpha = 1f - state.collapseProgress.value },
         ) {
             // 直接在局部坐标系做 GPU 高斯模糊，避免转场期暂停 Chrome Backdrop 录制或父级缩放平移时失效/错位。
-            // 清晰透出模式跳过模糊，原样绘制视频顶边。
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .then(
-                        if (clearMode) {
-                            Modifier
-                        } else {
-                            Modifier.blur(
-                                radius = VideoStatusBarAmbientBlurRadius,
-                                edgeTreatment = BlurredEdgeTreatment.Rectangle,
-                            )
-                        }
+                    .blur(
+                        radius = VideoStatusBarAmbientBlurRadius,
+                        edgeTreatment = BlurredEdgeTreatment.Rectangle,
                     )
                     .drawWithCache {
                         val livePainter = state.ambientFrame.value?.let { BitmapPainter(it) }
@@ -199,13 +205,11 @@ internal fun InlineVideoStatusBarBackdrop(
                         }
                     },
             )
-            if (!clearMode) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.Black.copy(alpha = scrimAlpha)),
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha)),
+            )
         }
     }
 }

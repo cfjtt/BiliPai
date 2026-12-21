@@ -805,6 +805,9 @@ private fun VideoDetailPhonePlayerAmbientHost(
                         scale = params.inlinePlayerScale,
                         isFullscreen = false,
                         contentTopInset = playerTopInset,
+                        // 清晰透出：视频画面上延铺满状态栏区域（容器高度与底边不变），
+                        // 其余模式视频仍从状态栏下方开始。
+                        surfaceTopInset = if (clearStatusBar) 0.dp else playerTopInset,
                         statusBarBackdrop = statusBarBackdrop,
                     )
                 )

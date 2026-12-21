@@ -232,10 +232,18 @@ internal fun VideoPlayerOutputStage(
         params.useTextureSurface,
         surfaceViewFullscreenKey,
     ) {
-        val viewportAspectRatio = resolvePlayerViewportAspectRatio(
-            isFullscreen = params.isFullscreen,
-            selectedAspectRatio = params.currentAspectRatio,
-        )
+        // 清晰透出：视频画面上延铺满状态栏区域，视口比 16:9 更高，需要按铺满裁切，
+        // 保证状态栏与下方画面是同一个连续画面（收起后视口回到 16:9，裁切自动等价于适应）。
+        val clearStatusBarFullBleed = params.statusBarBackdrop?.clearMode == true &&
+            !params.isFullscreen && !params.isPortraitFullscreen && !params.isInPipMode
+        val viewportAspectRatio = if (clearStatusBarFullBleed) {
+            VideoAspectRatio.FILL
+        } else {
+            resolvePlayerViewportAspectRatio(
+                isFullscreen = params.isFullscreen,
+                selectedAspectRatio = params.currentAspectRatio,
+            )
+        }
         val playerVideoSize = playerState.player.videoSize
         var containerViewportSize by remember { mutableStateOf(IntSize.Zero) }
         // Avoid BoxWithConstraints (SubcomposeLayout) around AndroidView: moving VideoPlayerSection

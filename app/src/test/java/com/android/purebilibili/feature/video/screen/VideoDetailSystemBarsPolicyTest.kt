@@ -435,6 +435,28 @@ class VideoDetailSystemBarsPolicyTest {
     }
 
     @Test
+    fun applySpec_clearModeHidesStatusBarOnlyWhileKeepingNavigationBar() {
+        val spec = resolveVideoDetailSystemBarsApplySpec(
+            visibilityPolicy = VideoDetailSystemBarsVisibilityPolicy(
+                hideStatusBars = false,
+                hideNavigationBars = false,
+            ),
+            useTabletLayout = false,
+            isLightBackground = false,
+            backgroundColor = 0x12345678,
+            transparentColor = 0x00000000,
+            blackColor = 0xFF000000.toInt(),
+            transientBarsBehavior = 2,
+            hideStatusBarForClearMode = true,
+        )
+
+        assertEquals(VideoDetailHiddenSystemBars.STATUS_BARS, spec.hiddenBars)
+        assertEquals(2, spec.systemBarsBehavior)
+        assertEquals(0x00000000, spec.statusBarColor)
+        assertEquals(false, spec.lightNavigationBars)
+    }
+
+    @Test
     fun reapplyPolicy_whenReturningFromBackPreviewToTopDetail() {
         assertTrue(
             shouldReapplyVideoDetailSystemBarsAfterBecomingTop(

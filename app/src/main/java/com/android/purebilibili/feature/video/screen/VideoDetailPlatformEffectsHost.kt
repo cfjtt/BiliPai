@@ -247,8 +247,24 @@ internal fun VideoDetailSystemBarsEffect(
     val effectiveSpec = remember(spec, reapplyGeneration, darkIcons) {
         if (darkIcons) spec.copy(lightStatusBars = true) else spec
     }
+    var lastAppliedHiddenBars by remember(isScreenActive, window, insetsController) {
+        mutableStateOf<VideoDetailHiddenSystemBars?>(null)
+    }
+    var lastAppliedGeneration by remember(isScreenActive, window, insetsController) {
+        mutableIntStateOf(-1)
+    }
     SideEffect {
         if (view.isInEditMode || !isScreenActive || window == null || insetsController == null) return@SideEffect
-        applyVideoDetailSystemBarsSpec(window, insetsController, effectiveSpec)
+        val sameHiddenState = lastAppliedHiddenBars == effectiveSpec.hiddenBars &&
+            lastAppliedGeneration == reapplyGeneration
+        if (sameHiddenState && effectiveSpec.hiddenBars != VideoDetailHiddenSystemBars.NONE) {
+            // 只更新图标明暗时不要重复 hide，避免打断系统“顶部下拉临时显示状态栏”的短暂展示。
+            insetsController.isAppearanceLightStatusBars = effectiveSpec.lightStatusBars
+            insetsController.isAppearanceLightNavigationBars = effectiveSpec.lightNavigationBars
+        } else {
+            applyVideoDetailSystemBarsSpec(window, insetsController, effectiveSpec)
+        }
+        lastAppliedHiddenBars = effectiveSpec.hiddenBars
+        lastAppliedGeneration = reapplyGeneration
     }
 }

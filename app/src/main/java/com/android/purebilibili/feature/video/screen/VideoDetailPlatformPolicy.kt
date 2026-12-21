@@ -154,6 +154,8 @@ internal fun resolveVideoDetailSystemBarsApplySpec(
     blackColor: Int,
     transientBarsBehavior: Int,
     useTabletPlayerStatusBarBackdrop: Boolean = false,
+    /** 清晰透出：播放中隐藏状态栏图标，仅保留导航栏与“顶部下拉临时显示”。 */
+    hideStatusBarForClearMode: Boolean = false,
 ): VideoDetailSystemBarsApplySpec {
     if (visibilityPolicy.hideNavigationBars) {
         return VideoDetailSystemBarsApplySpec(
@@ -166,7 +168,7 @@ internal fun resolveVideoDetailSystemBarsApplySpec(
         )
     }
 
-    val hiddenBars = if (visibilityPolicy.hideStatusBars) {
+    val hiddenBars = if (visibilityPolicy.hideStatusBars || hideStatusBarForClearMode) {
         VideoDetailHiddenSystemBars.STATUS_BARS
     } else {
         VideoDetailHiddenSystemBars.NONE
