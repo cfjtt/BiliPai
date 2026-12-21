@@ -34,8 +34,6 @@ internal data class VideoPlayerSectionState(
     val isFullscreen: Boolean = false,
     val isInPipMode: Boolean = false,
     val contentTopInset: Dp = 0.dp,
-    /** 视频画面自身顶部的内边距；清晰透出状态栏时可为 0，而控件仍按 contentTopInset 避让。 */
-    val surfaceTopInset: Dp = contentTopInset,
     val statusBarBackdrop: InlineVideoStatusBarState? = null,
     val transitionEnabled: Boolean = true,
     val transitionChromeAlphaProvider: () -> Float = { 1f },

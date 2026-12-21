@@ -64,7 +64,7 @@ internal class InlineVideoStatusBarState(
     val targetCid: Long,
     val coverImage: MutableState<InlineStatusBarImage?>,
     val ambientFrame: MutableState<ImageBitmap?>,
-    /** 清晰透出：视频画面本身已铺到状态栏下方，原样输出不绘制模糊条或蒙层，仅按亮度反色图标。 */
+    /** 清晰透出：状态栏区域按原画面清晰输出（不做模糊、不叠压暗蒙层），仅按画面亮度反色图标。 */
     val clearMode: Boolean = false,
 ) {
     var videoBoundsInWindow: (() -> Rect?)? by mutableStateOf(null)
@@ -122,16 +122,7 @@ internal fun InlineVideoStatusBarBackdrop(
             .fillMaxWidth()
             .height(state.height)
             .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
-            .drawBehind {
-                if (clearMode) {
-                    // 清晰透出：展开态保持透明让视频画面透出；收起后视频回到状态栏下方，
-                    // 状态栏底色随折叠进度过渡为黑色，和模糊/黑色模式保持一致。
-                    val blackout = state.collapseProgress.value.coerceIn(0f, 1f)
-                    if (blackout > 0f) drawRect(Color.Black.copy(alpha = blackout))
-                } else {
-                    drawRect(Color.Black)
-                }
-            },
+            .drawBehind { drawRect(Color.Black) },
     ) {
         val cover = remember(state.coverImage, residentCover, openingCover) {
             // 同一张常驻封面同时供入场和等待首帧使用，避免挂载播放器时重切模糊来源。
@@ -145,20 +136,15 @@ internal fun InlineVideoStatusBarBackdrop(
                 darkStatusBarIcons = darkStatusBarIcons,
             )
         }
-        if (clearMode) {
-            // 清晰透出：视频画面本身已经顶到状态栏下方，直接原样输出，
-            // 不叠加任何蒙层/渐变；只保留图标按画面亮度自动反色。
-            return@Box
-        }
 
-        val showBlur by remember(state, cover) {
+        val showTopEdge by remember(state, cover) {
             derivedStateOf {
-                shouldRenderInlineStatusBarBlur() &&
+                (state.clearMode || shouldRenderInlineStatusBarBlur()) &&
                     state.collapseProgress.value < 1f &&
                     (state.ambientFrame.value != null || cover.value != null)
             }
         }
-        if (!showBlur) return@Box
+        if (!showTopEdge) return@Box
 
         val coverDimFilter = rememberContentImageDimFilter()
         // 番剧顶部条位于播放器外侧，直接绘制画面顶边，避免返回形变时混用两套窗口坐标。
@@ -178,12 +164,19 @@ internal fun InlineVideoStatusBarBackdrop(
                 .graphicsLayer { alpha = 1f - state.collapseProgress.value },
         ) {
             // 直接在局部坐标系做 GPU 高斯模糊，避免转场期暂停 Chrome Backdrop 录制或父级缩放平移时失效/错位。
+            // 清晰透出模式跳过模糊，原样绘制视频顶边。
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .blur(
-                        radius = VideoStatusBarAmbientBlurRadius,
-                        edgeTreatment = BlurredEdgeTreatment.Rectangle,
+                    .then(
+                        if (clearMode) {
+                            Modifier
+                        } else {
+                            Modifier.blur(
+                                radius = VideoStatusBarAmbientBlurRadius,
+                                edgeTreatment = BlurredEdgeTreatment.Rectangle,
+                            )
+                        }
                     )
                     .drawWithCache {
                         val livePainter = state.ambientFrame.value?.let { BitmapPainter(it) }
@@ -206,11 +199,13 @@ internal fun InlineVideoStatusBarBackdrop(
                         }
                     },
             )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(Color.Black.copy(alpha = scrimAlpha)),
-            )
+            if (!clearMode) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color.Black.copy(alpha = scrimAlpha)),
+                )
+            }
         }
     }
 }

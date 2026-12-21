@@ -3038,7 +3038,6 @@ internal fun VideoDetailScreenStateHolder(
             animatedViewportWidth = layout.viewportWidth,
             viewportWidthProvider = layout.viewportWidthProvider,
             contentTopInset = layout.contentTopInset,
-            surfaceTopInset = layout.surfaceTopInset,
             statusBarBackdrop = layout.statusBarBackdrop,
             inlinePlayerAlpha = layout.alpha,
             inlinePlayerScale = layout.scale,
