@@ -333,9 +333,9 @@ class SpaceScreenStructureTest {
         assertTrue(source.contains(".padding(top = chromeTopInset)"))
         assertFalse(source.contains("animateFloatAsState("))
         assertTrue(source.contains("val collapsedTitleAlpha by remember("))
-        // 吸顶副本不再铺整行底色与分隔线，避免像遮罩盖住滚动内容。
-        assertFalse(source.contains("outlineVariant.copy(alpha = 0.5f)"))
-        assertFalse(source.contains("pinnedTabsDividerColor"))
+        // 吸顶导航必须保留整行底色与分隔线，否则滚动内容会从胶囊四周透出来。
+        assertTrue(source.contains("val pinnedTabsDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)"))
+        assertTrue(source.contains(".background(MaterialTheme.colorScheme.surface)"))
     }
 
     @Test
@@ -348,9 +348,10 @@ class SpaceScreenStructureTest {
             .substringAfter("private fun SpaceContentTabs(")
             .substringBefore("private fun SpaceSecondarySwitchRow(")
 
-        // 吸顶副本只保留主标签胶囊，不再包含二级栏与数量/排序行。
+        // 吸顶副本只保留主标签胶囊，但仍需整行底色承接滚动内容；不再包含二级栏与数量/排序行。
         assertFalse(pinnedTabs.contains("SpaceContributionVideoSummaryBar("))
-        assertFalse(pinnedTabs.contains(".background("))
+        assertTrue(pinnedTabs.contains(".background(MaterialTheme.colorScheme.surface)"))
+        assertTrue(pinnedTabs.contains("pinnedTabsDividerColor"))
         assertTrue(pinnedTabs.contains("showSecondarySwitch = false"))
         assertTrue(contentTabs.contains("showSecondarySwitch: Boolean = true"))
         assertTrue(

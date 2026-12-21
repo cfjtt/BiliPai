@@ -2216,12 +2216,24 @@ private fun SpaceContent(
                 }
             }
         }
-        // 吸顶副本只保留主标签胶囊；不再铺整行底色/分隔线，二级栏与数量/排序行随内容滚出。
+        val pinnedTabsDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        // 吸顶副本只保留主标签胶囊，但必须铺满整行底色并带分隔线：
+        // 二级栏与数量/排序行作为普通列表项从下方滚过时被这条底色遮住，不会从胶囊四周透出来。
         val pinnedTabsContent: @Composable () -> Unit = {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .onSizeChanged { pinnedTabsHeights[primaryTab] = it.height }
+                    .background(MaterialTheme.colorScheme.surface)
+                    .drawWithContent {
+                        drawContent()
+                        drawLine(
+                            color = pinnedTabsDividerColor,
+                            start = Offset(0f, size.height - 0.5f),
+                            end = Offset(size.width, size.height - 0.5f),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    },
             ) {
                 SpaceContentTabs(
                     mainTabs = state.mainTabs,
