@@ -1315,13 +1315,17 @@ internal fun VideoDetailScreenStateHolder(
 
     val interactiveChoicePanelHandle = viewModel.interactiveChoicePanel.collectAsStateWithLifecycle()
 
-    val immersiveVideoPageStatusBar by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getHideVideoPageStatusBar(context)
+    val videoPageStatusBarMode by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getVideoPageStatusBarMode(context)
     }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.core.store.SettingsManager
-                .getHideVideoPageStatusBarSync(context),
+                .getVideoPageStatusBarModeSync(context),
             lifecycle = lifecycleOwner.lifecycle
         )
+    val immersiveVideoPageStatusBar =
+        videoPageStatusBarMode != com.android.purebilibili.core.store.VideoPageStatusBarMode.BLACK
+    val clearVideoPageStatusBar =
+        videoPageStatusBarMode == com.android.purebilibili.core.store.VideoPageStatusBarMode.CLEAR
     val landscapeBackShowsCommentsState = remember(context) {
         com.android.purebilibili.core.store.SettingsManager.getLandscapeBackShowsComments(context)
     }.collectAsStateWithLifecycle(initialValue = false, lifecycle = lifecycleOwner.lifecycle)
@@ -3034,6 +3038,7 @@ internal fun VideoDetailScreenStateHolder(
             animatedViewportWidth = layout.viewportWidth,
             viewportWidthProvider = layout.viewportWidthProvider,
             contentTopInset = layout.contentTopInset,
+            surfaceTopInset = layout.surfaceTopInset,
             statusBarBackdrop = layout.statusBarBackdrop,
             inlinePlayerAlpha = layout.alpha,
             inlinePlayerScale = layout.scale,
@@ -3532,6 +3537,7 @@ internal fun VideoDetailScreenStateHolder(
                                 useReturningVideoDetailVisualState = useReturningVideoDetailVisualState,
                                 residentCoverSource = residentCoverSource,
                                 immersiveVideoPageStatusBar = immersiveVideoPageStatusBar,
+                                clearVideoPageStatusBar = clearVideoPageStatusBar,
                                 scopedHeroDriver = scopedHeroDriver,
                                 entryHeroDriver = entryHeroDriver,
                                 transitionEnabled = transitionEnabled,

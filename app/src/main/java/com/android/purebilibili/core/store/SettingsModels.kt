@@ -385,6 +385,18 @@ enum class PlayerCollapseRule(val labelRes: Int, private val fallback: String) {
     val label: String get() = localizedString(labelRes, fallback)
 }
 
+/** 播放页顶部状态栏区域的背景模式：黑色 / 画面模糊 / 清晰透出。 */
+enum class VideoPageStatusBarMode(val value: String) {
+    BLACK("black"),
+    BLUR("blur"),
+    CLEAR("clear");
+
+    companion object {
+        fun fromValue(value: String?): VideoPageStatusBarMode =
+            entries.firstOrNull { it.value == value } ?: BLACK
+    }
+}
+
 // 0..4 沿用已有偏好和分享配置的编码，两个方向始终作为一个值读写。
 enum class PortraitPlayerCollapseMode(
     val value: Int,

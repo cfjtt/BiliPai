@@ -132,7 +132,7 @@
     <string name="pb_title_video_ambient_settings_strength">环境光强度</string>
     <string name="pb_title_video_ambient_settings_power_saving">环境光省电模式</string>
     <string name="pb_title_portrait_letterbox_ambient_haze">竖屏上下环境光</string>
-    <string name="pb_title_immersive_video_page_status_bar">状态栏背景模糊</string>
+    <string name="pb_title_immersive_video_page_status_bar">状态栏背景</string>
     <string name="pb_title_auto_enter_fullscreen">自动进入全屏</string>
     <string name="pb_title_auto_exit_fullscreen_mode">自动退出全屏</string>
     <string name="pb_title_show_center_playback_button">中央播放/暂停按钮</string>
@@ -435,6 +435,10 @@
     <string name="pb_portrait_ambient_on">竖屏全屏时，上下留白显示光晕，使用上方的环境光强度</string>
     <string name="pb_portrait_ambient_off">竖屏全屏时，上下留白保持纯黑</string>
     <string name="pb_status_bar_blur">状态栏背景随画面模糊，保留系统图标和手势条</string>
+    <string name="pb_status_bar_clear">状态栏直接显示清晰的视频画面，图标随画面亮度自动反色，保留系统图标和手势条</string>
+    <string name="pb_status_bar_option_black">黑色</string>
+    <string name="pb_status_bar_option_blur">画面模糊</string>
+    <string name="pb_status_bar_option_clear">清晰透出</string>
     <string name="pb_status_bar_black">状态栏使用黑色背景，保留系统图标和手势条</string>
     <string name="pb_auto_enter_fs_subtitle">视频开始播放后自动切到全屏</string>
     <string name="pb_auto_exit_title">退出时机：%1$s</string>

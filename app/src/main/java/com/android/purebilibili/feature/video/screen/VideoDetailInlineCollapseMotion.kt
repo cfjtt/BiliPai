@@ -35,6 +35,7 @@ internal fun rememberPhoneInlinePlayerHeight(
     windowHeightDp: Float,
     targetExpandedHeight: Dp,
     displayedExpandedHeight: State<Dp>,
+    clearStatusBarBackdrop: Boolean = false,
 ): State<Dp> {
     val theaterStageHeight = if (theaterActive) {
         animateDpAsState(
@@ -48,7 +49,7 @@ internal fun rememberPhoneInlinePlayerHeight(
     } else null
     return remember(
         collapseMotion, topInset, theaterStageHeight, expandForSharedReturn,
-        targetExpandedHeight, displayedExpandedHeight,
+        targetExpandedHeight, displayedExpandedHeight, clearStatusBarBackdrop,
     ) {
         derivedStateOf {
             val collapseProgress = collapseMotion.progress.value
@@ -57,7 +58,14 @@ internal fun rememberPhoneInlinePlayerHeight(
             } else displayedExpandedHeight.value
             // 剧场额外高度也随手势收起，不能在第一像素拖动时整段消失。
             val viewportAdjustment = expanded - targetExpandedHeight
-            collapseMotion.viewportHeight.value + viewportAdjustment * (1f - collapseProgress) + topInset
+            // 清晰透出时展开态视频直接顶到屏幕最上方，不再预留状态栏高度；
+            // 收起时逐步补回顶部避让，保持折叠后的顶栏不压住状态栏。
+            val topInsetOffset = if (clearStatusBarBackdrop) {
+                topInset * collapseProgress.coerceIn(0f, 1f)
+            } else {
+                topInset
+            }
+            collapseMotion.viewportHeight.value + viewportAdjustment * (1f - collapseProgress) + topInsetOffset
         }
     }
 }

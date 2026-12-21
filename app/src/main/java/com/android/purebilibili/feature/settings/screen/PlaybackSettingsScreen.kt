@@ -3841,8 +3841,12 @@ SettingsItemAnchor("playback.fullscreen_aspect_ratio") {
         val autoEnterFullscreen = playerConfiguration.autoEnterFullscreenEnabled
         val videoAmbientSettings by remember(context) { SettingsManager.getVideoAmbientSettings(context) }
             .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.feature.video.ambient.AmbientSettings())
-        val immersiveVideoPageStatusBar by remember(context) { com.android.purebilibili.core.store.SettingsManager.getHideVideoPageStatusBar(context) }
-            .collectAsStateWithLifecycle(initialValue = false)
+        val videoPageStatusBarMode by remember(context) {
+            com.android.purebilibili.core.store.SettingsManager.getVideoPageStatusBarMode(context)
+        }.collectAsStateWithLifecycle(
+            initialValue = com.android.purebilibili.core.store.SettingsManager
+                .getVideoPageStatusBarModeSync(context),
+        )
 
         AppPreferenceDivider()
         SettingsItemAnchor("playback.video_ambient_settings.enabled") {
@@ -3921,23 +3925,40 @@ SettingsItemAnchor("playback.video_ambient_settings.power_saving") {
         }
         AppPreferenceDivider()
             SettingsItemAnchor("playback.immersive_video_page_status_bar") {
-                AppSwitchPreference(
-                icon = rememberSettingsSemanticIcon(SettingsIconRole.IMMERSIVE_STATUS_BAR),
-                title = playbackSettingTitle("playback.immersive_video_page_status_bar", context),
-                subtitle = if (immersiveVideoPageStatusBar) {
-                    stringResource(R.string.pb_status_bar_blur)
-                } else {
-                    stringResource(R.string.pb_status_bar_black)
-                },
-                checked = immersiveVideoPageStatusBar,
-                onCheckedChange = {
-                    scope.launch {
-                        com.android.purebilibili.core.store.SettingsManager
-                            .setHideVideoPageStatusBar(context, it)
-                    }
-                },
-                iconTint = AppContentColors.secondaryText()
-            )
+                SettingsSingleChoicePreference(
+                    icon = rememberSettingsSemanticIcon(SettingsIconRole.IMMERSIVE_STATUS_BAR),
+                    title = playbackSettingTitle("playback.immersive_video_page_status_bar", context),
+                    subtitle = when (videoPageStatusBarMode) {
+                        com.android.purebilibili.core.store.VideoPageStatusBarMode.BLACK ->
+                            stringResource(R.string.pb_status_bar_black)
+                        com.android.purebilibili.core.store.VideoPageStatusBarMode.BLUR ->
+                            stringResource(R.string.pb_status_bar_blur)
+                        com.android.purebilibili.core.store.VideoPageStatusBarMode.CLEAR ->
+                            stringResource(R.string.pb_status_bar_clear)
+                    },
+                    options = listOf(
+                        com.android.purebilibili.core.ui.components.AppSegmentOption(
+                            com.android.purebilibili.core.store.VideoPageStatusBarMode.BLACK,
+                            stringResource(R.string.pb_status_bar_option_black),
+                        ),
+                        com.android.purebilibili.core.ui.components.AppSegmentOption(
+                            com.android.purebilibili.core.store.VideoPageStatusBarMode.BLUR,
+                            stringResource(R.string.pb_status_bar_option_blur),
+                        ),
+                        com.android.purebilibili.core.ui.components.AppSegmentOption(
+                            com.android.purebilibili.core.store.VideoPageStatusBarMode.CLEAR,
+                            stringResource(R.string.pb_status_bar_option_clear),
+                        ),
+                    ),
+                    selectedValue = videoPageStatusBarMode,
+                    onSelectionChange = { mode ->
+                        scope.launch {
+                            com.android.purebilibili.core.store.SettingsManager
+                                .setVideoPageStatusBarMode(context, mode)
+                        }
+                    },
+                    iconTint = AppContentColors.secondaryText(),
+                )
             }
         AppPreferenceDivider()
             SettingsItemAnchor("playback.auto_enter_fullscreen") {

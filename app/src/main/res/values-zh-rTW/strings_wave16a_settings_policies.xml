@@ -322,7 +322,7 @@
     <string name="w16a_sdesc_video_free_drag">在播放器外橫滑、滑到頂部後下拉或使用系統返回手勢，可向任意方向拖曳影片，放手確認返回時彈回原卡片</string>
     <string name="w16a_sdesc_img_3d">滑動圖片時使用立體翻頁效果；否則使用平面橫滑瀏覽</string>
     <string name="w16a_sdesc_img_lp">檢視圖片時長按可分享、複製連結或儲存；關閉後不回應長按操作</string>
-    <string name="w16a_sdesc_vid_sb">狀態列背景隨畫面模糊（保留系統圖示與手勢條）；否則使用純黑背景</string>
+    <string name="w16a_sdesc_vid_sb">狀態列背景可選黑色、畫面模糊或清晰透出；模糊與清晰透出會保留系統圖示與手勢條，圖示隨畫面亮度自動反色</string>
     <string name="w16a_sdesc_launch_story">開啟應用程式即進入刷影片，不受上方開關影響；關閉後仍從首頁進入</string>
     <string name="w16a_sdesc_hide_lp_spd">長按暫時加速仍有效但不再顯示倍速浮層；關閉後於長按加速時顯示目前倍速</string>
     <string name="w16a_sdesc_loudness">自動平衡不同影片間的響度差異（切換後重新播放生效）；關閉後保留原始響度</string>

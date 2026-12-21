@@ -167,6 +167,7 @@ internal class VideoDetailPhoneInlineLayoutParams(
     val useReturningVideoDetailVisualState: Boolean,
     val residentCoverSource: VideoDetailResidentCoverSource?,
     val immersiveVideoPageStatusBar: Boolean,
+    val clearVideoPageStatusBar: Boolean,
     val scopedHeroDriver: MiuixVideoCardTransitionState,
     val entryHeroDriver: MiuixVideoCardTransitionState?,
     val transitionEnabled: Boolean,
@@ -565,6 +566,17 @@ private fun VideoDetailPhonePlayerAmbientHost(
         params.isPortraitFullscreen || params.isFullscreenMode || params.isPipMode || expandPlayerForSharedReturn,
     )
     val covered = toolbarStage == CollapsedToolbarStage.Covered
+    // 清晰透出：展开态视频画面直接铺到状态栏下方，原样输出不叠加蒙层，图标随画面亮度自动反色；
+    // 全屏/竖屏全屏/小窗/剧场/官方竖屏内联布局沿用原有模糊背景，避免与这些形态的避让几何冲突。
+    val clearStatusBar = params.clearVideoPageStatusBar &&
+        params.immersiveVideoPageStatusBar &&
+        !params.useOfficialInlinePortraitDetailExperience &&
+        !params.suppressPhoneDetailBodyForDirectPortrait &&
+        !params.isFullscreenMode &&
+        !params.isLandscape &&
+        !params.isPortraitFullscreen &&
+        !params.isPipMode &&
+        !isPhoneTheaterActive
     // 返回只覆盖布局折叠进度；不清空手势位移，取消返回后仍保留原收起位置。
     val expandedViewportWidth = if (params.useOfficialInlinePortraitDetailExperience) {
         phonePlayerCollapse.expandedPortraitInlineSpec.widthDp.dp
@@ -613,6 +625,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
         windowHeightDp = params.effectiveLayoutHeightDp,
         targetExpandedHeight = phonePlayerCollapse.expandedViewportHeight,
         displayedExpandedHeight = displayedExpandedHeight,
+        clearStatusBarBackdrop = clearStatusBar,
     )
     // 全屏容器高：全屏（横屏窗口）取窗口高；收起动画起点（竖屏窗口）取
     // 横屏窗口高的等效几何 ≈ 竖屏窗口宽。
@@ -640,6 +653,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
         cid = params.statusBarCid,
         player = params.playerState.player,
         collapseProgress = layoutCollapseProgress,
+        clearMode = clearStatusBar,
     )
     val statusBarOpeningCover = rememberVideoDetailOpeningCoverImage(params.currentBvid)
 
@@ -648,7 +662,8 @@ private fun VideoDetailPhonePlayerAmbientHost(
         videoCardDepthBackgroundState = params.videoCardDepthBackgroundState,
         configuration = params.configuration,
         videoCardTransitionDensity = params.videoCardTransitionDensity,
-        playerTopInset = playerTopInset,
+        // 清晰透出时视频画面贴顶，返回形变的顶部基准也应为 0。
+        playerTopInset = if (clearStatusBar) 0.dp else playerTopInset,
         entryOwnsMiuixCardTransition = params.entryOwnsMiuixCardTransition,
         isCommittedCardReturn = params.isCommittedCardReturn,
         usesNativeViewport = params.scopedHeroDriver.enabled,
@@ -706,7 +721,9 @@ private fun VideoDetailPhonePlayerAmbientHost(
                     val height = displayedExpandedHeight.value.value
                     if (height > 0f) params.effectiveLayoutWidthDp / height else PHONE_DETAIL_VIDEO_ASPECT_RATIO
                 },
-                inlineTopInset = if (!params.useOfficialInlinePortraitDetailExperience) {
+                inlineTopInset = if (clearStatusBar) {
+                    0.dp
+                } else if (!params.useOfficialInlinePortraitDetailExperience) {
                     playerTopInset
                 } else {
                     0.dp
@@ -801,6 +818,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
                         scale = params.inlinePlayerScale,
                         isFullscreen = false,
                         contentTopInset = playerTopInset,
+                        surfaceTopInset = if (clearStatusBar) 0.dp else playerTopInset,
                         statusBarBackdrop = statusBarBackdrop,
                     )
                 )
@@ -817,12 +835,19 @@ private fun VideoDetailPhonePlayerAmbientHost(
                 darkStatusBarIcons = params.darkStatusBarIcons,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .drawWithContent {
-                        val visibleHeight = phoneReturnGeometry.floatingPlayerTopInsetProvider().toPx()
-                        clipRect(bottom = visibleHeight.coerceIn(0f, size.height)) {
-                            this@drawWithContent.drawContent()
+                    .then(
+                        if (clearStatusBar) {
+                            // 清晰透出时视频面本身就在状态栏下方，返回几何的顶部基准为 0，不能再按它裁剪。
+                            Modifier
+                        } else {
+                            Modifier.drawWithContent {
+                                val visibleHeight = phoneReturnGeometry.floatingPlayerTopInsetProvider().toPx()
+                                clipRect(bottom = visibleHeight.coerceIn(0f, size.height)) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
                         }
-                    }
+                    )
                     .graphicsLayer { alpha = params.videoCardDetailChromeAlphaProvider() },
             )
         }

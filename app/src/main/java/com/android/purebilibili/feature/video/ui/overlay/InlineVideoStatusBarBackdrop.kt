@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -63,6 +64,8 @@ internal class InlineVideoStatusBarState(
     val targetCid: Long,
     val coverImage: MutableState<InlineStatusBarImage?>,
     val ambientFrame: MutableState<ImageBitmap?>,
+    /** 清晰透出：视频画面本身已铺到状态栏下方，原样输出不绘制模糊条或蒙层，仅按亮度反色图标。 */
+    val clearMode: Boolean = false,
 ) {
     var videoBoundsInWindow: (() -> Rect?)? by mutableStateOf(null)
 }
@@ -75,12 +78,13 @@ internal fun rememberInlineVideoStatusBarState(
     cid: Long,
     player: Player,
     collapseProgress: State<Float>,
+    clearMode: Boolean = false,
 ): InlineVideoStatusBarState {
     val cover = remember(bvid) { mutableStateOf<InlineStatusBarImage?>(null) }
     // 重测可以替换进度对象，同一媒体仍保留最后一次有效采样。
     val frame = remember(bvid, cid, player) { mutableStateOf<ImageBitmap?>(null) }
-    return remember(enabled, height, cid, collapseProgress, cover, frame) {
-        InlineVideoStatusBarState(enabled, height, collapseProgress, cid, cover, frame)
+    return remember(enabled, height, cid, collapseProgress, cover, frame, clearMode) {
+        InlineVideoStatusBarState(enabled, height, collapseProgress, cid, cover, frame, clearMode)
     }
 }
 
@@ -110,16 +114,43 @@ internal fun InlineVideoStatusBarBackdrop(
 ) {
     if (!state.enabled || state.height.value <= 0f) return
 
+    val clearMode = state.clearMode
+    var stripHeightToWidth by remember { mutableFloatStateOf(0f) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(state.height)
-            .background(Color.Black),
+            .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
+            .drawBehind {
+                if (clearMode) {
+                    // 清晰透出：展开态保持透明让视频画面透出；收起后视频回到状态栏下方，
+                    // 状态栏底色随折叠进度过渡为黑色，和模糊/黑色模式保持一致。
+                    val blackout = state.collapseProgress.value.coerceIn(0f, 1f)
+                    if (blackout > 0f) drawRect(Color.Black.copy(alpha = blackout))
+                } else {
+                    drawRect(Color.Black)
+                }
+            },
     ) {
         val cover = remember(state.coverImage, residentCover, openingCover) {
             // 同一张常驻封面同时供入场和等待首帧使用，避免挂载播放器时重切模糊来源。
             derivedStateOf { residentCover.value ?: state.coverImage.value ?: openingCover }
         }
+        if (darkStatusBarIcons != null && rememberVisualWorkActive()) {
+            InlineVideoStatusBarIconEffect(
+                state = state,
+                cover = cover,
+                stripHeightToWidth = { stripHeightToWidth },
+                darkStatusBarIcons = darkStatusBarIcons,
+            )
+        }
+        if (clearMode) {
+            // 清晰透出：视频画面本身已经顶到状态栏下方，直接原样输出，
+            // 不叠加任何蒙层/渐变；只保留图标按画面亮度自动反色。
+            return@Box
+        }
+
         val showBlur by remember(state, cover) {
             derivedStateOf {
                 shouldRenderInlineStatusBarBlur() &&
@@ -133,22 +164,12 @@ internal fun InlineVideoStatusBarBackdrop(
         // 番剧顶部条位于播放器外侧，直接绘制画面顶边，避免返回形变时混用两套窗口坐标。
         val videoBoundsInWindow = state.videoBoundsInWindow
         var stripBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
-        var stripHeightToWidth by remember { mutableFloatStateOf(0f) }
-        if (darkStatusBarIcons != null && rememberVisualWorkActive()) {
-            InlineVideoStatusBarIconEffect(
-                state = state,
-                cover = cover,
-                stripHeightToWidth = { stripHeightToWidth },
-                darkStatusBarIcons = darkStatusBarIcons,
-            )
-        }
 
         Box(
             modifier = Modifier
                 .matchParentSize()
                 // 裁剪离屏效果，避免 GPU 在相邻视频面上绘出模糊层的边缘。
                 .clipToBounds()
-                .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
                 .then(
                     if (videoBoundsInWindow != null) {
                         Modifier.onGloballyPositioned { stripBoundsInWindow = it.boundsInWindow() }

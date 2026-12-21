@@ -34,6 +34,8 @@ internal data class ContinuousPlayerHostLayout(
     val scale: State<Float>,
     val isFullscreen: Boolean,
     val contentTopInset: Dp = 0.dp,
+    /** 实际视频画面顶部的内边距；清晰透出状态栏时为 0，让画面铺到屏幕最上方。 */
+    val surfaceTopInset: Dp = contentTopInset,
     val viewportWidthProvider: (() -> Dp)? = null,
     val statusBarBackdrop: InlineVideoStatusBarState? = null,
 )
@@ -233,6 +235,7 @@ internal fun PortraitInlineVideoPlayerHost(
     showPlaybackErrorNotice: Boolean = false,
     viewportWidthProvider: (() -> Dp)? = null,
     statusBarBackdrop: InlineVideoStatusBarState? = null,
+    surfaceTopInset: Dp = contentTopInset,
 ) {
     val successState = uiState as? VideoPlaybackUiState.Success
     // 竖屏全屏由 PortraitVideoPager 接管播放面；内联 section 不得再合成。
@@ -269,6 +272,7 @@ internal fun PortraitInlineVideoPlayerHost(
                 isFullscreen = isFullscreen,
                 isInPipMode = isPipMode,
                 contentTopInset = contentTopInset,
+                surfaceTopInset = surfaceTopInset,
                 statusBarBackdrop = statusBarBackdrop,
                 transitionEnabled = transitionEnabled,
                 transitionChromeAlphaProvider = transitionChromeAlphaProvider,

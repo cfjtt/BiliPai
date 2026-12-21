@@ -1027,8 +1027,9 @@ private fun VideoPlayerOverlayContent(
             PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC)
     }
     val completionLabels = remember { completionOptions.map { it.label } }
-    // The legacy preference key now enables the inline-player Haze status-bar backdrop.
-    val immersiveVideoPageStatusBar = overlaySettings.immersiveVideoPageStatusBar
+    // The legacy preference key now enables the inline-player status-bar backdrop.
+    val immersiveVideoPageStatusBar =
+        overlaySettings.videoPageStatusBarMode != com.android.purebilibili.core.store.VideoPageStatusBarMode.BLACK
     val playerChromeStatusBarVisible = !resolveVideoDetailSystemBarsVisibilityPolicy(
         isFullscreenMode = isFullscreen,
         hideVideoPageStatusBar = immersiveVideoPageStatusBar,
