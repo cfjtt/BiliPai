@@ -648,15 +648,15 @@ class SpaceLoadPolicyTest {
     }
 
     @Test
-    fun `contribution video layout defaults to grid and toggles to single column`() {
-        assertEquals(SpaceContributionVideoLayoutMode.GRID, defaultSpaceContributionVideoLayoutMode())
-        assertEquals(
-            SpaceContributionVideoLayoutMode.SINGLE_COLUMN,
-            toggleSpaceContributionVideoLayoutMode(SpaceContributionVideoLayoutMode.GRID)
-        )
+    fun `contribution video layout defaults to single column and toggles to grid`() {
+        assertEquals(SpaceContributionVideoLayoutMode.SINGLE_COLUMN, defaultSpaceContributionVideoLayoutMode())
         assertEquals(
             SpaceContributionVideoLayoutMode.GRID,
             toggleSpaceContributionVideoLayoutMode(SpaceContributionVideoLayoutMode.SINGLE_COLUMN)
+        )
+        assertEquals(
+            SpaceContributionVideoLayoutMode.SINGLE_COLUMN,
+            toggleSpaceContributionVideoLayoutMode(SpaceContributionVideoLayoutMode.GRID)
         )
     }
 

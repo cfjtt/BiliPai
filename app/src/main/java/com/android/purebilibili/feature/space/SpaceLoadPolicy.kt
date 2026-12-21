@@ -485,7 +485,8 @@ internal fun resolveSpaceSingleColumnCoverRequestSpec(
 )
 
 internal fun defaultSpaceContributionVideoLayoutMode(): SpaceContributionVideoLayoutMode {
-    return SpaceContributionVideoLayoutMode.GRID
+    // 空间页投稿默认使用单列横卡布局；右上角菜单可切换为双列。
+    return SpaceContributionVideoLayoutMode.SINGLE_COLUMN
 }
 
 internal fun toggleSpaceContributionVideoLayoutMode(
