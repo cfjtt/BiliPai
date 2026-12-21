@@ -1,6 +1,11 @@
 package com.android.purebilibili.feature.space
 
+import com.android.purebilibili.core.store.HomeCoverDisplayStrategy
 import com.android.purebilibili.core.store.HomeFeedCardWidthPreset
+import androidx.compose.ui.layout.ContentScale
+import com.android.purebilibili.feature.home.HomeCoverBackdrop
+import com.android.purebilibili.feature.home.resolveHomeCoverBackdrop
+import com.android.purebilibili.feature.home.resolveHomeFeedCoverContentScale
 import com.android.purebilibili.data.model.response.FavFolder
 import com.android.purebilibili.data.model.response.SeasonArchiveItem
 import com.android.purebilibili.data.model.response.SeasonArchiveStat
@@ -1064,5 +1069,42 @@ class SpaceLoadPolicyTest {
         )
 
         assertTrue(seed?.hasCheeseTab == true)
+    }
+
+    @Test
+    fun `single column space cover is fixed to sixteen by ten and crops like related list`() {
+        assertEquals(16f / 10f, SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO, 0.0001f)
+        assertTrue(SPACE_SINGLE_COLUMN_COVER_MAX_WIDTH_DP == 140f)
+
+        val spec = resolveSpaceSingleColumnCoverRequestSpec(
+            screenWidthDp = 360,
+            density = 3f,
+            strategy = HomeCoverDisplayStrategy.AUTO,
+        )
+
+        assertTrue(spec.crop)
+        assertFalse(spec.preferOfficial43)
+        assertEquals(480, spec.widthPx)
+        assertEquals(300, spec.heightPx)
+        assertEquals("fill_480x300", spec.cacheKeySuffix)
+        assertEquals(
+            "https://i0.hdslb.com/bfs/archive/cover.jpg@480w_300h_1c.webp",
+            spec.resolveUrl("https://i0.hdslb.com/bfs/archive/cover.jpg"),
+        )
+        assertFalse(
+            resolveSpaceSingleColumnCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.FIT).crop,
+        )
+        assertTrue(
+            resolveHomeFeedCoverContentScale(
+                SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO,
+                HomeCoverDisplayStrategy.AUTO,
+            ) == ContentScale.Crop,
+        )
+        assertTrue(
+            resolveHomeCoverBackdrop(
+                SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO,
+                HomeCoverDisplayStrategy.AUTO,
+            ) == HomeCoverBackdrop.NONE,
+        )
     }
 }

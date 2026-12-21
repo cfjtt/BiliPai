@@ -1,11 +1,15 @@
 package com.android.purebilibili.feature.space
 
 import androidx.compose.ui.unit.dp
+import com.android.purebilibili.core.store.HomeCoverDisplayStrategy
 import com.android.purebilibili.core.store.HomeFeedCardWidthPreset
 import com.android.purebilibili.core.util.BilibiliNavigationTarget
 import com.android.purebilibili.core.util.BilibiliNavigationTargetParser
 import com.android.purebilibili.core.util.WindowWidthSizeClass
 import com.android.purebilibili.core.util.resolveWindowWidthSizeClass
+import com.android.purebilibili.feature.home.HOME_FEED_BILIPAI_COVER_ASPECT_RATIO
+import com.android.purebilibili.feature.home.HomeCoverRequestSpec
+import com.android.purebilibili.feature.home.resolveHomeCoverRequestSpec
 import com.android.purebilibili.feature.home.resolveHomeFeedGridColumns
 import com.android.purebilibili.data.model.response.FavFolder
 import com.android.purebilibili.data.model.response.SeasonArchiveItem
@@ -457,6 +461,28 @@ internal enum class SpaceContributionVideoLayoutMode {
     GRID,
     SINGLE_COLUMN
 }
+
+/**
+ * 空间页单列横卡封面固定 16:10，与播放页下方相关推荐、历史记录卡片保持一致，
+ * 不跟随首页封面比例设置（避免 4:3 档把横卡封面撑高、16:9 原图在 4:3 框内留白）。
+ */
+internal const val SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO = HOME_FEED_BILIPAI_COVER_ASPECT_RATIO
+
+/** 单列横卡封面宽度上限与相关推荐透明横卡一致（140dp）。 */
+internal const val SPACE_SINGLE_COLUMN_COVER_MAX_WIDTH_DP = 140f
+
+/** 单列横卡封面请求：沿用相关推荐的尺寸估算与裁切策略。 */
+internal fun resolveSpaceSingleColumnCoverRequestSpec(
+    screenWidthDp: Int,
+    density: Float,
+    strategy: HomeCoverDisplayStrategy,
+): HomeCoverRequestSpec = resolveHomeCoverRequestSpec(
+    cardWidthDp = (screenWidthDp * 0.42f).coerceAtLeast(120f),
+    density = density,
+    useLowQualityCover = false,
+    coverAspectRatio = SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO,
+    strategy = strategy,
+)
 
 internal fun defaultSpaceContributionVideoLayoutMode(): SpaceContributionVideoLayoutMode {
     return SpaceContributionVideoLayoutMode.GRID

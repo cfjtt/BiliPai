@@ -131,6 +131,7 @@ import com.android.purebilibili.data.model.response.ReplyInteractionData
 import com.android.purebilibili.feature.dynamic.resolveDynamicActionButtonSlotWeight
 import com.android.purebilibili.feature.dynamic.resolveDynamicActionButtonSpacing
 import com.android.purebilibili.feature.dynamic.resolveDynamicCardContentPadding
+import com.android.purebilibili.feature.dynamic.resolveDynamicCardFeedContentPadding
 import com.android.purebilibili.feature.dynamic.resolveDynamicCardOuterPadding
 import com.android.purebilibili.feature.dynamic.resolveDynamicLikeState
 import com.android.purebilibili.data.model.response.DynamicStatModule
@@ -499,6 +500,11 @@ fun DynamicCardV2(
         onDismissRequest = { showReplyInteractionDialog = null },
     )
 
+    val cardContentPadding = if (isDetail) {
+        resolveDynamicCardContentPadding()
+    } else {
+        resolveDynamicCardFeedContentPadding()
+    }
     val hasOuterWallpaperCard = !isDetail && LocalGlobalWallpaperBackdropVisible.current
     val wallpaperSurface = if (hasOuterWallpaperCard) {
         val shape = AppShapes.container(ContainerLevel.Card)
@@ -546,7 +552,7 @@ fun DynamicCardV2(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = resolveDynamicCardContentPadding())
+                .padding(horizontal = cardContentPadding)
                 .padding(
                     top = if (isDetail) AppSpacingTokens.Medium else AppSpacingTokens.ExtraSmall,
                     bottom = if (isDetail) AppSpacingTokens.None else AppSpacingTokens.ExtraSmall,
@@ -931,7 +937,7 @@ private fun DynamicCardFeedFooter(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = resolveDynamicCardContentPadding())
+                .padding(horizontal = resolveDynamicCardFeedContentPadding())
                 .clip(AppShapes.container(ContainerLevel.Chip))
                 .appActionClickable(enabled = onUnfoldRelatedClick != null) {
                     onUnfoldRelatedClick?.invoke(item.id_str)
@@ -1815,7 +1821,11 @@ private fun DynamicOpusMedia(
         val opusExpandedSourceRects = remember(renderableOpusPics) {
             mutableMapOf<Int, androidx.compose.ui.geometry.Rect>()
         }
-        val opusImageInsetDp = resolveDynamicCardContentPadding()
+        val opusImageInsetDp = if (isDetail) {
+            resolveDynamicCardContentPadding()
+        } else {
+            resolveDynamicCardFeedContentPadding()
+        }
         val opusExpandedImageCornerRadiusDp = AppShapes.concentricInnerCornerDp(
             inset = opusImageInsetDp,
             fallbackLevel = ContainerLevel.Card,

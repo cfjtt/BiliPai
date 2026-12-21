@@ -1653,11 +1653,13 @@ private fun SpaceContent(
     val homeSettings by remember(context) { com.android.purebilibili.core.store.SettingsManager.getHomeSettings(context) }
         .collectAsStateWithLifecycle(initialValue = remember { com.android.purebilibili.core.store.SettingsManager.getInitialHomeSettings() })
     val sharedTabsCoroutineScope = rememberCoroutineScope()
-    // 外边距由卡片风格决定，不依赖各分页的网格列数；共享主栏与分页使用同一来源。
-    val outerPaddingDp = maxOf(16, resolveHomeFeedCardLayout(
+    // 列表卡片左右边距跟随首页卡片风格（默认 2dp），头部/标签/错误态保持 16dp 视觉边距。
+    val homeFeedOuterPaddingDp = resolveHomeFeedCardLayout(
         style = homeSettings.homeFeedCardStyle,
         widthSizeClass = windowSizeClass.widthSizeClass,
-    ).outerPaddingDp).dp
+    ).outerPaddingDp
+    val listOuterPaddingDp = homeFeedOuterPaddingDp.dp
+    val outerPaddingDp = maxOf(16, homeFeedOuterPaddingDp).dp
     val selectedMainTab = state.tabShellState.selectedTab
     val collectionPreviewKeys = remember(state.seasons, state.series) {
         buildMap<Any, SpaceCollectionPreviewKey> {
@@ -2319,8 +2321,8 @@ private fun SpaceContent(
                     }
                 ),
             contentPadding = PaddingValues(
-                start = outerPaddingDp,
-                end = outerPaddingDp,
+                start = listOuterPaddingDp,
+                end = listOuterPaddingDp,
                 top = chromeTopInset,
                 bottom = bottomInset + 24.dp +
                     if (com.android.purebilibili.core.ui.rememberNowPlayingBarOverlayVisible()) {
@@ -2376,7 +2378,7 @@ private fun SpaceContent(
                     sharedTransitionScope = lazyGridSharedTransitionScope,
                     animatedVisibilityScope = lazyGridAnimatedVisibilityScope,
                     chromeTopInset = chromeTopInset,
-                    outerPadding = outerPaddingDp,
+                    outerPadding = listOuterPaddingDp,
                     useExpandedLayout = adaptiveLayoutSpec.useExpandedHeader,
                     bannerPage = sharedBannerPage,
                     onBannerPageChange = { sharedBannerPage = it },
@@ -3853,6 +3855,8 @@ private fun SpaceHeader(
     onRegisterBannerPreviewTrigger: ((() -> Unit)?) -> Unit = {},
 ) {
     val context = LocalContext.current
+    // 列表网格收窄到首页卡片边距后，头部非 banner 内容补回差额，保持距屏幕 16dp。
+    val headerContentInset = (16.dp - outerPadding).coerceAtLeast(0.dp)
     val isDarkTheme = com.android.purebilibili.core.ui.isAppInDarkTheme()
     val resolvedPhoto = if (isDarkTheme && userInfo.nightTopPhoto.isNotBlank()) {
         userInfo.nightTopPhoto
@@ -4158,7 +4162,7 @@ private fun SpaceHeader(
                     .graphicsLayer {
                         alpha = 1f - collapseFractionProvider()
                     }
-                    .padding(top = avatarTopPadding, start = 4.dp, end = 0.dp),
+                    .padding(top = avatarTopPadding, start = 4.dp + headerContentInset, end = headerContentInset),
                 verticalAlignment = Alignment.Top
             ) {
                 val avatarModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -4337,7 +4341,7 @@ private fun SpaceHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { alpha = 1f - collapseFractionProvider() }
-                    .padding(start = 4.dp, end = 0.dp, top = 10.dp, bottom = 8.dp),
+                    .padding(start = 4.dp + headerContentInset, end = headerContentInset, top = 10.dp, bottom = 8.dp),
             )
         }
 
@@ -4364,7 +4368,7 @@ private fun SpaceHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { alpha = 1f - collapseFractionProvider() }
-                .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                .padding(start = 4.dp + headerContentInset, end = 4.dp + headerContentInset, top = 2.dp, bottom = 6.dp),
         )
         }
     }
@@ -4814,7 +4818,7 @@ private fun SpaceContributionVideoSummaryBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppText(
@@ -5753,10 +5757,19 @@ private fun SpaceArchiveListItemRow(
     }
     val densityValue = density.density
     val sourceRoute = LocalVideoCardSharedElementSourceRoute.current
-    val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
-        cover,
-        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
-    )
+    val coverStrategy = com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy.current
+    val stationaryCoverUrl = remember(cover, configuration.screenWidthDp, densityValue, coverStrategy) {
+        val normalized = FormatUtils.fixImageUrl(cover)
+        if (normalized.isBlank()) {
+            normalized
+        } else {
+            resolveSpaceSingleColumnCoverRequestSpec(
+                screenWidthDp = configuration.screenWidthDp,
+                density = densityValue,
+                strategy = coverStrategy,
+            ).resolveUrl(normalized)
+        }
+    }
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
@@ -5798,10 +5811,10 @@ private fun SpaceArchiveListItemRow(
     )
 
     HorizontalVideoCardFrame(
-        horizontalCoverMaxWidthDp = com.android.purebilibili.feature.home.components.cards.WIDE_LIST_COVER_MAX_WIDTH_DP,
+        coverAspectRatio = SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO,
+        horizontalCoverMaxWidthDp = SPACE_SINGLE_COLUMN_COVER_MAX_WIDTH_DP,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
             .videoCardSourceAnchor(
                 sharedTransitionKey.orEmpty(),
                 cardShellShape,
@@ -5870,12 +5883,15 @@ private fun SpaceArchiveListItemRow(
                     coverBoundsRef.value = coordinates
                 },
         coverContent = {
-            PageAwareAsyncImage(
+            com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = null,
                 contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
-                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+                    SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO
+                ),
+                backdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(
+                    SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO
                 ),
                 modifier = Modifier.fillMaxSize()
             )

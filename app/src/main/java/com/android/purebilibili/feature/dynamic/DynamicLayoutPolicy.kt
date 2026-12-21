@@ -73,6 +73,9 @@ internal fun resolveDynamicCardOuterPadding(): Dp = 0.dp
 
 internal fun resolveDynamicCardContentPadding(): Dp = 12.dp
 
+/** 动态信息流卡片内容左右边距：对齐首页卡片 2dp；详情页继续使用 12dp 阅读边距。 */
+internal fun resolveDynamicCardFeedContentPadding(): Dp = 2.dp
+
 internal fun resolveDynamicActionButtonSlotWeight(): Float = 1f
 
 internal fun resolveDynamicActionButtonSpacing(): Dp = 8.dp

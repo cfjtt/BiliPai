@@ -303,6 +303,24 @@ class SpaceScreenStructureTest {
         assertTrue(source.contains("onLikedVideosClick: ((Long, String) -> Unit)? = null"))
     }
 
+    @Test
+    fun `space single column card uses fixed sixteen by ten cover and home list margins`() {
+        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val archiveCard = source
+            .substringAfter("private fun SpaceArchiveListItemRow(")
+            .substringBefore("private fun SpaceAudioListItem(")
+
+        assertTrue(archiveCard.contains("coverAspectRatio = SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO"))
+        assertTrue(archiveCard.contains("horizontalCoverMaxWidthDp = SPACE_SINGLE_COLUMN_COVER_MAX_WIDTH_DP"))
+        assertTrue(archiveCard.contains("resolveSpaceSingleColumnCoverRequestSpec("))
+        assertTrue(archiveCard.contains("HomeCardCoverImage("))
+        assertFalse(archiveCard.contains(".padding(horizontal = 16.dp)"))
+        assertTrue(source.contains("val listOuterPaddingDp = homeFeedOuterPaddingDp.dp"))
+        assertTrue(source.contains("start = listOuterPaddingDp"))
+        assertTrue(source.contains("outerPadding = listOuterPaddingDp"))
+        assertTrue(source.contains("val headerContentInset = (16.dp - outerPadding).coerceAtLeast(0.dp)"))
+    }
+
     private fun loadSource(path: String): String {
         val normalizedPath = path.removePrefix("app/")
         val sourceFile = listOf(

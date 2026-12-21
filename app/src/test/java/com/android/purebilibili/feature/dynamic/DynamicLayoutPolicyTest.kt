@@ -53,6 +53,7 @@ class DynamicLayoutPolicyTest {
     fun `dynamic cards use flat list spacing`() {
         assertEquals(0.dp, resolveDynamicCardOuterPadding())
         assertEquals(12.dp, resolveDynamicCardContentPadding())
+        assertEquals(2.dp, resolveDynamicCardFeedContentPadding())
     }
 
     @Test

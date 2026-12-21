@@ -92,6 +92,27 @@ class FavoriteSearchCardStructureTest {
         )
     }
 
+    @Test
+    fun `history and favorite lists follow home card outer padding`() {
+        val source = loadSource(COMMON_LIST_SCREEN_PATH)
+        assertTrue(
+            "history/favorite grid must use the home card outer padding",
+            source.contains("val gridOuterPaddingDp = cardLayout.outerPaddingDp"),
+        )
+        assertFalse(
+            "history/favorite grid must not keep the old 12dp outer padding",
+            source.contains("val gridOuterPaddingDp = if (isPersonalList) 12"),
+        )
+    }
+
+    @Test
+    fun `dynamic feed uses home style content padding while detail keeps reading inset`() {
+        val source = loadSource(DYNAMIC_CARD_PATH)
+        assertTrue(source.contains("resolveDynamicCardFeedContentPadding()"))
+        assertTrue(source.contains("if (isDetail) {"))
+        assertFalse(source.contains(".padding(horizontal = resolveDynamicCardContentPadding())"))
+    }
+
     private fun loadSource(path: String): String {
         val candidates = listOf(File(path), File("../$path"))
         return candidates.first { it.exists() }.readText()
@@ -104,5 +125,7 @@ class FavoriteSearchCardStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/list/ListViewModel.kt"
         const val FAVORITE_MODELS_PATH =
             "core-data/src/main/java/com/android/purebilibili/data/model/response/FavoriteModels.kt"
+        const val DYNAMIC_CARD_PATH =
+            "app/src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicCard.kt"
     }
 }

@@ -66,7 +66,8 @@ internal fun LazyStaggeredGridScope.SpaceLoadingSkeleton(
         )
     }
     item(key = "space_skeleton_section", span = StaggeredGridItemSpan.FullLine) {
-        ContentSkeletonBlock(blockColor, Modifier.width(92.dp).height(20.dp))
+        // 列表网格已收窄到首页卡片边距（2dp），分区标题补回 14dp 保持 16dp 视觉边距。
+        ContentSkeletonBlock(blockColor, Modifier.padding(start = 14.dp).width(92.dp).height(20.dp))
     }
     items(
         count = columns * 4,

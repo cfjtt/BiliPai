@@ -3398,7 +3398,8 @@ internal fun CommonListContent(
     val cardLayout = remember {
         com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(HomeFeedCardStyle.BILIPAI)
     }
-    val gridOuterPaddingDp = if (isPersonalList) 12 else cardLayout.outerPaddingDp
+    // 历史记录/收藏列表的左右边距跟随首页卡片风格（默认 2dp），不再额外放大。
+    val gridOuterPaddingDp = cardLayout.outerPaddingDp
     val gridItemSpacingDp = if (isPersonalList) 12 else cardLayout.itemSpacingDp
     val skeletonCoverAspectRatio = cardLayout.coverAspectRatio
     val resolvedGridState = gridState ?: rememberCompatibleStaggeredGridState()
