@@ -2,9 +2,8 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="26dp" />
-            <solid android:color="#FF121212" />
+            <solid android:color="#FF0B0E1E" />
         </shape>
     </item>
-    <item android:drawable="@mipmap/ic_launcher_blue_snow_maid_announcement_foreground" />
+    <item android:drawable="@mipmap/ic_launcher_xiaopozhan_foreground" />
 </layer-list>

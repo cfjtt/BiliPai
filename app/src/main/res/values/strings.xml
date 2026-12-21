@@ -344,12 +344,12 @@
     <string name="permission_status_granted">已授权</string>
     <string name="permission_status_not_granted">未授权</string>
     <string name="icon_group_featured">精选</string>
-    <string name="icon_blue_snow_maid">蓝雪女仆</string>
-    <string name="icon_blue_snow_maid_description">蓝白女仆主题</string>
-    <string name="icon_blue_snow_maid_announcement">蓝雪女仆·喇叭</string>
-    <string name="icon_blue_snow_maid_announcement_description">居中扩音器主题</string>
-    <string name="icon_blue_snow_maid_front">蓝雪女仆·正面</string>
-    <string name="icon_blue_snow_maid_front_description">正面微笑主题</string>
+    <string name="icon_blue_snow_maid">小破站</string>
+    <string name="icon_blue_snow_maid_description">霓虹小电视主题</string>
+    <string name="icon_blue_snow_maid_announcement">小破站·喇叭版</string>
+    <string name="icon_blue_snow_maid_announcement_description">霓虹小电视主题（喇叭版）</string>
+    <string name="icon_blue_snow_maid_front">小破站·正面版</string>
+    <string name="icon_blue_snow_maid_front_description">霓虹小电视主题（正面版）</string>
     <string name="icon_3d">弹幕播放窗</string>
     <string name="icon_3d_description">暖白墨灰弹幕窗，适配桌面形状与主题配色</string>
     <string name="icon_bilipai">BiliPai</string>
@@ -1042,8 +1042,8 @@
     <!-- Startup and icon settings -->
     <string name="appearance_section_splash_icon">开屏与图标</string>
     <string name="appearance_app_icon_title">应用图标</string>
-    <string name="appearance_icon_blue_snow_maid">蓝雪女仆</string>
-    <string name="appearance_icon_blue_snow_maid_front">蓝雪女仆·正面</string>
+    <string name="appearance_icon_blue_snow_maid">小破站</string>
+    <string name="appearance_icon_blue_snow_maid_front">小破站·正面版</string>
     <string name="appearance_icon_bilipai_pink">BiliPai 粉</string>
     <string name="appearance_icon_bilipai_white">BiliPai 白</string>
     <string name="appearance_icon_yuki">比心少女</string>

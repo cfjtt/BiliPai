@@ -342,12 +342,12 @@
     <string name="permission_status_granted">Granted</string>
     <string name="permission_status_not_granted">Not granted</string>
     <string name="icon_group_featured">Featured</string>
-    <string name="icon_blue_snow_maid">Blue Snow Maid</string>
-    <string name="icon_blue_snow_maid_description">Blue and white maid theme</string>
-    <string name="icon_blue_snow_maid_announcement">Blue Snow Maid · Megaphone</string>
-    <string name="icon_blue_snow_maid_announcement_description">Centered megaphone theme</string>
-    <string name="icon_blue_snow_maid_front">Blue Snow Maid · Front</string>
-    <string name="icon_blue_snow_maid_front_description">Front-facing smile theme</string>
+    <string name="icon_blue_snow_maid">Xiaopozhan</string>
+    <string name="icon_blue_snow_maid_description">Neon TV theme</string>
+    <string name="icon_blue_snow_maid_announcement">Xiaopozhan · Megaphone</string>
+    <string name="icon_blue_snow_maid_announcement_description">Neon TV theme (megaphone)</string>
+    <string name="icon_blue_snow_maid_front">Xiaopozhan · Front</string>
+    <string name="icon_blue_snow_maid_front_description">Neon TV theme (front)</string>
     <string name="icon_3d">Play window</string>
     <string name="icon_3d_description">A warm white and charcoal play window that adapts to launcher shapes and theme colors</string>
     <string name="icon_bilipai">BiliPai</string>
@@ -1040,8 +1040,8 @@
     <!-- Startup and icon settings -->
     <string name="appearance_section_splash_icon">Startup and icons</string>
     <string name="appearance_app_icon_title">App icon</string>
-    <string name="appearance_icon_blue_snow_maid">Blue Snow Maid</string>
-    <string name="appearance_icon_blue_snow_maid_front">Blue Snow Maid (front view)</string>
+    <string name="appearance_icon_blue_snow_maid">Xiaopozhan</string>
+    <string name="appearance_icon_blue_snow_maid_front">Xiaopozhan (front)</string>
     <string name="appearance_icon_bilipai_pink">BiliPai Pink</string>
     <string name="appearance_icon_bilipai_white">BiliPai White</string>
     <string name="appearance_icon_yuki">Heart pose</string>
