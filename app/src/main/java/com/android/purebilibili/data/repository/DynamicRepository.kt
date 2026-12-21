@@ -41,6 +41,8 @@ object DynamicRepository {
         val users: DynamicUserPaginationRegistry = DynamicUserPaginationRegistry(),
     )
     private var accountPagination: AccountPagination? = null
+    private val _unreadClearedSignal = MutableSharedFlow<AccountSessionIdentity>(extraBufferCapacity = 4)
+    val unreadClearedSignal: SharedFlow<AccountSessionIdentity> = _unreadClearedSignal.asSharedFlow()
     private val feedPagination get() = paginationForAccount().feed
     private val userFeedPagination get() = paginationForAccount().users
     private val detailSeeds = object : LinkedHashMap<String, DynamicItem>(16, 0.75f, true) {
@@ -174,6 +176,9 @@ object DynamicRepository {
             type = type,
             updateBaseline = updateBaseline,
         )
+        if (type == "all") {
+            _unreadClearedSignal.tryEmit(TokenManager.accountIdentity.value)
+        }
     }
     
     /**
