@@ -819,7 +819,17 @@ internal fun videoDetailPhoneReturnFrameProvider(
             ((!transitionEnabled && deferInlinePlayerHost) || sharedEntryOwnsCover) &&
                 !isFullscreenMode && !isPipMode
         }
-        val entryCoverAlpha = if (currentBvid == bvid && residentOwnsEntryCover) {
+        val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
+            autoPlayOnOpen = autoPlayOnOpenEnabled,
+            keepCoverForManualStart = false,
+            forceCoverDuringReturnAnimation = false,
+            isFullscreen = isFullscreenMode,
+            isPortraitFullscreen = false,
+            isInPipMode = isPipMode,
+        )
+        val entryCoverAlpha = if (
+            currentBvid == bvid && residentOwnsEntryCover && !blackLoadingEntryPlaceholder
+        ) {
             resolveVideoDetailEntryCoverAlpha(
                 autoPlay = autoPlayOnOpenEnabled,
                 playerMediaReady = playerEntryMediaReady(),

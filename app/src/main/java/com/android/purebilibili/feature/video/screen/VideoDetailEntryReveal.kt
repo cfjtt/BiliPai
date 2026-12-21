@@ -173,6 +173,25 @@ internal fun shouldUseResidentCoverFirstFrameFadeForPlainEntry(
     !isFullscreenMode &&
     !isPipMode
 
+/**
+ * 点击视频进入详情页（自动播放）时，播放器区域不再用卡片封面占位：
+ * 首帧渲染前显示黑底 + 现有「正在缓冲」提示，首帧就绪后直接显示画面并播放。
+ * 返回动画、手动候播（关闭自动播放）、全屏、竖屏全屏与小窗仍沿用原有封面衔接。
+ */
+internal fun shouldUseBlackLoadingEntryPlaceholder(
+    autoPlayOnOpen: Boolean,
+    keepCoverForManualStart: Boolean,
+    forceCoverDuringReturnAnimation: Boolean,
+    isFullscreen: Boolean,
+    isPortraitFullscreen: Boolean,
+    isInPipMode: Boolean,
+): Boolean = autoPlayOnOpen &&
+    !keepCoverForManualStart &&
+    !forceCoverDuringReturnAnimation &&
+    !isFullscreen &&
+    !isPortraitFullscreen &&
+    !isInPipMode
+
 /** Keep the resident cover until the player has drawn its cover or shown a frame. */
 internal fun resolveVideoDetailEntryCoverAlpha(
     autoPlay: Boolean,

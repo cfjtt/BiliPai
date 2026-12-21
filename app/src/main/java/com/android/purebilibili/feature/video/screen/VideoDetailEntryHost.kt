@@ -196,29 +196,13 @@ internal fun VideoDetailOpeningPreview(
                 .onPlaced {
                     entryCover.defaultInlinePreviewPlaced = !fullscreen && metrics == null && !usePortraitInline
                 },
+            contentAlignment = Alignment.Center,
         ) {
-            if (openingCover != null) {
-                Image(openingCover.painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else if (coverUrl.isNotBlank()) {
-                val context = LocalContext.current
-                val request = remember(context, coverUrl) {
-                    ImageRequest.Builder(context)
-                        .data(FormatUtils.fixImageUrl(coverUrl))
-                        .suppressGlobalImagePlaceholder()
-                        .crossfade(false)
-                        .build()
-                }
-                PageAwareAsyncImage(
-                    colorFilter = rememberContentImageDimFilter(),
-                    model = request,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    onSuccess = { success ->
-                        (success.result.image as? BitmapImage)?.let(entryCover::retainPreview)
-                    },
-                )
-            }
+            // 进入详情页不再用卡片封面占位：黑底 + 现有“正在缓冲”提示，直到首帧可播放。
+            com.android.purebilibili.feature.video.ui.overlay.PlayerLoadingIndicator(
+                label = "正在缓冲",
+                tint = Color.White,
+            )
         }
     }
 }

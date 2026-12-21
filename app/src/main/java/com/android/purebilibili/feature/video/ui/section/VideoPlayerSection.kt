@@ -2,6 +2,7 @@
 package com.android.purebilibili.feature.video.ui.section
 
 import com.android.purebilibili.feature.video.screen.LocalInlinePlayerCovered
+import com.android.purebilibili.feature.video.screen.shouldUseBlackLoadingEntryPlaceholder
 
 import kotlinx.coroutines.flow.SharedFlow
 import com.android.purebilibili.feature.video.viewmodel.PlaybackEndResult
@@ -2239,8 +2240,17 @@ private fun VideoPlayerSectionContent(
 
         val startupOverlaysAllowed = !isInPipMode && !state.forceCoverOnly && !state.liveBackPreview &&
             !suppressTransientOverlaysForTransition
+        val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
+            autoPlayOnOpen = manualStartState.autoPlayOnOpenEnabled,
+            keepCoverForManualStart = keepCoverForManualStart,
+            forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
+            isFullscreen = isFullscreen,
+            isPortraitFullscreen = isPortraitFullscreen,
+            isInPipMode = isInPipMode,
+        )
         val waitingForStartup = manualStartPending || (!keepCoverForManualStart &&
-            (uiState is VideoPlaybackUiState.Loading || (isBuffering && observedPlayWhenReady)))
+            (uiState is VideoPlaybackUiState.Loading || (isBuffering && observedPlayWhenReady) ||
+                (blackLoadingEntryPlaceholder && !isFirstFrameRendered)))
         val startupLoadingCandidate = playerVisualWorkActive && startupOverlaysAllowed &&
             !hasPlayedCurrentMedia && !observedIsPlaying &&
             !(playerState.player.isPlaying && isFirstFrameRendered) &&
@@ -2251,6 +2261,7 @@ private fun VideoPlayerSectionContent(
             startupLoadingCandidate = startupLoadingCandidate,
             manualStartPending = manualStartPending,
             isBuffering = isBuffering,
+            forceBufferingLabel = blackLoadingEntryPlaceholder,
             mediaSourceFailed = mediaSourceFailed,
             loadFailed = loadFailed,
             contentTopInset = contentTopInset,
@@ -3668,7 +3679,16 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
         hasStartedSmoothReveal = hasStartedSmoothReveal,
         isSurfaceRevealSettling = isSurfaceRevealSettling,
     )
-    val showCover = holdEntryCoverUnderlay
+    // 自动播放进入详情页时不用卡片封面占位：黑底 + 现有「正在缓冲」直到首帧就绪。
+    val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
+        autoPlayOnOpen = autoPlayOnOpenEnabled,
+        keepCoverForManualStart = keepCoverForManualStart,
+        forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
+        isFullscreen = isFullscreen,
+        isPortraitFullscreen = isPortraitFullscreen,
+        isInPipMode = isInPipMode,
+    )
+    val showCover = holdEntryCoverUnderlay && !blackLoadingEntryPlaceholder
     val coverPresentation = rememberVideoPlayerCoverPresentation(
         bvid = bvid,
         requestCid = requestCid,
@@ -4615,6 +4635,7 @@ private fun BoxScope.VideoPlayerStartupStatus(
     startupLoadingCandidate: Boolean,
     manualStartPending: Boolean,
     isBuffering: Boolean,
+    forceBufferingLabel: Boolean = false,
     mediaSourceFailed: Boolean,
     loadFailed: Boolean,
     contentTopInset: Dp,
@@ -4633,7 +4654,7 @@ private fun BoxScope.VideoPlayerStartupStatus(
         )
     } else if (startupLoadingCandidate && recovery?.finished != false) {
         com.android.purebilibili.feature.video.ui.overlay.PlayerLoadingIndicator(
-            label = if (isBuffering) "正在缓冲" else "正在加载",
+            label = if (isBuffering || forceBufferingLabel) "正在缓冲" else "正在加载",
             tint = Color.White,
             modifier = Modifier.align(Alignment.Center)
                 .zIndex(if (manualStartPending) coverLayerZIndex + 1f else 0f),
