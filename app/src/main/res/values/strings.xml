@@ -5,7 +5,7 @@
     <string name="external_link_unavailable">无法打开此链接</string>
     <string name="history_activity_stats">阅读与观看统计</string>
     <string name="mini_player_notification_channel">小窗播放</string>
-    <string name="app_name">BiliPai</string>
+    <string name="app_name">小破站</string>
     <string name="navigation_dock_placement_title">导航栏位置</string>
     <string name="navigation_dock_placement_summary">将导航栏放在底部、左侧或右侧，适用于手机和平板</string>
     <string name="navigation_dock_placement_overrides_sidebar">左侧或右侧竖栏启用时，优先显示悬浮导航栏</string>

@@ -5,7 +5,7 @@
     <string name="external_link_unavailable">Couldn’t open this link</string>
     <string name="history_activity_stats">Reading and Viewing Stats</string>
     <string name="mini_player_notification_channel">Mini player</string>
-    <string name="app_name">BiliPai</string>
+    <string name="app_name">小破站</string>
     <string name="navigation_dock_placement_title">Navigation bar position</string>
     <string name="navigation_dock_placement_summary">Place the navigation bar at the bottom, left, or right on phones and tablets</string>
     <string name="navigation_dock_placement_overrides_sidebar">The floating navigation bar takes priority when the left or right position is active</string>

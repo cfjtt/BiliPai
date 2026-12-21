@@ -6,7 +6,7 @@
     <string name="external_link_unavailable">無法開啟此連結</string>
     <string name="history_activity_stats">閱讀與觀看統計</string>
     <string name="mini_player_notification_channel">小視窗播放</string>
-    <string name="app_name">BiliPai</string>
+    <string name="app_name">小破站</string>
     <string name="navigation_dock_placement_title">導覽列位置</string>
     <string name="navigation_dock_placement_summary">將導覽列放在底部、左側或右側，適用於手機和平板</string>
     <string name="navigation_dock_placement_overrides_sidebar">左側或右側直欄啟用時，優先顯示浮動導覽列</string>
