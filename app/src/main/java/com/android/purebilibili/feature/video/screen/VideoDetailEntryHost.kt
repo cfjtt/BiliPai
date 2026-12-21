@@ -196,13 +196,8 @@ internal fun VideoDetailOpeningPreview(
                 .onPlaced {
                     entryCover.defaultInlinePreviewPlaced = !fullscreen && metrics == null && !usePortraitInline
                 },
-            contentAlignment = Alignment.Center,
         ) {
-            // 进入详情页不再用卡片封面占位：黑底 + 现有“正在缓冲”提示，直到首帧可播放。
-            com.android.purebilibili.feature.video.ui.overlay.PlayerLoadingIndicator(
-                label = "正在缓冲",
-                tint = Color.White,
-            )
+            // 进入详情页不再用卡片封面占位：纯黑底等待首帧可播放，不显示任何加载提示。
         }
     }
 }

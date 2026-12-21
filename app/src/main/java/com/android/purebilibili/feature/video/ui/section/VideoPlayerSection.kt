@@ -2261,7 +2261,7 @@ private fun VideoPlayerSectionContent(
             startupLoadingCandidate = startupLoadingCandidate,
             manualStartPending = manualStartPending,
             isBuffering = isBuffering,
-            forceBufferingLabel = blackLoadingEntryPlaceholder,
+            suppressLoadingIndicator = blackLoadingEntryPlaceholder,
             mediaSourceFailed = mediaSourceFailed,
             loadFailed = loadFailed,
             contentTopInset = contentTopInset,
@@ -3679,7 +3679,7 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
         hasStartedSmoothReveal = hasStartedSmoothReveal,
         isSurfaceRevealSettling = isSurfaceRevealSettling,
     )
-    // 自动播放进入详情页时不用卡片封面占位：黑底 + 现有「正在缓冲」直到首帧就绪。
+    // 自动播放进入详情页时不用卡片封面占位：纯黑底直到首帧就绪，不显示任何加载提示。
     val blackLoadingEntryPlaceholder = shouldUseBlackLoadingEntryPlaceholder(
         autoPlayOnOpen = autoPlayOnOpenEnabled,
         keepCoverForManualStart = keepCoverForManualStart,
@@ -4635,7 +4635,7 @@ private fun BoxScope.VideoPlayerStartupStatus(
     startupLoadingCandidate: Boolean,
     manualStartPending: Boolean,
     isBuffering: Boolean,
-    forceBufferingLabel: Boolean = false,
+    suppressLoadingIndicator: Boolean = false,
     mediaSourceFailed: Boolean,
     loadFailed: Boolean,
     contentTopInset: Dp,
@@ -4652,9 +4652,9 @@ private fun BoxScope.VideoPlayerStartupStatus(
             modifier = Modifier.align(Alignment.Center)
                 .zIndex(coverLayerZIndex + 1f),
         )
-    } else if (startupLoadingCandidate && recovery?.finished != false) {
+    } else if (startupLoadingCandidate && recovery?.finished != false && !suppressLoadingIndicator) {
         com.android.purebilibili.feature.video.ui.overlay.PlayerLoadingIndicator(
-            label = if (isBuffering || forceBufferingLabel) "正在缓冲" else "正在加载",
+            label = if (isBuffering) "正在缓冲" else "正在加载",
             tint = Color.White,
             modifier = Modifier.align(Alignment.Center)
                 .zIndex(if (manualStartPending) coverLayerZIndex + 1f else 0f),
