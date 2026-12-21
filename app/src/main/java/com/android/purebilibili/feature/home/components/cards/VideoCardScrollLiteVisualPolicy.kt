@@ -8,7 +8,6 @@ import com.android.purebilibili.core.ui.transition.resolveVideoCardReturnListCov
 
 internal data class VideoCardScrollLiteVisualPolicy(
     val coverShadowElevationDp: Float,
-    val showCoverGradientMask: Boolean,
     val showHistoryProgressBar: Boolean,
     val showCompactStatsOnCover: Boolean,
     val showSecondaryStatsRow: Boolean
@@ -21,7 +20,6 @@ internal fun resolveVideoCardScrollLiteVisualPolicy(
     if (scrollLiteModeEnabled) {
         return VideoCardScrollLiteVisualPolicy(
             coverShadowElevationDp = 0f,
-            showCoverGradientMask = compactStatsOnCover,
             showHistoryProgressBar = false,
             showCompactStatsOnCover = compactStatsOnCover,
             showSecondaryStatsRow = !compactStatsOnCover
@@ -30,8 +28,7 @@ internal fun resolveVideoCardScrollLiteVisualPolicy(
 
     return VideoCardScrollLiteVisualPolicy(
         coverShadowElevationDp = 0f,
-        // 仅贴封面统计需要暗渐变；信息移到封面外时保持原图亮度。
-        showCoverGradientMask = compactStatsOnCover,
+        // 贴封面统计不再铺底部渐变遮罩，改用叠字自身柔光阴影贴合封面。
         showHistoryProgressBar = true,
         showCompactStatsOnCover = compactStatsOnCover,
         showSecondaryStatsRow = !compactStatsOnCover

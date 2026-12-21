@@ -11,28 +11,26 @@ import org.junit.Test
 class VideoCardScrollLiteVisualPolicyTest {
 
     @Test
-    fun `normal mode adds cover gradient behind compact stats`() {
+    fun `normal mode keeps compact stats on cover without gradient mask`() {
         val policy = resolveVideoCardScrollLiteVisualPolicy(
             scrollLiteModeEnabled = false,
             compactStatsOnCover = true
         )
 
         assertEquals(0f, policy.coverShadowElevationDp, 0.0001f)
-        assertTrue(policy.showCoverGradientMask)
         assertTrue(policy.showHistoryProgressBar)
         assertTrue(policy.showCompactStatsOnCover)
         assertFalse(policy.showSecondaryStatsRow)
     }
 
     @Test
-    fun `normal mode removes cover gradient when stats move below cover`() {
+    fun `normal mode keeps history bar when stats move below cover`() {
         val policy = resolveVideoCardScrollLiteVisualPolicy(
             scrollLiteModeEnabled = false,
             compactStatsOnCover = false
         )
 
         assertEquals(0f, policy.coverShadowElevationDp, 0.0001f)
-        assertFalse(policy.showCoverGradientMask)
         assertTrue(policy.showHistoryProgressBar)
         assertFalse(policy.showCompactStatsOnCover)
         assertTrue(policy.showSecondaryStatsRow)
@@ -46,7 +44,6 @@ class VideoCardScrollLiteVisualPolicyTest {
         )
 
         assertEquals(0f, policy.coverShadowElevationDp, 0.0001f)
-        assertTrue(policy.showCoverGradientMask)
         assertFalse(policy.showHistoryProgressBar)
         assertTrue(policy.showCompactStatsOnCover)
         assertFalse(policy.showSecondaryStatsRow)

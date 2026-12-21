@@ -193,14 +193,6 @@ import com.android.purebilibili.core.ui.AppStatusPillBus
 import com.android.purebilibili.core.ui.AppDialogAction
 import com.android.purebilibili.core.ui.AppDialogActionTone
 
-private val VideoCardCoverScrimBrush = Brush.verticalGradient(
-    colors = listOf(
-        Color.Transparent,
-        MediaContrastPalette.Scrim.copy(alpha = 0.3f),
-        MediaContrastPalette.Scrim.copy(alpha = 0.78f),
-    )
-)
-
 internal fun shouldOpenLongPressMenu(
     hasPreviewAction: Boolean,
     hasMenuAction: Boolean
@@ -1857,7 +1849,7 @@ private fun recordVideoCardClickSnapshot(
                         ) onlineCount.ifEmpty { "—" } else "",
                     ),
                 coverPresentation = VideoCardSourceCoverPresentation(
-                    showGradientMask = visualEnv.scrollLitePolicy.showCoverGradientMask,
+                    showGradientMask = false,
                     fitImage = coverContentScale == ContentScale.Fit,
                     showStatsOnCover = showCompactStatsOnCover,
                     showSecondaryStatOnCover = showCompactStatsOnCover &&
@@ -2037,7 +2029,6 @@ private fun VideoCardCoverSection(
             VideoCardCoverBadges(
                 video = video,
                 premiumBadgeLabel = premiumBadgeLabel,
-                showCoverGradientMask = visualEnv.scrollLitePolicy.showCoverGradientMask,
                 showHistoryProgressBar = visualEnv.scrollLitePolicy.showHistoryProgressBar && visualEnv.showHistoryProgressBar,
                 showCompactStatsOnCover = visualEnv.scrollLitePolicy.showCompactStatsOnCover,
                 coverOverlayBottomLayout = visualEnv.coverOverlayBottomLayout,
@@ -2711,7 +2702,6 @@ internal fun VideoCardStatusBadges(
 private fun BoxScope.VideoCardCoverBadges(
     video: VideoItem,
     premiumBadgeLabel: String?,
-    showCoverGradientMask: Boolean,
     showHistoryProgressBar: Boolean,
     showCompactStatsOnCover: Boolean,
     coverOverlayBottomLayout: VideoCardCoverOverlayBottomLayout,
@@ -2736,17 +2726,7 @@ private fun BoxScope.VideoCardCoverBadges(
         modifier = Modifier.align(Alignment.TopEnd).padding(AppSpacingTokens.Small),
     )
 
-    //  底部渐变遮罩
-
-    if (showCoverGradientMask) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(AppSpacingTokens.TripleExtraLarge + AppSpacingTokens.Small)
-                .align(Alignment.BottomCenter)
-                .background(VideoCardCoverScrimBrush)
-        )
-    }
+    // 封面底部不再铺整条渐变遮罩：叠字与图标靠自身柔光阴影贴合封面。
 
     if (showHistoryProgressBar) {
         Box(
@@ -2817,7 +2797,6 @@ private fun BoxScope.VideoCardCoverBadges(
                         useRealtimeHaze = useRealtimeHaze,
                         coverPillColors = coverPillColors,
                         textStyle = coverOverlayTextStyle,
-                        alpha = 0.94f,
                     )
                     if (compactStatsLayout.showSecondaryStat && secondaryStatText != null) {
                         HomeCoverStatBadge(
@@ -2855,16 +2834,12 @@ private fun BoxScope.VideoCardCoverBadges(
 
                 // 时长按实际宽度预留空间。
                 if (showDurationOnCover) {
-                    AppText(
+                    VideoCardCoverShadowText(
                         text = durationText,
-                        color = MediaContrastPalette.Foreground,
+                        style = coverOverlayTextStyle,
                         fontSize = MaterialTheme.typography.labelSmall.fontSize,
                         fontWeight = FontWeight.Medium,
-                        style = coverOverlayTextStyle,
-                        maxLines = 1,
-                        softWrap = false,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier
                     )
                 }
             },
@@ -2872,14 +2847,11 @@ private fun BoxScope.VideoCardCoverBadges(
     } else {
         //  非贴封面模式时，时长标签仍独立显示在右下角
         if (showDurationOnCover) {
-            AppText(
+            VideoCardCoverShadowText(
                 text = durationText,
-                color = MediaContrastPalette.Foreground,
+                style = coverOverlayTextStyle,
                 fontSize = MaterialTheme.typography.labelSmall.fontSize,
                 fontWeight = FontWeight.Medium,
-                style = coverOverlayTextStyle,
-                maxLines = 1,
-                softWrap = false,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -3466,7 +3438,7 @@ private fun HomeCoverStatBadge(
     useRealtimeHaze: Boolean,
     coverPillColors: HomeGlassResolvedColors,
     textStyle: TextStyle,
-    alpha: Float = 0.90f,
+    alpha: Float = 1f,
 ) {
     if (text.isBlank()) return
     HomeVideoBadgePill(

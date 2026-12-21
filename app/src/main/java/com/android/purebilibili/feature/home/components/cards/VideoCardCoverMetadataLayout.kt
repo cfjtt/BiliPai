@@ -11,6 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
@@ -102,20 +105,38 @@ internal fun VideoCardCoverStatLabel(
     textStyle: TextStyle,
     alpha: Float,
 ) {
-    AppIcon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(AppSpacingTokens.Small + AppSpacingTokens.Micro),
-        tint = MediaContrastPalette.Foreground.copy(alpha = alpha),
-    )
-    AppText(
+    val iconSize = AppSpacingTokens.Small + AppSpacingTokens.Micro
+    Box(
+        modifier = Modifier
+            .size(iconSize)
+            .drawBehind {
+                // 图标自带的小范围柔光晕：替代整条底部遮罩，只跟随图标不铺成色块。
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.42f * alpha),
+                            Color.Black.copy(alpha = 0.18f * alpha),
+                            Color.Transparent,
+                        ),
+                        radius = size.minDimension * 1.1f,
+                    )
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(iconSize),
+            tint = MediaContrastPalette.Foreground.copy(alpha = alpha),
+        )
+    }
+    VideoCardCoverShadowText(
         text = text,
+        style = textStyle,
         color = MediaContrastPalette.Foreground.copy(alpha = alpha),
         fontSize = MaterialTheme.typography.labelSmall.fontSize,
         fontWeight = FontWeight.Medium,
-        style = textStyle,
-        maxLines = 1,
-        softWrap = false,
     )
 }
 
