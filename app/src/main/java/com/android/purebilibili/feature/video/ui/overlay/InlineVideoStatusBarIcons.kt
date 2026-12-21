@@ -46,17 +46,12 @@ internal fun InlineVideoStatusBarIconEffect(
         }
     }
 
-    LaunchedEffect(state.collapseProgress, darkStatusBarIcons, state.clearMode) {
+    LaunchedEffect(state.collapseProgress, darkStatusBarIcons) {
         snapshotFlow {
             val color = sourceColor ?: return@snapshotFlow null
-            val imageAlpha = if (state.clearMode) {
-                // 清晰透出没有压暗蒙层，直接按原画面亮度判断图标反色。
-                1f - state.collapseProgress.value
-            } else {
-                (1f - InlineStatusBarScrimAlpha) * (1f - state.collapseProgress.value)
-            }
+            val imageAlpha = (1f - InlineStatusBarScrimAlpha) * (1f - state.collapseProgress.value)
             val luminance = Color(color.red * imageAlpha, color.green * imageAlpha, color.blue * imageAlpha).luminance()
-            shouldUseDarkInlineStatusBarIcons(luminance, darkStatusBarIcons.value, state.clearMode)
+            shouldUseDarkInlineStatusBarIcons(luminance, darkStatusBarIcons.value)
         }.collectLatest { dark ->
             if (dark == null) {
                 darkStatusBarIcons.value = false
@@ -72,16 +67,8 @@ internal fun InlineVideoStatusBarIconEffect(
 }
 
 /** The band between the thresholds retains the current tone. */
-private fun shouldUseDarkInlineStatusBarIcons(
-    luminance: Float,
-    currentlyDark: Boolean,
-    clearMode: Boolean,
-): Boolean = if (clearMode) {
-    // 清晰透出无压暗蒙层：按原画面亮度在深浅图标之间切换，中间保留滞回带避免闪烁。
-    if (currentlyDark) luminance > 0.4f else luminance >= 0.5f
-} else {
+private fun shouldUseDarkInlineStatusBarIcons(luminance: Float, currentlyDark: Boolean): Boolean =
     if (currentlyDark) luminance > 0.16f else luminance >= 0.23f
-}
 
 private data class TopEdgeColorInput(
     val image: ImageBitmap,

@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -64,8 +63,6 @@ internal class InlineVideoStatusBarState(
     val targetCid: Long,
     val coverImage: MutableState<InlineStatusBarImage?>,
     val ambientFrame: MutableState<ImageBitmap?>,
-    /** 清晰透出：视频画面上延铺满状态栏区域，状态栏背景保持透明（仅收起时压黑），图标按原画面亮度反色。 */
-    val clearMode: Boolean = false,
 ) {
     var videoBoundsInWindow: (() -> Rect?)? by mutableStateOf(null)
 }
@@ -78,13 +75,12 @@ internal fun rememberInlineVideoStatusBarState(
     cid: Long,
     player: Player,
     collapseProgress: State<Float>,
-    clearMode: Boolean = false,
 ): InlineVideoStatusBarState {
     val cover = remember(bvid) { mutableStateOf<InlineStatusBarImage?>(null) }
     // 重测可以替换进度对象，同一媒体仍保留最后一次有效采样。
     val frame = remember(bvid, cid, player) { mutableStateOf<ImageBitmap?>(null) }
-    return remember(enabled, height, cid, collapseProgress, cover, frame, clearMode) {
-        InlineVideoStatusBarState(enabled, height, collapseProgress, cid, cover, frame, clearMode)
+    return remember(enabled, height, cid, collapseProgress, cover, frame) {
+        InlineVideoStatusBarState(enabled, height, collapseProgress, cid, cover, frame)
     }
 }
 
@@ -114,29 +110,30 @@ internal fun InlineVideoStatusBarBackdrop(
 ) {
     if (!state.enabled || state.height.value <= 0f) return
 
-    val clearMode = state.clearMode
-    var stripHeightToWidth by remember { mutableFloatStateOf(0f) }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(state.height)
-            .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
-            .drawBehind {
-                if (clearMode) {
-                    // 清晰透出：展开态视频画面本身铺到状态栏下方，这里保持透明；
-                    // 播放器收起时按折叠进度压黑，避免状态栏区域透出页面内容。
-                    val blackout = state.collapseProgress.value.coerceIn(0f, 1f)
-                    if (blackout > 0f) drawRect(Color.Black.copy(alpha = blackout))
-                } else {
-                    drawRect(Color.Black)
-                }
-            },
+            .background(Color.Black),
     ) {
         val cover = remember(state.coverImage, residentCover, openingCover) {
             // 同一张常驻封面同时供入场和等待首帧使用，避免挂载播放器时重切模糊来源。
             derivedStateOf { residentCover.value ?: state.coverImage.value ?: openingCover }
         }
+        val showBlur by remember(state, cover) {
+            derivedStateOf {
+                shouldRenderInlineStatusBarBlur() &&
+                    state.collapseProgress.value < 1f &&
+                    (state.ambientFrame.value != null || cover.value != null)
+            }
+        }
+        if (!showBlur) return@Box
+
+        val coverDimFilter = rememberContentImageDimFilter()
+        // 番剧顶部条位于播放器外侧，直接绘制画面顶边，避免返回形变时混用两套窗口坐标。
+        val videoBoundsInWindow = state.videoBoundsInWindow
+        var stripBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
+        var stripHeightToWidth by remember { mutableFloatStateOf(0f) }
         if (darkStatusBarIcons != null && rememberVisualWorkActive()) {
             InlineVideoStatusBarIconEffect(
                 state = state,
@@ -145,30 +142,13 @@ internal fun InlineVideoStatusBarBackdrop(
                 darkStatusBarIcons = darkStatusBarIcons,
             )
         }
-        if (clearMode) {
-            // 清晰透出：画面由视频表面直接铺满状态栏，不再绘制额外的条带或蒙层。
-            return@Box
-        }
-
-        val showTopEdge by remember(state, cover) {
-            derivedStateOf {
-                shouldRenderInlineStatusBarBlur() &&
-                    state.collapseProgress.value < 1f &&
-                    (state.ambientFrame.value != null || cover.value != null)
-            }
-        }
-        if (!showTopEdge) return@Box
-
-        val coverDimFilter = rememberContentImageDimFilter()
-        // 番剧顶部条位于播放器外侧，直接绘制画面顶边，避免返回形变时混用两套窗口坐标。
-        val videoBoundsInWindow = state.videoBoundsInWindow
-        var stripBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
 
         Box(
             modifier = Modifier
                 .matchParentSize()
                 // 裁剪离屏效果，避免 GPU 在相邻视频面上绘出模糊层的边缘。
                 .clipToBounds()
+                .onSizeChanged { stripHeightToWidth = if (it.width > 0) it.height.toFloat() / it.width else 0f }
                 .then(
                     if (videoBoundsInWindow != null) {
                         Modifier.onGloballyPositioned { stripBoundsInWindow = it.boundsInWindow() }

@@ -977,7 +977,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     private const val CACHE_KEY_LONG_PRESS_SPEED_HINT_ALPHA = "long_press_speed_hint_alpha"
     internal const val VIDEO_PAGE_STATUS_BAR_CACHE_PREFS = "video_page_status_bar_cache"
     internal const val CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR = "hide_video_page_status_bar"
-    internal const val CACHE_KEY_VIDEO_PAGE_STATUS_BAR_MODE = "video_page_status_bar_mode"
 
     fun getClickToPlay(context: Context): Flow<Boolean> = context.settingsDataStore.data
         .map { preferences -> preferences[KEY_CLICK_TO_PLAY] ?: true }.distinctUntilChanged()
@@ -5684,7 +5683,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         val playerControlVisibility: PlayerControlVisibilitySettings = PlayerControlVisibilitySettings(),
         val progressPlacement: PlayerProgressPlacement = PlayerProgressPlacement.ABOVE_CONTROLS,
         val playbackCompletionBehavior: PlaybackCompletionBehavior = PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC,
-        val videoPageStatusBarMode: VideoPageStatusBarMode = VideoPageStatusBarMode.BLACK,
+        val immersiveVideoPageStatusBar: Boolean = false,
         val progressFineScrubbingEnabled: Boolean = true,
         val progressSnapAndOriginCancelEnabled: Boolean = true,
         val progressRelativeDragEnabled: Boolean = false,
@@ -5723,7 +5722,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
                 preferences[KEY_PLAYBACK_COMPLETION_BEHAVIOR]
                     ?: PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC.value
             ),
-            videoPageStatusBarMode = resolveVideoPageStatusBarMode(preferences),
+            immersiveVideoPageStatusBar = preferences[KEY_HIDE_VIDEO_PAGE_STATUS_BAR] ?: false,
             progressFineScrubbingEnabled = preferences[KEY_PROGRESS_FINE_SCRUBBING_ENABLED] ?: true,
             progressSnapAndOriginCancelEnabled = preferences[KEY_PROGRESS_SNAP_AND_ORIGIN_CANCEL_ENABLED] ?: true,
             progressRelativeDragEnabled = preferences[KEY_PROGRESS_RELATIVE_DRAG_ENABLED] ?: false,
@@ -7292,7 +7291,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     internal val KEY_SWIPE_SEEK_SECONDS = intPreferencesKey("swipe_seek_seconds")
     internal val KEY_FULLSCREEN_GESTURE_REVERSE = booleanPreferencesKey("fullscreen_gesture_reverse")
     internal val KEY_HIDE_VIDEO_PAGE_STATUS_BAR = booleanPreferencesKey("hide_video_page_status_bar")
-    internal val KEY_VIDEO_PAGE_STATUS_BAR_MODE = stringPreferencesKey("video_page_status_bar_mode")
     internal val KEY_HIDE_GLOBAL_STATUS_BAR = booleanPreferencesKey("hide_global_status_bar")
     internal val KEY_APP_ORIENTATION_POLICY = intPreferencesKey("app_orientation_policy")
     private val KEY_PORTRAIT_LETTERBOX_AMBIENT_HAZE =
@@ -7516,65 +7514,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         context.settingsDataStore.edit { it[KEY_VIDEO_AMBIENT_SAVING] = saving }
     }
 
-    /** 旧布尔键在未写入新模式键时作为迁移来源：true 视为画面模糊，false 视为黑色。 */
-    internal fun resolveVideoPageStatusBarMode(preferences: Preferences): VideoPageStatusBarMode {
-        val stored = preferences[KEY_VIDEO_PAGE_STATUS_BAR_MODE]
-        if (stored != null) return VideoPageStatusBarMode.fromValue(stored)
-        return if (preferences[KEY_HIDE_VIDEO_PAGE_STATUS_BAR] == true) {
-            VideoPageStatusBarMode.BLUR
-        } else {
-            VideoPageStatusBarMode.BLACK
-        }
-    }
-
-    fun getVideoPageStatusBarMode(context: Context): Flow<VideoPageStatusBarMode> =
-        context.settingsDataStore.data
-            .map(::resolveVideoPageStatusBarMode)
-            .distinctUntilChanged()
-            .onEach { modeFromDataStore ->
-                val prefs = context.getSharedPreferences(VIDEO_PAGE_STATUS_BAR_CACHE_PREFS, Context.MODE_PRIVATE)
-                if (
-                    prefs.getString(CACHE_KEY_VIDEO_PAGE_STATUS_BAR_MODE, null) != modeFromDataStore.value ||
-                    prefs.getBoolean(
-                        CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR,
-                        !(modeFromDataStore != VideoPageStatusBarMode.BLACK),
-                    ) != (modeFromDataStore != VideoPageStatusBarMode.BLACK)
-                ) {
-                    prefs.edit()
-                        .putString(CACHE_KEY_VIDEO_PAGE_STATUS_BAR_MODE, modeFromDataStore.value)
-                        .putBoolean(
-                            CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR,
-                            modeFromDataStore != VideoPageStatusBarMode.BLACK,
-                        )
-                        .apply()
-                }
-            }
-
-    suspend fun setVideoPageStatusBarMode(context: Context, mode: VideoPageStatusBarMode) {
-        val enabled = mode != VideoPageStatusBarMode.BLACK
-        context.settingsDataStore.edit { preferences ->
-            preferences[KEY_VIDEO_PAGE_STATUS_BAR_MODE] = mode.value
-            // 保留旧布尔键同步，兼容旧版设置分享/缓存读取。
-            preferences[KEY_HIDE_VIDEO_PAGE_STATUS_BAR] = enabled
-        }
-        context.getSharedPreferences(VIDEO_PAGE_STATUS_BAR_CACHE_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(CACHE_KEY_VIDEO_PAGE_STATUS_BAR_MODE, mode.value)
-            .putBoolean(CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR, enabled)
-            .apply()
-    }
-
-    fun getVideoPageStatusBarModeSync(context: Context): VideoPageStatusBarMode {
-        val prefs = context.getSharedPreferences(VIDEO_PAGE_STATUS_BAR_CACHE_PREFS, Context.MODE_PRIVATE)
-        val cached = prefs.getString(CACHE_KEY_VIDEO_PAGE_STATUS_BAR_MODE, null)
-        if (cached != null) return VideoPageStatusBarMode.fromValue(cached)
-        return if (prefs.getBoolean(CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR, false)) {
-            VideoPageStatusBarMode.BLUR
-        } else {
-            VideoPageStatusBarMode.BLACK
-        }
-    }
-
     fun getHideVideoPageStatusBar(context: Context): Flow<Boolean> = context.settingsDataStore.data
         .map { preferences -> preferences[KEY_HIDE_VIDEO_PAGE_STATUS_BAR] ?: false }
         .distinctUntilChanged()
@@ -7588,10 +7527,13 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
 
     suspend fun setHideVideoPageStatusBar(context: Context, enabled: Boolean) {
-        setVideoPageStatusBarMode(
-            context,
-            if (enabled) VideoPageStatusBarMode.BLUR else VideoPageStatusBarMode.BLACK,
-        )
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_HIDE_VIDEO_PAGE_STATUS_BAR] = enabled
+        }
+        context.getSharedPreferences(VIDEO_PAGE_STATUS_BAR_CACHE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(CACHE_KEY_HIDE_VIDEO_PAGE_STATUS_BAR, enabled)
+            .apply()
     }
 
     fun getHideVideoPageStatusBarSync(context: Context): Boolean {

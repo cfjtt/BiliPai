@@ -132,7 +132,7 @@
     <string name="pb_title_video_ambient_settings_strength">Ambient light intensity</string>
     <string name="pb_title_video_ambient_settings_power_saving">Ambient light power saving</string>
     <string name="pb_title_portrait_letterbox_ambient_haze">Portrait letterbox ambient light</string>
-    <string name="pb_title_immersive_video_page_status_bar">Status bar background</string>
+    <string name="pb_title_immersive_video_page_status_bar">Blur status bar background</string>
     <string name="pb_title_auto_enter_fullscreen">Auto-enter fullscreen</string>
     <string name="pb_title_auto_exit_fullscreen_mode">Auto-exit fullscreen</string>
     <string name="pb_title_show_center_playback_button">Center play/pause button</string>
@@ -435,10 +435,6 @@
     <string name="pb_portrait_ambient_on">Show ambient glow in portrait letterbox using the strength above</string>
     <string name="pb_portrait_ambient_off">Keep pure black letterbox in portrait fullscreen</string>
     <string name="pb_status_bar_blur">Blur status bar behind video while keeping system icons visible</string>
-    <string name="pb_status_bar_clear">Show clear video behind the status bar with automatic icon contrast while keeping system icons visible</string>
-    <string name="pb_status_bar_option_black">Black</string>
-    <string name="pb_status_bar_option_blur">Blur</string>
-    <string name="pb_status_bar_option_clear">Clear</string>
     <string name="pb_status_bar_black">Use solid black status bar background</string>
     <string name="pb_auto_enter_fs_subtitle">Switch to fullscreen automatically when playback starts</string>
     <string name="pb_auto_exit_title">Exit timing: %1$s</string>

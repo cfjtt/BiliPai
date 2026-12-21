@@ -132,7 +132,7 @@
     <string name="pb_title_video_ambient_settings_strength">環境光強度</string>
     <string name="pb_title_video_ambient_settings_power_saving">環境光省電模式</string>
     <string name="pb_title_portrait_letterbox_ambient_haze">直向螢幕上下環境光</string>
-    <string name="pb_title_immersive_video_page_status_bar">狀態列背景</string>
+    <string name="pb_title_immersive_video_page_status_bar">狀態列背景模糊</string>
     <string name="pb_title_auto_enter_fullscreen">自動進入全螢幕</string>
     <string name="pb_title_auto_exit_fullscreen_mode">自動退出全螢幕</string>
     <string name="pb_title_show_center_playback_button">中央播放/暫停按鈕</string>
@@ -435,10 +435,6 @@
     <string name="pb_portrait_ambient_on">直向全螢幕時，上下留白顯示光暈，使用上方的環境光強度</string>
     <string name="pb_portrait_ambient_off">直向全螢幕時，上下留白保持純黑</string>
     <string name="pb_status_bar_blur">狀態列背景隨畫面模糊，保留系統圖示與手勢條</string>
-    <string name="pb_status_bar_clear">狀態列直接顯示清晰的影片畫面，圖示隨畫面亮度自動反色，保留系統圖示與手勢條</string>
-    <string name="pb_status_bar_option_black">黑色</string>
-    <string name="pb_status_bar_option_blur">畫面模糊</string>
-    <string name="pb_status_bar_option_clear">清晰透出</string>
     <string name="pb_status_bar_black">狀態列使用黑色背景，保留系統圖示與手勢條</string>
     <string name="pb_auto_enter_fs_subtitle">影片開始播放後自動切換至全螢幕</string>
     <string name="pb_auto_exit_title">退出時機：%1$s</string>

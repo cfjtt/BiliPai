@@ -167,7 +167,6 @@ internal class VideoDetailPhoneInlineLayoutParams(
     val useReturningVideoDetailVisualState: Boolean,
     val residentCoverSource: VideoDetailResidentCoverSource?,
     val immersiveVideoPageStatusBar: Boolean,
-    val clearVideoPageStatusBar: Boolean,
     val scopedHeroDriver: MiuixVideoCardTransitionState,
     val entryHeroDriver: MiuixVideoCardTransitionState?,
     val transitionEnabled: Boolean,
@@ -566,8 +565,6 @@ private fun VideoDetailPhonePlayerAmbientHost(
         params.isPortraitFullscreen || params.isFullscreenMode || params.isPipMode || expandPlayerForSharedReturn,
     )
     val covered = toolbarStage == CollapsedToolbarStage.Covered
-    // 清晰透出：布局与视频卡片位置和“画面模糊”完全一致，仅把状态栏区域由模糊输出改为清晰输出。
-    val clearStatusBar = params.clearVideoPageStatusBar && params.immersiveVideoPageStatusBar
     // 返回只覆盖布局折叠进度；不清空手势位移，取消返回后仍保留原收起位置。
     val expandedViewportWidth = if (params.useOfficialInlinePortraitDetailExperience) {
         phonePlayerCollapse.expandedPortraitInlineSpec.widthDp.dp
@@ -643,7 +640,6 @@ private fun VideoDetailPhonePlayerAmbientHost(
         cid = params.statusBarCid,
         player = params.playerState.player,
         collapseProgress = layoutCollapseProgress,
-        clearMode = clearStatusBar,
     )
     val statusBarOpeningCover = rememberVideoDetailOpeningCoverImage(params.currentBvid)
 
@@ -805,9 +801,6 @@ private fun VideoDetailPhonePlayerAmbientHost(
                         scale = params.inlinePlayerScale,
                         isFullscreen = false,
                         contentTopInset = playerTopInset,
-                        // 清晰透出：视频画面上延铺满状态栏区域（容器高度与底边不变），
-                        // 其余模式视频仍从状态栏下方开始。
-                        surfaceTopInset = if (clearStatusBar) 0.dp else playerTopInset,
                         statusBarBackdrop = statusBarBackdrop,
                     )
                 )

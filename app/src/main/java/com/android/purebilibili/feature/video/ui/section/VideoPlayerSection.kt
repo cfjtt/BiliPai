@@ -905,7 +905,6 @@ private fun VideoPlayerSectionContent(
     val isFullscreen = state.isFullscreen
     val isInPipMode = state.isInPipMode
     val contentTopInset = state.contentTopInset
-    val surfaceTopInset = state.surfaceTopInset
     val transitionEnabled = state.transitionEnabled
     val danmakuHostActive = state.danmakuHostActive
     val suppressTransientOverlaysForTransition = state.suppressTransientOverlaysForTransition
@@ -1278,12 +1277,6 @@ private fun VideoPlayerSectionContent(
         mutableStateOf(INITIAL_PLAYER_CONTROLS_VISIBLE || reattachingPausedPlayback)
     }
     var showControls by showControlsState
-    // 清晰透出：把控件显隐同步给详情页系统栏协调器（控件显示时临时恢复状态栏图标，隐藏后再次隐藏）。
-    val playerControlsVisibleSink = state.playerControlsVisibleState
-    SideEffect { playerControlsVisibleSink?.value = showControls }
-    DisposableEffect(playerControlsVisibleSink) {
-        onDispose { playerControlsVisibleSink?.value = false }
-    }
     val hasAutoHiddenControlsForCurrentVideo = remember(currentPlaybackIdentity) {
         mutableStateOf(INITIAL_PLAYER_CHROME_AUTO_HIDE_HANDLED)
     }
@@ -1801,21 +1794,9 @@ private fun VideoPlayerSectionContent(
         // matchParentSize 的固定高度仍由外层占满，内部上屏视口从顶部摆放，避免被居中补偿。
         layout(placeable.width, constraints.maxHeight) { placeable.placeRelative(0, 0) }
     } else Modifier
-    fun buildPlayerContentModifier(topInsetProvider: () -> Dp): Modifier = tabletopMediaModifier
+    val playerContentModifier = tabletopMediaModifier
         .fillMaxSize()
-        // 在测量阶段读取顶部内边距：清晰透出收起时按折叠进度平滑补回状态栏避让，不触发逐帧重组。
-        .layout { measurable, constraints ->
-            val topInsetPx = topInsetProvider().roundToPx().coerceAtLeast(0)
-            val innerConstraints = if (topInsetPx > 0) {
-                constraints.offset(vertical = topInsetPx)
-            } else {
-                constraints
-            }
-            val placeable = measurable.measure(innerConstraints)
-            layout(placeable.width, placeable.height + topInsetPx) {
-                placeable.placeRelative(0, topInsetPx)
-            }
-        }
+        .padding(top = contentTopInset)
         .layout { measurable, constraints ->
             val commentInset = (landscapeCommentReservedWidthDp.dp.toPx() *
                 (1f - state.landscapeCommentCloseProgressProvider().coerceIn(0f, 1f))).toInt()
@@ -1825,20 +1806,6 @@ private fun VideoPlayerSectionContent(
             layout(placeable.width + totalInset, placeable.height) {
                 placeable.placeRelative(if (landscapeCommentPanelOnLeft) commentInset else 0, 0)
             }
-        }
-    // 视频面与封面按 surfaceTopInset 定位（清晰透出时顶到屏幕最上方），
-    // 弹幕与控件仍按 contentTopInset 避让状态栏。
-    val clearBackdropProgress = statusBarBackdrop?.takeIf { it.clearMode }?.collapseProgress
-    val playerContentModifier = if (clearBackdropProgress != null) {
-        buildPlayerContentModifier { contentTopInset * clearBackdropProgress.value.coerceIn(0f, 1f) }
-    } else {
-        buildPlayerContentModifier { surfaceTopInset }
-    }
-    val playerChromeContentModifier =
-        if (clearBackdropProgress != null || surfaceTopInset != contentTopInset) {
-            buildPlayerContentModifier { contentTopInset }
-        } else {
-            playerContentModifier
         }
 
     // HDR 下 SurfaceView 不能参与 Compose sharedElement；实时 morph 仅 SDR TextureView 路径。
@@ -2099,7 +2066,6 @@ private fun VideoPlayerSectionContent(
             effectiveFlippedVertical = effectiveFlippedVertical,
             currentAspectRatio = currentAspectRatio,
             playerContentModifier = playerContentModifier,
-            playerChromeContentModifier = playerChromeContentModifier,
             tabletopMediaModifier = tabletopMediaModifier,
             pageGlassSupported = pageGlassSupported,
             pageBackdropCapture = pageBackdropCapture,
@@ -2753,7 +2719,6 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
     effectiveFlippedVertical: Boolean,
     currentAspectRatio: VideoAspectRatio,
     playerContentModifier: Modifier,
-    playerChromeContentModifier: Modifier,
     tabletopMediaModifier: Modifier,
     pageGlassSupported: Boolean,
     pageBackdropCapture: PlayerPageBackdropCapture,
@@ -3033,7 +2998,7 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
         shouldUseAnime4kPipeline = anime4kRuntime.shouldUsePipeline,
         currentAspectRatio = currentAspectRatio,
         videoSizeState = videoSizeState,
-        playerContentModifier = playerChromeContentModifier,
+        playerContentModifier = playerContentModifier,
         pageBackdropCapture = pageBackdropCapture.takeIf { pageGlassSupported },
         useFullscreenDanmakuBaseline = danmakuRuntime.useFullscreenDanmakuBaseline,
         measuredBottomControlsHeightPx = measuredBottomControlsHeightPx,

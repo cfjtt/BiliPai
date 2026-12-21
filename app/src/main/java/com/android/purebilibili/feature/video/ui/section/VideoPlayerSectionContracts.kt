@@ -1,7 +1,6 @@
 package com.android.purebilibili.feature.video.ui.section
 
 import kotlinx.coroutines.flow.SharedFlow
-import androidx.compose.runtime.MutableState
 import com.android.purebilibili.feature.video.viewmodel.PlaybackEndResult
 import com.android.purebilibili.feature.video.viewmodel.SponsorContributionEditorAction
 import android.os.Bundle
@@ -35,11 +34,7 @@ internal data class VideoPlayerSectionState(
     val isFullscreen: Boolean = false,
     val isInPipMode: Boolean = false,
     val contentTopInset: Dp = 0.dp,
-    /** 视频画面自身顶部的内边距；清晰透出状态栏时可为 0，而控件仍按 contentTopInset 避让。 */
-    val surfaceTopInset: Dp = contentTopInset,
     val statusBarBackdrop: InlineVideoStatusBarState? = null,
-    /** 播放器控件是否可见（清晰透出模式下用于联动系统状态栏图标的显隐）。 */
-    val playerControlsVisibleState: MutableState<Boolean>? = null,
     val transitionEnabled: Boolean = true,
     val transitionChromeAlphaProvider: () -> Float = { 1f },
     val danmakuHostActive: Boolean = true,
