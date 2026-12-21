@@ -179,8 +179,14 @@ internal fun resolveSpaceBannerScrollEffect(
     heroHeightPx: Float = 0f,
     scaleEnabled: Boolean = true,
     blurEnabled: Boolean = true,
+    /** 上滑折叠是否启用缩放/模糊；关闭后只保留下拉拉伸效果。 */
+    scrollEffectEnabled: Boolean = true,
 ): SpaceBannerScrollEffect {
-    val rawScroll = resolveSpaceBannerRawProgress(scrollOffsetPx, scrollRangePx)
+    val rawScroll = if (scrollEffectEnabled) {
+        resolveSpaceBannerRawProgress(scrollOffsetPx, scrollRangePx)
+    } else {
+        0f
+    }
     val rawPull = resolveSpaceBannerRawProgress(pullDownPx, pullRangePx)
     // Ease-out curve so zoom and blur respond immediately at the start of the gesture.
     val scrollProgress = 1f - (1f - rawScroll) * (1f - rawScroll)

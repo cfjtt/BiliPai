@@ -5,6 +5,7 @@ import com.android.purebilibili.data.model.response.SpaceTagItem
 import com.android.purebilibili.data.model.response.UpStatData
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SpaceHeaderPresentationPolicyTest {
 
@@ -224,5 +225,27 @@ class SpaceHeaderPresentationPolicyTest {
                 pullRangePx = 200f,
             ),
         )
+    }
+
+    @Test
+    fun `scroll collapse disables zoom and blur while keeping pull down effect`() {
+        val collapsed = resolveSpaceBannerScrollEffect(
+            scrollOffsetPx = 300f,
+            scrollRangePx = 400f,
+            scrollEffectEnabled = false,
+        )
+        assertEquals(1f, collapsed.scale, 0.001f)
+        assertEquals(0f, collapsed.blurRadiusDp, 0.001f)
+
+        val pullDown = resolveSpaceBannerScrollEffect(
+            scrollOffsetPx = 300f,
+            scrollRangePx = 400f,
+            pullDownPx = 200f,
+            pullRangePx = 200f,
+            heroHeightPx = 300f,
+            scrollEffectEnabled = false,
+        )
+        assertTrue(pullDown.scale > 1f)
+        assertTrue(pullDown.blurRadiusDp > 0f)
     }
 }

@@ -577,20 +577,20 @@ fun SpaceScreen(
         ?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.space_title)
     val backLabel = stringResource(R.string.common_back)
-    val showCollapsedTitle by remember(pinContentTabs, pinnedTopChromeScrim) {
-        derivedStateOf(structuralEqualityPolicy()) { pinContentTabs && pinnedTopChromeScrim.value >= 1f }
-    }
     val showTopBarTitle by remember(pinContentTabs, pinnedTopChromeScrim) {
-        derivedStateOf(structuralEqualityPolicy()) { pinContentTabs || pinnedTopChromeScrim.value > 0.4f }
+        derivedStateOf(structuralEqualityPolicy()) { pinContentTabs || pinnedTopChromeScrim.value > 0.55f }
     }
     val showTopChromeScrim by remember(pinnedTopChromeScrim) {
         derivedStateOf(structuralEqualityPolicy()) { pinnedTopChromeScrim.value > 0f }
     }
-    val collapsedTitleAlpha = animateFloatAsState(
-        targetValue = if (showCollapsedTitle) 1f else 0f,
-        animationSpec = tween(500, easing = AppMotionEasing.Md3Standard),
-        label = "space_collapsed_title",
-    )
+    // 顶栏标题随滚动进度直接淡入，不再用固定时长 tween，避免与吸顶/滚动脱节。
+    val collapsedTitleAlpha by remember(pinContentTabs, pinnedTopChromeScrim) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (pinContentTabs) {
+                ((pinnedTopChromeScrim.value - 0.55f) / 0.45f).coerceIn(0f, 1f)
+            } else 0f
+        }
+    }
     val moreLabel = stringResource(R.string.common_more)
     val blockUserLabel = stringResource(R.string.space_block_user)
     val unblockUserLabel = stringResource(R.string.space_unblock_user)
@@ -671,7 +671,7 @@ fun SpaceScreen(
                 AppTopBar(
                     title = if (showTopBarTitle) screenTitle else "",
                     smallTitleColor = if (pinContentTabs) {
-                        AppContentColors.primaryText().copy(alpha = collapsedTitleAlpha.value)
+                        AppContentColors.primaryText().copy(alpha = collapsedTitleAlpha)
                     } else Color.Unspecified,
                     navigationIcon = {
                         CompositionLocalProvider(LocalAppTopBarIconBackdrop provides spaceTopBarIconBackdrop) {
@@ -2178,12 +2178,23 @@ private fun SpaceContent(
                 }
             }
         }
+        val pinnedTabsDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         val pinnedTabsContent: @Composable () -> Unit = {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .onSizeChanged { pinnedTabsHeights[primaryTab] = it.height }
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(MaterialTheme.colorScheme.surface)
+                    // 吸顶导航底部细分隔线：与下方滚过的列表卡片分层，避免标题贴着排序行。
+                    .drawWithContent {
+                        drawContent()
+                        drawLine(
+                            color = pinnedTabsDividerColor,
+                            start = Offset(0f, size.height - 0.5f),
+                            end = Offset(size.width, size.height - 0.5f),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    },
             ) {
                 SpaceContentTabs(
                     mainTabs = state.mainTabs,
@@ -3770,7 +3781,7 @@ private fun SpaceContent(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = chromeTopInset, start = outerPaddingDp, end = outerPaddingDp)
+                    .padding(top = chromeTopInset)
                     .zIndex(1f)
                     .appScrollBoundaryHaptics(gridState)
                     .scrollable(
@@ -3966,14 +3977,6 @@ private fun SpaceHeader(
                                 bottom = size.height,
                             ) { this@drawWithContent.drawContent() }
                         }
-                        .graphicsLayer {
-                            val scroll = bannerScrollOffsetPxProvider().coerceAtMost(size.height)
-                            translationY = scroll * 0.75f
-                            alpha = 1f - resolveSpaceHeaderClosingFraction(
-                                remainingHeightPx = size.height - scroll,
-                                toolbarHeightPx = 56.dp.toPx(),
-                            )
-                        }
                     else Modifier
                 )
                 .background(MaterialTheme.colorScheme.surface)
@@ -4075,7 +4078,7 @@ private fun SpaceHeader(
                     .align(Alignment.TopCenter)
             ) {
                 SpaceBannerFusionEffect(
-                    fusionEnabled = !collapseAsUnit,
+                    fusionEnabled = false,
                     collapseFractionProvider = {
                         val rangePx = maxBannerParallaxTranslationPx + with(density) { heroHeight.toPx() }
                         (bannerScrollOffsetPxProvider() / rangePx.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -4120,6 +4123,7 @@ private fun SpaceHeader(
                                         heroHeightPx = heroHeightPx,
                                         scaleEnabled = bannerMotionEnabled,
                                         blurEnabled = bannerBlurEnabled,
+                                        scrollEffectEnabled = false,
                                     )
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                                     scaleX = effect.scale
@@ -4158,9 +4162,6 @@ private fun SpaceHeader(
                         layout(placeable.width, placeable.height + pullPx) {
                             placeable.placeRelative(0, pullPx)
                         }
-                    }
-                    .graphicsLayer {
-                        alpha = 1f - collapseFractionProvider()
                     }
                     .padding(top = avatarTopPadding, start = 4.dp + headerContentInset, end = headerContentInset),
                 verticalAlignment = Alignment.Top
@@ -4266,7 +4267,6 @@ private fun SpaceHeader(
                         collapseFractionProvider = collapseFractionProvider,
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer { alpha = 1f - collapseFractionProvider() }
                             .padding(top = avatarBannerOverlap),
                     )
                     Spacer(modifier = Modifier.width(24.dp))
@@ -4340,7 +4340,6 @@ private fun SpaceHeader(
                 collapseFractionProvider = collapseFractionProvider,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { alpha = 1f - collapseFractionProvider() }
                     .padding(start = 4.dp + headerContentInset, end = headerContentInset, top = 10.dp, bottom = 8.dp),
             )
         }
@@ -4367,7 +4366,6 @@ private fun SpaceHeader(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = 1f - collapseFractionProvider() }
                 .padding(start = 4.dp + headerContentInset, end = 4.dp + headerContentInset, top = 2.dp, bottom = 6.dp),
         )
         }

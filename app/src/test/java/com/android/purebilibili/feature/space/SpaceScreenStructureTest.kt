@@ -321,6 +321,21 @@ class SpaceScreenStructureTest {
         assertTrue(source.contains("val headerContentInset = (16.dp - outerPadding).coerceAtLeast(0.dp)"))
     }
 
+    @Test
+    fun `space scroll collapse keeps header clear and pinned nav full width`() {
+        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+
+        assertFalse(source.contains("alpha = 1f - collapseFractionProvider()"))
+        assertFalse(source.contains("alpha = 1f - resolveSpaceHeaderClosingFraction("))
+        assertTrue(source.contains("fusionEnabled = false"))
+        assertTrue(source.contains("scrollEffectEnabled = false"))
+        assertFalse(source.contains(".padding(top = chromeTopInset, start = outerPaddingDp, end = outerPaddingDp)"))
+        assertTrue(source.contains(".padding(top = chromeTopInset)"))
+        assertFalse(source.contains("animateFloatAsState("))
+        assertTrue(source.contains("val collapsedTitleAlpha by remember("))
+        assertTrue(source.contains("outlineVariant.copy(alpha = 0.5f)"))
+    }
+
     private fun loadSource(path: String): String {
         val normalizedPath = path.removePrefix("app/")
         val sourceFile = listOf(
