@@ -95,7 +95,7 @@ internal fun resolvePhoneInlineVideoAspectRatio(
     }
 }
 
-private fun resolveInfoInlineVideoAspectRatio(
+internal fun resolveInfoInlineVideoAspectRatio(
     info: ViewInfo?,
     bvid: String,
     cid: Long,

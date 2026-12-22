@@ -254,39 +254,67 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
     ).dp
     val screenWidthDp = params.effectiveLayoutWidthDp.dp
     val screenHeightDp = params.effectiveLayoutHeightDp.dp
-    // 首帧黑屏等待阶段就采用真实画面比例：优先详情信息里的分 P 尺寸，
-    // 其次播放器已解析轨道尺寸、API 预判尺寸与 DASH 流分辨率，避免先按 16:9 占位再跳变。
-    val playerVideoAspectRatio by params.playerState.videoAspectRatio.collectAsStateWithLifecycle()
-    val apiDimension by params.playerState.apiDimension.collectAsStateWithLifecycle()
-    val playbackSuccess = params.uiState as? VideoPlaybackUiState.Success
-    val dashVideoDimensions = remember(
-        playbackSuccess?.cachedDashVideos,
-        playbackSuccess?.currentQuality,
-        playbackSuccess?.info?.bvid,
+    // 首帧黑屏等待阶段就采用真实画面比例：优先详情信息里的分 P 尺寸。
+    // 播放器侧兜底尺寸（轨道解析 / API 预判 / DASH）只在详情信息缺失时才订阅：
+    // 这些 StateFlow 恰好在起播瞬间发射，无条件订阅会让整个详情页整树重组、拖慢首帧。
+    val detailInfo = params.detailContentState?.info
+    val infoInlineAspectRatio = remember(
+        detailInfo,
         params.currentBvid,
+        params.playbackTargetCid,
     ) {
-        val videos = playbackSuccess?.cachedDashVideos.orEmpty()
-        if (playbackSuccess?.info?.bvid != params.currentBvid) {
-            emptyList()
-        } else {
+        resolveInfoInlineVideoAspectRatio(
+            info = detailInfo,
+            bvid = params.currentBvid,
+            cid = params.playbackTargetCid,
+        )
+    }
+    val inlineVideoAspectRatio = if (infoInlineAspectRatio != null) {
+        resolvePhoneInlineVideoAspectRatio(
+            detailInfo,
+            params.currentBvid,
+            params.playbackTargetCid,
+        )
+    } else {
+        val playerVideoAspectRatio by params.playerState.videoAspectRatio.collectAsStateWithLifecycle()
+        val playbackSuccess = params.uiState as? VideoPlaybackUiState.Success
+        val playbackMatchesBvid = playbackSuccess?.info?.bvid == params.currentBvid
+        val dashVideoDimensions = remember(
+            playbackSuccess?.cachedDashVideos,
+            playbackSuccess?.currentQuality,
+            playbackMatchesBvid,
+        ) {
+            val videos = if (playbackMatchesBvid) {
+                playbackSuccess?.cachedDashVideos.orEmpty()
+            } else {
+                emptyList()
+            }
             buildList {
-                videos.firstOrNull { it.id == playbackSuccess.currentQuality }?.let {
+                videos.firstOrNull { it.id == playbackSuccess?.currentQuality }?.let {
                     add(it.width to it.height)
                 }
                 videos.forEach { add(it.width to it.height) }
             }
         }
+        val apiDimension = remember(playbackSuccess?.info?.dimension, playbackMatchesBvid) {
+            if (!playbackMatchesBvid) return@remember null
+            playbackSuccess?.info?.dimension?.let { dim ->
+                val normalizedRotate = ((dim.rotate % 360) + 360) % 360
+                val shouldSwap = dim.rotate == 1 || normalizedRotate == 90 || normalizedRotate == 270
+                if (shouldSwap) dim.height to dim.width else dim.width to dim.height
+            }
+        }
+        resolvePhoneInlineVideoAspectRatio(
+            detailInfo,
+            params.currentBvid,
+            params.playbackTargetCid,
+            fallbackAspectRatio = resolvePhoneInlineVideoFallbackAspectRatio(
+                playerVideoAspectRatio = playerVideoAspectRatio,
+                apiDimension = apiDimension,
+                dashVideoDimensions = dashVideoDimensions,
+            ),
+        )
     }
-    val inlineVideoAspectRatio = resolvePhoneInlineVideoAspectRatio(
-        params.detailContentState?.info,
-        params.currentBvid,
-        params.playbackTargetCid,
-        fallbackAspectRatio = resolvePhoneInlineVideoFallbackAspectRatio(
-            playerVideoAspectRatio = playerVideoAspectRatio,
-            apiDimension = apiDimension,
-            dashVideoDimensions = dashVideoDimensions,
-        ),
-    )
     val videoHeight = resolvePhoneInlineVideoViewportHeightDp(
         windowWidthDp = params.effectiveLayoutWidthDp,
         windowHeightDp = params.effectiveLayoutHeightDp,
