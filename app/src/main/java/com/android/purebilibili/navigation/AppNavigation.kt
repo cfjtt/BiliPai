@@ -1234,7 +1234,7 @@ fun AppNavigation(
                     audioNowPlayingPrepared = true,
                     deferPlaybackStop = com.android.purebilibili.feature.video.screen
                         .shouldDeferPlaybackStopForSharedLiveReturn(
-                            cardTransitionEnabled = cardTransitionEnabled,
+                            cardTransitionEnabled = sharedVideoCardTransitionEnabled,
                             hasSourceRoute = !videoKey.sourceRoute.isNullOrBlank(),
                         ),
                 )
@@ -1248,7 +1248,7 @@ fun AppNavigation(
                     expectedBvid = videoKey.bvid,
                     deferPlaybackStop = com.android.purebilibili.feature.video.screen
                         .shouldDeferPlaybackStopForSharedLiveReturn(
-                            cardTransitionEnabled = cardTransitionEnabled,
+                            cardTransitionEnabled = sharedVideoCardTransitionEnabled,
                             hasSourceRoute = !videoKey.sourceRoute.isNullOrBlank(),
                         ),
                 )

@@ -69,9 +69,10 @@ internal fun BiliPaiAndroidXNavDisplay(
     }
 
     val windowLifecycleOwner = LocalLifecycleOwner.current
+    val latestOnBack = rememberUpdatedState(onBack)
     val sceneStrategies = remember {
         listOf(SceneStrategy<BiliPaiNavKey> { sceneEntries ->
-            BiliPaiStackScene(sceneEntries, this.onBack)
+            BiliPaiStackScene(sceneEntries) { latestOnBack.value() }
         })
     }
     val sceneState = rememberSceneState(entries, sceneStrategies, onBack = onBack)

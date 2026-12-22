@@ -277,7 +277,9 @@ internal fun BiliPaiNavDisplayHost(
     }
     // 颜色按当前主题读取，不能以调色动画的每一帧重建容器转场。
     val settingsContainerPageColor = rememberUpdatedState(AppSurfaceTokens.groupedListContainer())
-    val settingsContainerSnapshot = settingsContainerSources.sources.toMap()
+    val settingsContainerSnapshot by remember(settingsContainerSources) {
+        derivedStateOf { settingsContainerSources.sources.toMap() }
+    }
     val availableSettingsContainerTransitions = remember(
         settingsContainerSnapshot, videoTransitionRealtimeBlurEnabled, navBlurMotionTierProvider,
         stackSnapshot, cardTiming, heroMotion, videoFreeDragReturnEnabled, reduceMotion,
@@ -336,8 +338,12 @@ internal fun BiliPaiNavDisplayHost(
     val chatSpaceSources = remember(chatSpaceEnabled) {
         SettingsSharedContainerSources(allowPartial = true)
     }
-    val chatSpaceSnapshot = chatSpaceSources.sources.toMap()
-    val navigationSharedSnapshot = navigationSharedSources.sources.toMap()
+    val chatSpaceSnapshot by remember(chatSpaceSources) {
+        derivedStateOf { chatSpaceSources.sources.toMap() }
+    }
+    val navigationSharedSnapshot by remember(navigationSharedSources) {
+        derivedStateOf { navigationSharedSources.sources.toMap() }
+    }
     val navigationContainerTransitions = remember(
         navigationSharedEnabled, navigationSharedSnapshot, stackSnapshot,
         settingsPersistentPanes, activeMainHostRoute, videoTransitionRealtimeBlurEnabled,
