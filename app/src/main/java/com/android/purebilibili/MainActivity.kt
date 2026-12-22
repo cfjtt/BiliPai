@@ -2149,14 +2149,15 @@ class MainActivity : AppCompatActivity() {
                                 easing = LinearEasing,
                             ),
                         )
-                        // 入场完成后等首页布局就绪且首屏数据落稳（首刷完成、无刷新中、稳定窗口已过），
-                        // 避免开屏退场刚好撞上卡片刷新/重排产生抖动假象；最长等 splashHomeSettleTimeoutMs，
-                        // 超时或退后台兜底放行后照常进入退场。
+                        // 入场完成后等首页布局就绪、首屏数据落稳且首张真实卡片已绘制（首刷完成、无刷新中、
+                        // 稳定窗口已过），避免开屏退场刚好撞上列表首次绘制/卡片刷新/重排；最长等
+                        // splashHomeSettleTimeoutMs，超时或退后台兜底放行后照常进入退场。
                         val homeSettled = withTimeoutOrNull(splashHomeSettleTimeoutMs()) {
                             snapshotFlow {
                                 shouldExitBrandSplashForHome(
                                     homeContentReady = homeContentReady,
                                     homeFeedSettled = homeFeedSettled,
+                                    homeFirstCardDrawn = homeFirstCardDrawn,
                                     holdReleased = splashHoldReleased,
                                 )
                             }.first { it }

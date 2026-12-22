@@ -149,6 +149,7 @@ class SplashHomeReadyPolicyTest {
             shouldExitBrandSplashForHome(
                 homeContentReady = true,
                 homeFeedSettled = false,
+                homeFirstCardDrawn = true,
                 holdReleased = false,
             )
         )
@@ -156,14 +157,25 @@ class SplashHomeReadyPolicyTest {
             shouldExitBrandSplashForHome(
                 homeContentReady = false,
                 homeFeedSettled = true,
+                homeFirstCardDrawn = true,
                 holdReleased = false,
             )
         )
-        // 布局就绪且首屏数据落稳后才退场。
+        // 数据落稳但首张真实卡片尚未绘制：继续等，避免列表首次渲染与退场动画重叠掉帧。
+        assertFalse(
+            shouldExitBrandSplashForHome(
+                homeContentReady = true,
+                homeFeedSettled = true,
+                homeFirstCardDrawn = false,
+                holdReleased = false,
+            )
+        )
+        // 布局就绪、首屏数据落稳且首张卡片已绘制后才退场。
         assertTrue(
             shouldExitBrandSplashForHome(
                 homeContentReady = true,
                 homeFeedSettled = true,
+                homeFirstCardDrawn = true,
                 holdReleased = false,
             )
         )
@@ -172,6 +184,7 @@ class SplashHomeReadyPolicyTest {
             shouldExitBrandSplashForHome(
                 homeContentReady = false,
                 homeFeedSettled = false,
+                homeFirstCardDrawn = false,
                 holdReleased = true,
             )
         )
