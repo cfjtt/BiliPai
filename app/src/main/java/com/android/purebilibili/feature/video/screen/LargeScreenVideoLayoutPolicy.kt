@@ -72,26 +72,70 @@ internal fun resolvePhoneInlineVideoViewportHeightDp(
     return minOf(aspectHeight, resolvePhoneInlineMaxPlayerHeightDp(windowHeightDp))
 }
 
-/** 横向视频的内联外框随当前分 P 增高；竖向与超宽视频保留已有布局。 */
+/**
+ * 横向视频的内联外框随当前分 P 增高；竖向与超宽视频保留已有布局。
+ *
+ * [fallbackAspectRatio] 用于详情信息尚未返回时的占位：播放器轨道尺寸 / API 预判尺寸 /
+ * 播放地址中的 DASH 分辨率都能在首帧前拿到真实画面比例，避免先按 16:9 黑屏占位再跳变。
+ */
 internal fun resolvePhoneInlineVideoAspectRatio(
     info: ViewInfo?,
     bvid: String,
     cid: Long,
+    fallbackAspectRatio: Float? = null,
 ): Float {
-    if (info == null || info.bvid != bvid) return PHONE_DETAIL_VIDEO_ASPECT_RATIO
+    val infoAspectRatio = resolveInfoInlineVideoAspectRatio(info, bvid, cid)
+    val aspectRatio = infoAspectRatio
+        ?: fallbackAspectRatio?.takeIf { it.isFinite() && it > 0f }
+        ?: return PHONE_DETAIL_VIDEO_ASPECT_RATIO
+    return if (aspectRatio in 1f..PHONE_DETAIL_VIDEO_ASPECT_RATIO) {
+        aspectRatio
+    } else {
+        PHONE_DETAIL_VIDEO_ASPECT_RATIO
+    }
+}
+
+private fun resolveInfoInlineVideoAspectRatio(
+    info: ViewInfo?,
+    bvid: String,
+    cid: Long,
+): Float? {
+    if (info == null || info.bvid != bvid) return null
     val targetCid = cid.takeIf { it > 0L } ?: info.cid
     val pageDimension = info.pages.firstOrNull { it.cid == targetCid }?.dimension
     // 顶层 dimension 描述首 P，不能在后续分 P 缺少尺寸时沿用首 P 的比例。
     val dimension = pageDimension ?: info.dimension.takeIf {
         if (info.pages.isEmpty()) targetCid == info.cid else targetCid == info.pages.first().cid
-    } ?: return PHONE_DETAIL_VIDEO_ASPECT_RATIO
-    if (dimension.width <= 0 || dimension.height <= 0) return PHONE_DETAIL_VIDEO_ASPECT_RATIO
+    } ?: return null
+    if (dimension.width <= 0 || dimension.height <= 0) return null
     val rotation = ((dimension.rotate % 360) + 360) % 360
     val swap = rotation == 90 || rotation == 270
     val width = if (swap) dimension.height else dimension.width
     val height = if (swap) dimension.width else dimension.height
-    val ratio = width.toFloat() / height
-    return if (ratio in 1f..PHONE_DETAIL_VIDEO_ASPECT_RATIO) ratio else PHONE_DETAIL_VIDEO_ASPECT_RATIO
+    return width.toFloat() / height
+}
+
+/**
+ * 首帧渲染前可用的视频比例兜底（按可靠性排序）：
+ * 1. 播放器已解析的视频轨道尺寸（含像素比与旋转）；
+ * 2. 详情接口返回的 API dimension（已应用旋转）；
+ * 3. 播放地址 DASH 流分辨率（优先当前清晰度，其次任意有效流）。
+ */
+internal fun resolvePhoneInlineVideoFallbackAspectRatio(
+    playerVideoAspectRatio: Float = 0f,
+    apiDimension: Pair<Int, Int>? = null,
+    dashVideoDimensions: List<Pair<Int, Int>> = emptyList(),
+): Float? {
+    if (playerVideoAspectRatio.isFinite() && playerVideoAspectRatio > 0f) {
+        return playerVideoAspectRatio
+    }
+    apiDimension?.let { (width, height) ->
+        if (width > 0 && height > 0) return width.toFloat() / height
+    }
+    dashVideoDimensions.forEach { (width, height) ->
+        if (width > 0 && height > 0) return width.toFloat() / height
+    }
+    return null
 }
 
 internal fun shouldUseLargeScreenVideoLayout(

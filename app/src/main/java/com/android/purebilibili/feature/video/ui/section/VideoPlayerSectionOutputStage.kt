@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.video.ui.section
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.Surface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -204,11 +206,18 @@ internal fun VideoPlayerOutputStage(
     // PlayerView 以创建全新 fullscreen SurfaceControl，避免停留在旧分栏位置。
     val isInWindowFullscreenHost = fullscreenMotion != null ||
         LocalAppWindowAdaptiveInfo.current.displayContext.usesInWindowFullscreen
+    // 手机竖屏窗口内单视频全屏：窗口不旋转、内联与全屏复用同一宿主，
+    // 原生 SurfaceView/PlayerView 会停留在内联几何（画面缩在左上角），需随全屏状态重建。
+    val isPortraitWindowFullscreenHost = params.isFullscreen &&
+        !params.isPortraitFullscreen &&
+        !params.isInPipMode &&
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
     val surfaceViewFullscreenKey = resolveSurfaceViewFullscreenRebuildKey(
         useTextureSurface = params.useTextureSurface,
         isInWindowFullscreenHost = isInWindowFullscreenHost,
         companionFillsWindow = LocalCompanionVideoFillsWindow.current,
         isFullscreen = params.isFullscreen,
+        isPortraitWindowFullscreen = isPortraitWindowFullscreenHost,
     )
     var lastSurfaceViewFullscreenKey by remember { mutableStateOf(surfaceViewFullscreenKey) }
     var awaitingSurfaceRebuildFirstFrame by remember { mutableStateOf(false) }

@@ -614,6 +614,7 @@ internal fun VideoPlayerViewportSyncEffect(
     val usesMeasuredFullscreenViewport =
         fullscreenMotion != null && isFullscreen && !isLargeScreenFullscreenMorphActive
     var wasLargeScreenFullscreenMorphActive by remember { mutableStateOf(false) }
+    var wasFullscreen by remember { mutableStateOf(isFullscreen) }
 
     // 上滑全屏 / 比例切换 / 平板窗口内全屏缩放落定：容器尺寸与 resizeMode 可能不同步。
     // Media3 仅在 mode 变化时 remeasure；FILL 右下黑边多为旧 measure 或缩放层同步残留。
@@ -636,6 +637,8 @@ internal fun VideoPlayerViewportSyncEffect(
         val settledFromFullscreenMorph =
             wasLargeScreenFullscreenMorphActive && !isLargeScreenFullscreenMorphActive
         wasLargeScreenFullscreenMorphActive = isLargeScreenFullscreenMorphActive
+        val fullscreenChanged = wasFullscreen != isFullscreen
+        wasFullscreen = isFullscreen
         val playerView = playerViewRef ?: return@LaunchedEffect
         // Card morph / in-window fullscreen morph changes the visual bounds, not the playback viewport.
         // Recover once the gesture/animation settles, including cancelled back.
@@ -645,7 +648,9 @@ internal fun VideoPlayerViewportSyncEffect(
             cancelPlayerViewViewportRefresh(playerView)
             return@LaunchedEffect
         }
-        var forceRefresh = settledFromFullscreenMorph
+        // 竖屏单视频全屏复用详情播放器且窗口不旋转：进入/退出全屏时强制重排一次，
+        // 不能因为请求尺寸与上次完成记录相同而跳过，否则原生 surface 会停留在内联尺寸。
+        var forceRefresh = settledFromFullscreenMorph || fullscreenChanged
         // 分栏与全屏按播放区域实际放置尺寸同步，保留比例、黑边和侧栏避让。
         val usePlacement = viewportPlacement.source == PlayerViewportSource.Placed
         snapshotFlow {
@@ -659,6 +664,7 @@ internal fun VideoPlayerViewportSyncEffect(
                 usesMeasuredFullscreenViewport -> IntSize(viewportWidth, viewportHeight)
                 else -> IntSize.Zero
             }
+            val pendingFullscreenSync = forceRefresh && fullscreenChanged && !settledFromFullscreenMorph
             schedulePlayerViewViewportRefresh(
                 playerView = playerView,
                 resizeMode = targetResizeMode,
@@ -669,6 +675,22 @@ internal fun VideoPlayerViewportSyncEffect(
                 force = forceRefresh,
             )
             forceRefresh = false
+            if (pendingFullscreenSync) {
+                // 同窗全屏切换时 Compose 布局提交与 SurfaceView 实际 surface 更新可能相差一帧；
+                // 等布局落定后再强制同步一次，避免画面缩在内联尺寸或停在左上角。
+                withFrameNanos { }
+                if (playerView.isAttachedToWindow) {
+                    schedulePlayerViewViewportRefresh(
+                        playerView = playerView,
+                        resizeMode = targetResizeMode,
+                        expectedWidth = expectedViewport.width,
+                        expectedHeight = expectedViewport.height,
+                        videoWidth = videoWidth,
+                        videoHeight = videoHeight,
+                        force = true,
+                    )
+                }
+            }
         }
     }
 }

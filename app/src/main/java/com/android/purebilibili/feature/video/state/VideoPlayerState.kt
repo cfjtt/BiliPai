@@ -688,7 +688,12 @@ class VideoPlayerState(
     // 📐 视频尺寸（来自播放器回调，精确值）
     private val _videoSize = MutableStateFlow(Pair(0, 0))
     val videoSize: StateFlow<Pair<Int, Int>> = _videoSize.asStateFlow()
-    
+
+    // 📐 播放器轨道解析出的显示宽高比（含像素比与未应用旋转），
+    // 在首帧渲染前即可用，供详情页内联占位提前采用真实画面比例。
+    private val _videoAspectRatio = MutableStateFlow(0f)
+    val videoAspectRatio: StateFlow<Float> = _videoAspectRatio.asStateFlow()
+
     // 🎯 API 预判断值（用于视频加载前的 UI 显示）
     private val _apiDimension = MutableStateFlow<Pair<Int, Int>?>(null)
     val apiDimension: StateFlow<Pair<Int, Int>?> = _apiDimension.asStateFlow()
@@ -811,6 +816,12 @@ class VideoPlayerState(
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
             if (videoSize.width > 0 && videoSize.height > 0) {
                 _videoSize.value = Pair(videoSize.width, videoSize.height)
+                resolvePlayerDisplayedVideoAspectRatio(
+                    width = videoSize.width,
+                    height = videoSize.height,
+                    pixelWidthHeightRatio = videoSize.pixelWidthHeightRatio,
+                    unappliedRotationDegrees = videoSize.unappliedRotationDegrees,
+                )?.let { _videoAspectRatio.value = it }
                 _debugInfo.update { current ->
                     applyPlaybackResolutionDebugInfo(
                         current = current,
@@ -1207,6 +1218,12 @@ class VideoPlayerState(
         val size = player.videoSize
         if (size.width > 0 && size.height > 0) {
             _videoSize.value = Pair(size.width, size.height)
+            resolvePlayerDisplayedVideoAspectRatio(
+                width = size.width,
+                height = size.height,
+                pixelWidthHeightRatio = size.pixelWidthHeightRatio,
+                unappliedRotationDegrees = size.unappliedRotationDegrees,
+            )?.let { _videoAspectRatio.value = it }
             _debugInfo.update { current ->
                 applyPlaybackResolutionDebugInfo(
                     current = current,
@@ -1271,6 +1288,7 @@ class VideoPlayerState(
      */
     fun resetVideoSize() {
         _videoSize.value = Pair(0, 0)
+        _videoAspectRatio.value = 0f
         _videoInputFormat.value = null
         _apiDimension.value = null
         _debugInfo.value = PlaybackDebugInfo()
@@ -1973,4 +1991,25 @@ fun rememberVideoPlayerState(
     }
 
     return holder
+}
+
+/**
+ * 播放器轨道解析出的显示宽高比：先乘像素宽高比，未应用到 Surface 的 90/270 度旋转再取倒数。
+ * 与竖屏全屏 pager 的画面比例口径保持一致，供首帧前的内联占位提前确定真实高度。
+ */
+internal fun resolvePlayerDisplayedVideoAspectRatio(
+    width: Int,
+    height: Int,
+    pixelWidthHeightRatio: Float = 1f,
+    unappliedRotationDegrees: Int = 0,
+): Float? {
+    if (width <= 0 || height <= 0) return null
+    val ratio = pixelWidthHeightRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val rawAspect = width * ratio / height
+    val aspect = if (unappliedRotationDegrees == 90 || unappliedRotationDegrees == 270) {
+        1f / rawAspect
+    } else {
+        rawAspect
+    }
+    return aspect.takeIf { it.isFinite() && it > 0f }
 }

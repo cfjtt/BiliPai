@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -253,10 +254,38 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
     ).dp
     val screenWidthDp = params.effectiveLayoutWidthDp.dp
     val screenHeightDp = params.effectiveLayoutHeightDp.dp
+    // 首帧黑屏等待阶段就采用真实画面比例：优先详情信息里的分 P 尺寸，
+    // 其次播放器已解析轨道尺寸、API 预判尺寸与 DASH 流分辨率，避免先按 16:9 占位再跳变。
+    val playerVideoAspectRatio by params.playerState.videoAspectRatio.collectAsStateWithLifecycle()
+    val apiDimension by params.playerState.apiDimension.collectAsStateWithLifecycle()
+    val playbackSuccess = params.uiState as? VideoPlaybackUiState.Success
+    val dashVideoDimensions = remember(
+        playbackSuccess?.cachedDashVideos,
+        playbackSuccess?.currentQuality,
+        playbackSuccess?.info?.bvid,
+        params.currentBvid,
+    ) {
+        val videos = playbackSuccess?.cachedDashVideos.orEmpty()
+        if (playbackSuccess?.info?.bvid != params.currentBvid) {
+            emptyList()
+        } else {
+            buildList {
+                videos.firstOrNull { it.id == playbackSuccess.currentQuality }?.let {
+                    add(it.width to it.height)
+                }
+                videos.forEach { add(it.width to it.height) }
+            }
+        }
+    }
     val inlineVideoAspectRatio = resolvePhoneInlineVideoAspectRatio(
         params.detailContentState?.info,
         params.currentBvid,
         params.playbackTargetCid,
+        fallbackAspectRatio = resolvePhoneInlineVideoFallbackAspectRatio(
+            playerVideoAspectRatio = playerVideoAspectRatio,
+            apiDimension = apiDimension,
+            dashVideoDimensions = dashVideoDimensions,
+        ),
     )
     val videoHeight = resolvePhoneInlineVideoViewportHeightDp(
         windowWidthDp = params.effectiveLayoutWidthDp,
@@ -515,6 +544,7 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
             expandPlayerForSharedReturn = expandPlayerForSharedReturn,
             collapsedSystemBarInset = collapsedSystemBarInset,
             playerTopInset = playerTopInset,
+            inlineVideoAspectRatio = inlineVideoAspectRatio,
             screenWidthDp = screenWidthDp,
             screenHeightDp = screenHeightDp,
             isPhoneTheaterActive = isPhoneTheaterActive,
@@ -554,6 +584,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
     expandPlayerForSharedReturn: Boolean,
     collapsedSystemBarInset: Dp,
     playerTopInset: Dp,
+    inlineVideoAspectRatio: Float,
     screenWidthDp: Dp,
     screenHeightDp: Dp,
     isPhoneTheaterActive: Boolean,
@@ -596,6 +627,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
             params.effectiveLayoutWidthDp,
             params.effectiveLayoutHeightDp,
             params.displayContext.isFoldableCoverWindow,
+            videoAspectRatio = inlineVideoAspectRatio,
         ).dp
     } else null
     val displayedExpandedHeight = rememberVideoDetailInlineExpandedHeight(

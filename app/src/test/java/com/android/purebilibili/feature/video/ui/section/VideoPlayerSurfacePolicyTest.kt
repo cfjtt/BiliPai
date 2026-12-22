@@ -506,4 +506,38 @@ class VideoPlayerSurfacePolicyTest {
             )
         )
     }
+
+    @Test
+    fun `portrait window single video fullscreen rebuilds output view to escape inline geometry`() {
+        // 手机竖屏窗口内单视频全屏（窗口不旋转）：全屏时重建输出视图，退出全屏后恢复不重建。
+        assertTrue(
+            resolveSurfaceViewFullscreenRebuildKey(
+                useTextureSurface = false,
+                isInWindowFullscreenHost = false,
+                companionFillsWindow = null,
+                isFullscreen = true,
+                isPortraitWindowFullscreen = true,
+            )
+        )
+        // 液态玻璃走 TextureView 时同样需要重建，避免复用停留在内联几何的输出视图。
+        assertTrue(
+            resolveSurfaceViewFullscreenRebuildKey(
+                useTextureSurface = true,
+                isInWindowFullscreenHost = false,
+                companionFillsWindow = null,
+                isFullscreen = true,
+                isPortraitWindowFullscreen = true,
+            )
+        )
+        // 退出全屏（内联态）不重建。
+        assertFalse(
+            resolveSurfaceViewFullscreenRebuildKey(
+                useTextureSurface = false,
+                isInWindowFullscreenHost = false,
+                companionFillsWindow = null,
+                isFullscreen = false,
+                isPortraitWindowFullscreen = false,
+            )
+        )
+    }
 }

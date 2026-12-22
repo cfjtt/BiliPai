@@ -413,16 +413,22 @@ private fun LiveRoomScreen(
         if (!targetFullscreen) controls.interactionRequested = false
         manualFullscreenRequested = targetFullscreen
         manualPortraitHoldActive = !targetFullscreen
-        val orientationMode = resolveLiveRequestedOrientationMode(
-            displayContext = displayContext,
-            isFullscreen = targetFullscreen,
+        // 进入全屏时以播放器已解析的画面方向为准：房间元数据方向可能尚未确认（或落后于首帧），
+        // 竖屏直播若据此先请求横屏，就会在首帧回调后立刻被扳回竖屏，出现横屏闪烁。
+        // 一旦按横屏全屏提交请求就锁存横屏全屏，迟到的竖屏画面尺寸不再把全屏踢回竖屏。
+        val toggleDecision = resolveLiveFullscreenToggleDecision(
+            targetFullscreen = targetFullscreen,
             isPortraitLive = isPortraitLive,
+            videoWidth = playback.videoSize.width,
+            videoHeight = playback.videoSize.height,
+            pixelWidthHeightRatio = playback.videoSize.pixelWidthHeightRatio,
+            fallbackIsPortrait = roomInfo.isPortrait,
+            displayContext = displayContext,
             isInMultiWindowMode = isLiveActivityInMultiWindowMode,
             appOrientationPolicy = appOrientationPolicy,
         )
-        retainLandscapeFullscreen = targetFullscreen &&
-            orientationMode == LiveRequestedOrientationMode.SensorLandscape &&
-            (roomInfo.isVideoOrientationConfirmed || isLandscape)
+        val orientationMode = toggleDecision.orientationMode
+        retainLandscapeFullscreen = toggleDecision.retainLandscapeFullscreen
         val requestedOrientation = orientationMode.toActivityOrientation()
         val effectiveOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
             com.android.purebilibili.feature.video.screen.resolveCurrentExactLandscapeOrientation(
@@ -2878,6 +2884,17 @@ private fun LiveRoomPlaybackEffects(
             }
         }
         exoPlayer.addListener(listener)
+        // 播放器可能在监听注册前就已完成轨道解析；立即同步当前画面方向，
+        // 避免房间方向停留在未确认状态，进入全屏时误先请求横屏。
+        val currentVideoSize = exoPlayer.videoSize
+        if (currentVideoSize.width > 0 && currentVideoSize.height > 0) {
+            playback.videoSize = currentVideoSize
+            viewModel.updateVideoOrientation(
+                currentVideoSize.width,
+                currentVideoSize.height,
+                currentVideoSize.pixelWidthHeightRatio,
+            )
+        }
         onDispose { exoPlayer.removeListener(listener) }
     }
 

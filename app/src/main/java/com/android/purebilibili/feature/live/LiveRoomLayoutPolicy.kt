@@ -74,6 +74,65 @@ internal fun shouldPresentLiveAsPortrait(
     retainLandscapeFullscreen: Boolean,
 ): Boolean = isPortraitStream && !(fullscreenRequested && retainLandscapeFullscreen)
 
+/**
+ * 进入全屏时的直播画面方向判断：以播放器已解析的轨道尺寸为准，
+ * 仅在没有有效视频尺寸时回退到房间元数据预判。
+ */
+internal fun resolveLiveStreamIsPortraitForFullscreen(
+    videoWidth: Int,
+    videoHeight: Int,
+    pixelWidthHeightRatio: Float = 1f,
+    fallbackIsPortrait: Boolean,
+): Boolean = resolveLiveVideoIsPortrait(videoWidth, videoHeight, pixelWidthHeightRatio)
+    ?: fallbackIsPortrait
+
+internal data class LiveFullscreenToggleDecision(
+    val orientationMode: LiveRequestedOrientationMode,
+    val retainLandscapeFullscreen: Boolean,
+)
+
+/**
+ * 切换全屏时的方向请求与横屏全屏锁存决策。
+ *
+ * - 进入全屏时优先用播放器已解析的画面方向，避免竖屏直播因元数据方向未确认而先横屏再被扳回；
+ * - 一旦按横屏全屏提交请求就锁存横屏全屏，后续迟到的竖屏画面尺寸不再把全屏踢回竖屏；
+ * - 退出全屏时清除锁存，交还房间默认方向策略。
+ */
+internal fun resolveLiveFullscreenToggleDecision(
+    targetFullscreen: Boolean,
+    isPortraitLive: Boolean,
+    videoWidth: Int,
+    videoHeight: Int,
+    pixelWidthHeightRatio: Float,
+    fallbackIsPortrait: Boolean,
+    displayContext: AppDisplayContext,
+    isInMultiWindowMode: Boolean,
+    appOrientationPolicy: com.android.purebilibili.core.store.AppOrientationPolicy,
+): LiveFullscreenToggleDecision {
+    val streamIsPortrait = if (targetFullscreen) {
+        resolveLiveStreamIsPortraitForFullscreen(
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+            pixelWidthHeightRatio = pixelWidthHeightRatio,
+            fallbackIsPortrait = fallbackIsPortrait,
+        )
+    } else {
+        isPortraitLive
+    }
+    val orientationMode = resolveLiveRequestedOrientationMode(
+        displayContext = displayContext,
+        isFullscreen = targetFullscreen,
+        isPortraitLive = streamIsPortrait,
+        isInMultiWindowMode = isInMultiWindowMode,
+        appOrientationPolicy = appOrientationPolicy,
+    )
+    return LiveFullscreenToggleDecision(
+        orientationMode = orientationMode,
+        retainLandscapeFullscreen = targetFullscreen &&
+            orientationMode == LiveRequestedOrientationMode.SensorLandscape,
+    )
+}
+
 /** 方向驱动的全屏先等待窗口到达目标方向，避免在旋转前先铺满竖屏；平板/窗口内全屏直接呈现。 */
 internal fun shouldPresentLiveFullscreen(
     fullscreenRequested: Boolean,

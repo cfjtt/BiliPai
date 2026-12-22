@@ -2101,9 +2101,13 @@ internal fun resolveSurfaceViewFullscreenRebuildKey(
     isInWindowFullscreenHost: Boolean,
     companionFillsWindow: Boolean?,
     isFullscreen: Boolean,
+    isPortraitWindowFullscreen: Boolean = false,
 ): Boolean {
-    if (useTextureSurface) return false
     if (companionFillsWindow != null) return companionFillsWindow
+    // 手机竖屏窗口内进入单视频全屏（窗口不旋转）时，内联与全屏复用同一播放器宿主，
+    // 仅靠重排无法让原生 SurfaceView/PlayerView 脱离内联几何，必须重建输出视图。
+    if (isPortraitWindowFullscreen) return true
+    if (useTextureSurface) return false
     return isInWindowFullscreenHost && isFullscreen
 }
 
