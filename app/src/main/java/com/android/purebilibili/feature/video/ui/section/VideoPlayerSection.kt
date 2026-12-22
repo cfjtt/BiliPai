@@ -4738,6 +4738,8 @@ private fun BoxScope.VideoPlayerStartupStatus(
                 .zIndex(coverLayerZIndex + 1f),
         )
     } else if (startupLoadingCandidate && recovery?.finished != false && !suppressLoadingIndicator) {
+        val networkSpeedBytesPerSecond =
+            com.android.purebilibili.feature.video.ui.overlay.rememberPlaybackNetworkSpeed(player)
         com.android.purebilibili.feature.video.ui.overlay.PlayerLoadingIndicator(
             label = stringResource(
                 if (isBuffering) R.string.w9v_buffering_dots else R.string.w9v_loading_dots,
