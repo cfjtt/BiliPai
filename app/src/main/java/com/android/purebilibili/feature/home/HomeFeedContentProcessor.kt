@@ -33,6 +33,46 @@ internal fun selectHomeFeedIncomingVideos(
     }
 }
 
+internal data class HomeRefreshFollowUpMerge(
+    val videos: List<VideoItem>,
+    val addedVideos: List<VideoItem>,
+    val totalNewCount: Int,
+)
+
+/**
+ * 下拉刷新首批只拿到一小批时，把后台补拉的后续批次插到“新内容区”末尾、旧内容分隔线之前。
+ * [newPrefixCount] 为当前新内容条数；新内容总数不超过 [maxTotalNewCount] 且保持偶数，便于双列对齐。
+ */
+internal fun mergeHomeRefreshFollowUpVideos(
+    currentVideos: List<VideoItem>,
+    newPrefixCount: Int,
+    followUpVideos: List<VideoItem>,
+    keySelector: (VideoItem) -> String,
+    maxTotalNewCount: Int,
+): HomeRefreshFollowUpMerge {
+    val prefixCount = newPrefixCount.coerceIn(0, currentVideos.size)
+    val evenTarget = (maxTotalNewCount - (maxTotalNewCount % 2)).coerceAtLeast(0)
+    val existingKeys = currentVideos.mapTo(HashSet(), keySelector)
+    val candidates = followUpVideos
+        .distinctBy(keySelector)
+        .filterNot { keySelector(it) in existingKeys }
+    var addedCount = minOf(candidates.size, (evenTarget - prefixCount).coerceAtLeast(0))
+    if (addedCount > 0 && (prefixCount + addedCount) % 2 != 0) addedCount -= 1
+    if (addedCount <= 0) {
+        return HomeRefreshFollowUpMerge(currentVideos, emptyList(), prefixCount)
+    }
+    val addedVideos = candidates.take(addedCount)
+    val merged = ArrayList<VideoItem>(currentVideos.size + addedCount)
+    merged.addAll(currentVideos.subList(0, prefixCount))
+    merged.addAll(addedVideos)
+    merged.addAll(currentVideos.subList(prefixCount, currentVideos.size))
+    return HomeRefreshFollowUpMerge(
+        videos = merged,
+        addedVideos = addedVideos,
+        totalNewCount = prefixCount + addedCount,
+    )
+}
+
 internal data class PreparedHomeFeedMerge(
     val incomingVideos: List<VideoItem>,
     val videos: kotlinx.collections.immutable.ImmutableList<VideoItem>,

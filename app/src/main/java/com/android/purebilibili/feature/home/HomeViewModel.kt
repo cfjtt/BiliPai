@@ -58,6 +58,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -92,6 +93,8 @@ internal fun w11HomeStr(@androidx.annotation.StringRes id: Int, fallback: String
 
 private const val HOME_REFRESH_UNDO_TIMEOUT_MS = 5_000L
 private const val HOME_STARTUP_VIDEO_PREWARM_TIMEOUT_MS = 5_000L
+/** 手机端推荐单次只返回约 10 张卡；下拉刷新后最多再后台补 2 批，避免无限请求。 */
+private const val MAX_RECOMMEND_REFRESH_FILL_BATCHES = 2
 
 internal fun isHomeStartupVideoCandidate(video: VideoItem): Boolean =
     video.episodeId <= 0L && video.bvid.startsWith("BV", ignoreCase = true)
@@ -203,6 +206,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var recommendSourceCursors = HomeFeedSourceCursors()
     private var committedRecommendSourceCursors = HomeFeedSourceCursors()
     private var committedRecommendFeedKey: HomeStartupFeedKey? = null
+    private var recommendRefreshFillJob: Job? = null
+    private var recommendRefreshFillGeneration = 0L
     private var committedFollowPagination: com.android.purebilibili.data.repository.DynamicPaginationState? = null
     private val feedRequests = HomeFeedRequestCoordinator()
     private var startupVideoPrewarmUsed = false
@@ -338,8 +343,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (!accountRequests.isCurrent(identity)) throw CancellationException("Home account changed")
     }
 
+    private fun cancelRecommendRefreshFill(invalidate: Boolean = false) {
+        if (invalidate) recommendRefreshFillGeneration += 1L
+        recommendRefreshFillJob?.cancel()
+        recommendRefreshFillJob = null
+    }
+
     private fun resetForAccountChange() {
         feedRequests.cancelInitial()
+        cancelRecommendRefreshFill(invalidate = true)
         userInfoRefreshJob = null
         messageUnreadRefreshJob = null
         undoDismissJob = null
@@ -974,6 +986,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         if (!didSwitchCategory) return
+        cancelRecommendRefreshFill(invalidate = true)
         com.android.purebilibili.core.util.CardPositionManager.isSwitchingCategory = true
         startCategoryLoad(category, popularSubToLoad)
         if (category == HomeCategory.POPULAR) {
@@ -1568,6 +1581,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun reloadRecommendationCoverSource() {
         val category = HomeCategory.RECOMMEND
         val subCategory = _uiState.value.popularSubCategory
+        cancelRecommendRefreshFill(invalidate = true)
         feedRequests.cancelAndJoin(homeFeedRequestTarget(category, subCategory))
         _pendingMemoryRecovery.update { snapshot -> snapshot?.takeUnless { it.category == category.name } }
         _undoSnapshot = null
@@ -1717,7 +1731,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         if (!homeFeedActivated || shouldEmbedLivePageInHomeTopTab(category)) return
         if (_isRefreshing.value) return
+        cancelRecommendRefreshFill(invalidate = true)
         launchFeedRequest(category, popularSubCategory, HomeFeedRequestKind.REFRESH) {
+            val fillGeneration = recommendRefreshFillGeneration
             com.android.purebilibili.core.performance.PerformanceCapture.recordDataEvent("home", "feed_refresh_started")
             com.android.purebilibili.core.util.Logger.d(
                 "HomeFeed",
@@ -1821,10 +1837,152 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     cancelUndoDismiss()
                 }
+                if (refreshingCategory == HomeCategory.RECOMMEND && newItemsCount != null) {
+                    scheduleRecommendRefreshFill(
+                        generation = fillGeneration,
+                        refreshKey = stateRefreshKey,
+                        initialNewCount = newItemsCount,
+                        previousTopBvid = previousRecommendTopBvid,
+                        targetCount = homeRefreshCount,
+                        subCategory = popularSubCategory,
+                        onNewCards = onNewCards,
+                    )
+                }
             } finally {
                 _isRefreshing.value = false
             }
         }
+    }
+
+    /**
+     * 手机端推荐接口单次只回约 10 张卡（含非视频卡），下拉刷新首批过滤后常只剩 6~8 条。
+     * 刷新完成后在后台用游标补拉 1~2 批，插到新内容区末尾（旧内容分隔线之前），
+     * 首批立即显示不阻塞刷新动画，观感接近官方 App 一次刷新铺满一屏新内容。
+     */
+    private fun scheduleRecommendRefreshFill(
+        generation: Long,
+        refreshKey: Long,
+        initialNewCount: Int,
+        previousTopBvid: String?,
+        targetCount: Int,
+        subCategory: PopularSubCategory,
+        onNewCards: ((Set<String>) -> Unit)?,
+    ) {
+        val evenTarget = targetCount - (targetCount % 2)
+        if (initialNewCount >= evenTarget) return
+        val identity = accountRequests.identity
+        val job = accountRequests.launch {
+            try {
+                var newCount = initialNewCount
+                var batches = 0
+                while (batches < MAX_RECOMMEND_REFRESH_FILL_BATCHES &&
+                    newCount < evenTarget &&
+                    isActive &&
+                    generation == recommendRefreshFillGeneration &&
+                    accountRequests.isCurrent(identity) &&
+                    _uiState.value.currentCategory == HomeCategory.RECOMMEND
+                ) {
+                    val stateBefore = _uiState.value
+                    if (stateBefore.refreshKey != refreshKey ||
+                        (stateBefore.refreshNewItemsCount ?: -1) != newCount
+                    ) {
+                        break
+                    }
+                    val recommendContent = stateBefore.homeCategoryContent(HomeCategory.RECOMMEND)
+                    val response = loadHomeFeedVideos(
+                        category = HomeCategory.RECOMMEND,
+                        popularSubCategory = subCategory,
+                        pageToFetch = recommendContent.pageIndex + 1,
+                        recommendRequestIndex = refreshIdx,
+                        recommendSourceCursors = recommendSourceCursors,
+                        columns = feedGridColumns,
+                        refreshCount = homeRefreshCount,
+                        isLoadMore = true,
+                        isManualRefresh = false,
+                    ).getOrNull() ?: break
+                    ensureAccountCurrent(identity)
+                    if (response.videos.isEmpty()) break
+                    val prepared = withContext(Dispatchers.Default) {
+                        prepareHomeFeedVideos(
+                            videos = response.videos,
+                            blockedMids = emptySet(),
+                            feedKind = HomeCategory.RECOMMEND.toFeedKind(subCategory),
+                            feedbackFilter = ::filterHomeFeedbackVideos,
+                            appContext = getApplication(),
+                            consumedBvids = todayConsumedBvids.toSet(),
+                        )
+                    }
+                    ensureAccountCurrent(identity)
+                    if (generation != recommendRefreshFillGeneration) break
+                    if (response.succeededSources.isNotEmpty()) {
+                        val updatedCursors = recommendSourceCursors.advance(
+                            response.succeededSources,
+                            response.nextSourceCursors,
+                        )
+                        recommendSourceCursors = updatedCursors
+                        committedRecommendSourceCursors = updatedCursors
+                    }
+                    var base: kotlinx.collections.immutable.ImmutableList<VideoItem>
+                    var merged: HomeRefreshFollowUpMerge
+                    do {
+                        base = _uiState.value.homeCategoryContent(HomeCategory.RECOMMEND).videos
+                        merged = withContext(Dispatchers.Default) {
+                            mergeHomeRefreshFollowUpVideos(
+                                currentVideos = base,
+                                newPrefixCount = newCount,
+                                followUpVideos = prepared.filteredVideos,
+                                keySelector = HomeFeedMergePolicy::keyOf,
+                                maxTotalNewCount = evenTarget,
+                            )
+                        }
+                        ensureAccountCurrent(identity)
+                    } while (_uiState.value.homeCategoryContent(HomeCategory.RECOMMEND).videos !== base)
+                    if (merged.addedVideos.isEmpty()) break
+                    var applied = false
+                    _uiState.update { current ->
+                        val content = current.homeCategoryContent(HomeCategory.RECOMMEND)
+                        if (current.currentCategory != HomeCategory.RECOMMEND ||
+                            current.refreshKey != refreshKey ||
+                            (current.refreshNewItemsCount ?: -1) != newCount ||
+                            content.videos !== base
+                        ) {
+                            current
+                        } else {
+                            applied = true
+                            val anchor = current.recommendOldContentAnchorBvid ?: previousTopBvid
+                            current.updateHomeCategoryContent(HomeCategory.RECOMMEND) { old ->
+                                old.copy(
+                                    videos = merged.videos.toImmutableList(),
+                                    pageIndex = old.pageIndex + 1,
+                                )
+                            }.copy(
+                                refreshNewItemsCount = merged.totalNewCount,
+                                recommendOldContentAnchorBvid = anchor,
+                                recommendOldContentStartIndex = merged.totalNewCount,
+                                recommendOldContentRevealKey = if (
+                                    current.recommendOldContentRevealKey == 0L && anchor != null
+                                ) {
+                                    current.refreshNewItemsKey
+                                } else {
+                                    current.recommendOldContentRevealKey
+                                },
+                            )
+                        }
+                    }
+                    if (!applied) break
+                    newCount = merged.totalNewCount
+                    batches++
+                    onNewCards?.invoke(
+                        merged.addedVideos.mapTo(HashSet(), HomeFeedMergePolicy::keyOf)
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Logger.d("HomeVM", "推荐刷新后台补页结束：${error.javaClass.simpleName}")
+            }
+        }
+        recommendRefreshFillJob = job
     }
 
     fun markRefreshMessageHandled(key: Long) {
@@ -1869,6 +2027,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun undoRefresh() {
         if (!accountRequests.isCurrent()) return
         val snapshot = _undoSnapshot ?: return
+        cancelRecommendRefreshFill(invalidate = true)
         cancelUndoDismiss()
         _undoSnapshot = null
         _uiState.update { current ->
@@ -2692,6 +2851,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        cancelRecommendRefreshFill(invalidate = true)
         backgroundCategoryTrimJob?.cancel()
         com.android.purebilibili.core.lifecycle.BackgroundManager.removeListener(backgroundCategoryTrimListener)
         super.onCleared()

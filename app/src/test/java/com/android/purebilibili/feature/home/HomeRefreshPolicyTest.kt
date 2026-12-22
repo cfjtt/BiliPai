@@ -614,6 +614,103 @@ class HomeRefreshPolicyTest {
     }
 
     @Test
+    fun followUpRefreshBatchInsertsBeforeOldContent() {
+        val current = listOf(
+            VideoItem(bvid = "N1"),
+            VideoItem(bvid = "N2"),
+            VideoItem(bvid = "O1"),
+            VideoItem(bvid = "O2"),
+        )
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 2,
+            followUpVideos = listOf(
+                VideoItem(bvid = "N3"),
+                VideoItem(bvid = "N4"),
+                VideoItem(bvid = "N5"),
+                VideoItem(bvid = "N6"),
+            ),
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+        )
+
+        assertEquals(listOf("N1", "N2", "N3", "N4", "N5", "N6", "O1", "O2"), merged.videos.map { it.bvid })
+        assertEquals(listOf("N3", "N4", "N5", "N6"), merged.addedVideos.map { it.bvid })
+        assertEquals(6, merged.totalNewCount)
+    }
+
+    @Test
+    fun followUpRefreshBatchDeduplicatesAndCapsAtEvenTarget() {
+        val current = (1..8).map { VideoItem(bvid = "N$it") } + listOf(VideoItem(bvid = "O1"))
+        val followUp = (6..18).map { VideoItem(bvid = "N$it") } + listOf(VideoItem(bvid = "O1"))
+
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 8,
+            followUpVideos = followUp,
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+        )
+
+        // 当前列表里已有 N6..N8 与 O1，只保留 N9..N18 共 10 条，总数 18。
+        assertEquals(10, merged.addedVideos.size)
+        assertEquals(18, merged.totalNewCount)
+        assertEquals((1..8).map { "N$it" } + (9..18).map { "N$it" } + "O1", merged.videos.map { it.bvid })
+    }
+
+    @Test
+    fun followUpRefreshBatchKeepsEvenNewTotalWhenOddBatch() {
+        val current = (1..8).map { VideoItem(bvid = "N$it") } + listOf(VideoItem(bvid = "O1"))
+        val followUp = (9..15).map { VideoItem(bvid = "N$it") }
+
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 8,
+            followUpVideos = followUp,
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+        )
+
+        // 8 + 7 = 15 为奇数，裁掉最后一条变成 14。
+        assertEquals(6, merged.addedVideos.size)
+        assertEquals(14, merged.totalNewCount)
+        assertEquals(0, merged.totalNewCount % 2)
+    }
+
+    @Test
+    fun followUpRefreshBatchReturnsUnchangedWhenNoRoom() {
+        val current = (1..20).map { VideoItem(bvid = "N$it") } + listOf(VideoItem(bvid = "O1"))
+
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 20,
+            followUpVideos = listOf(VideoItem(bvid = "N21"), VideoItem(bvid = "N22")),
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+        )
+
+        assertEquals(emptyList(), merged.addedVideos)
+        assertEquals(20, merged.totalNewCount)
+        assertEquals(current, merged.videos)
+    }
+
+    @Test
+    fun followUpRefreshBatchFillsFromEmptyPrefixWhenInitialRefreshHadNoNewItems() {
+        val current = listOf(VideoItem(bvid = "O1"), VideoItem(bvid = "O2"))
+
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 0,
+            followUpVideos = listOf(VideoItem(bvid = "N1"), VideoItem(bvid = "N2"), VideoItem(bvid = "N3")),
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+        )
+
+        assertEquals(listOf("N1", "N2", "O1", "O2"), merged.videos.map { it.bvid })
+        assertEquals(2, merged.totalNewCount)
+    }
+
+    @Test
     fun shouldConsumePendingForegroundAutoRefresh_respectsWindowVisibilityReturnAndLoadingState() {
         assertTrue(
             shouldConsumePendingForegroundAutoRefresh(

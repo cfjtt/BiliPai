@@ -150,6 +150,20 @@ internal fun HomeRefreshFeedbackHost(
         }
     }
 
+    // 推荐流后台补页追加新内容后只同步提示条数字，不重触发回顶和 2.2s 计时。
+    LaunchedEffect(refreshNewItemsKey, refreshNewItemsCount) {
+        if (refreshNewItemsKey <= 0L || refreshNewItemsKey != refreshNewItemsHandledKey) {
+            return@LaunchedEffect
+        }
+        val count = refreshNewItemsCount ?: return@LaunchedEffect
+        if (refreshDeltaTipText.value == null) return@LaunchedEffect
+        refreshDeltaTipText.value = if (count > 0) {
+            context.getString(R.string.w8h_new_items_tip, count)
+        } else {
+            context.getString(R.string.w8h_no_new_items_tip)
+        }
+    }
+
     //  [彩蛋] 关闭确认对话框
     if (showEasterEggDialog) {
         AppAlertDialog(
