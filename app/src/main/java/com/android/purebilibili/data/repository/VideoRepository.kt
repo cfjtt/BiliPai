@@ -848,6 +848,9 @@ object VideoRepository {
                 "VideoRepo",
                 " getHomeVideos: sources=$orderedSources, idx=$idx, refreshCount=$refreshCount, cursors=${sourceCursors?.cursors}"
             )
+            val tokenNotice = if (HomeFeedSource.MOBILE in orderedSources) {
+                resolveRecommendationTokenNotice()
+            } else null
 
             if (orderedSources.size == 1) {
                 val single = orderedSources.single()
@@ -879,6 +882,7 @@ object VideoRepository {
                                 HomeFeedPage(
                                     videos = videos,
                                     sources = setOf(HomeFeedSource.MOBILE),
+                                    notice = tokenNotice,
                                     nextSourceCursors = resolveNextHomeFeedCursor(HomeFeedSource.MOBILE, videos)
                                         ?.let { mapOf(HomeFeedSource.MOBILE to it) }
                                         .orEmpty(),
@@ -889,7 +893,10 @@ object VideoRepository {
                                 HomeFeedPage(
                                     videos = it,
                                     sources = setOf(HomeFeedSource.WEB),
-                                    notice = localizedString(R.string.w17_rec_mob_fb_web, "手机端推荐不可用，已使用网页端推荐"),
+                                    notice = mergeHomeFeedNotices(
+                                        localizedString(R.string.w17_rec_mob_fb_web, "手机端推荐不可用，已使用网页端推荐"),
+                                        tokenNotice,
+                                    ),
                                     succeededSources = emptySet(),
                                 )
                             }
@@ -920,7 +927,10 @@ object VideoRepository {
                     }
                 }
             }
-            return mergeOrderedHomeFeedResults(results)
+            return mergeOrderedHomeFeedResults(results).map { page ->
+                if (tokenNotice == null) page
+                else page.copy(notice = mergeHomeFeedNotices(page.notice, tokenNotice))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -990,6 +1000,25 @@ object VideoRepository {
     private suspend fun fetchDesktopFeed(idx: Int): Result<List<VideoItem>> =
         fetchWbiFeed(buildHomeDesktopFeedParams(idx), "desktop")
     
+    private suspend fun resolveRecommendationTokenNotice(): String? {
+        TokenManager.awaitRestore()
+        val account = try {
+            com.android.purebilibili.core.network.purposeAccount(com.android.purebilibili.core.store.AccountPurpose.RECOMMENDATION)
+        } catch (e: java.io.IOException) {
+            return null
+        }
+        val (loggedIn, token, platform) = if (account != null) {
+            Triple(true, account.accessToken.takeIf { it.isNotBlank() }, account.accessTokenPlatform)
+        } else synchronized(TokenManager) {
+            Triple(
+                !TokenManager.sessDataCache.isNullOrBlank(),
+                TokenManager.accessTokenCache?.takeIf { it.isNotBlank() },
+                TokenManager.accessTokenPlatformCache,
+            )
+        }
+        return resolveHomeFeedMissingTokenNotice(loggedIn, token, platform)
+    }
+
     // 推荐凭证在签名前固定；查询参数与账号身份使用同一会话。
     private suspend fun fetchMobileFeed(
         idx: Int,
