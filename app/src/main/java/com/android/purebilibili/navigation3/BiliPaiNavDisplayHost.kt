@@ -298,15 +298,22 @@ internal fun BiliPaiNavDisplayHost(
             )
         }
     }
-    val settingsContainerTransitions = if (!settingsContainerEnabled) emptyMap() else
-        availableSettingsContainerTransitions.filterKeys { target ->
-            isSettingsContainerBoundary(
-                enabled = settingsContainerEnabled,
-                backStack = stackSnapshot,
-                target = target,
-                owner = settingsContainerSnapshot[target]?.owner,
-            )
-        }
+    val settingsContainerTransitions = remember(
+        settingsContainerEnabled,
+        availableSettingsContainerTransitions,
+        stackSnapshot,
+        settingsContainerSnapshot,
+    ) {
+        if (!settingsContainerEnabled) emptyMap() else
+            availableSettingsContainerTransitions.filterKeys { target ->
+                isSettingsContainerBoundary(
+                    enabled = settingsContainerEnabled,
+                    backStack = stackSnapshot,
+                    target = target,
+                    owner = settingsContainerSnapshot[target]?.owner,
+                )
+            }
+    }
     LaunchedEffect(backStack, settingsContainerSources) {
         // 离场 entry 保留自己的转场对象；返回动画结束后立即清除来源。
         // 必须在 snapshotFlow 内读取实时 backStack，避免新点击写入 sources 时被旧 activeKeys 抢跑误删。
@@ -387,7 +394,12 @@ internal fun BiliPaiNavDisplayHost(
                 }
             }.toMap()
     }
-    val chatSpaceTransitions: Map<BiliPaiNavKey, ChatSpaceTransition> =
+    val chatSpaceTransitions: Map<BiliPaiNavKey, ChatSpaceTransition> = remember(
+        chatSpaceEnabled,
+        availableChatSpaceTransitions,
+        stackSnapshot,
+        chatSpaceSnapshot,
+    ) {
         if (!chatSpaceEnabled) emptyMap() else
             availableChatSpaceTransitions.filterKeys { target ->
                 isSettingsContainerBoundary(
@@ -397,6 +409,7 @@ internal fun BiliPaiNavDisplayHost(
                     owner = chatSpaceSnapshot[target]?.owner,
                 )
             }
+    }
     LaunchedEffect(backStack, chatSpaceSources) {
         snapshotFlow {
             val activeKeys = backStack.toSet()
@@ -411,8 +424,12 @@ internal fun BiliPaiNavDisplayHost(
             }
         }
     }
-    val allNavigationContainerTransitions: Map<BiliPaiNavKey, NavTransition> =
+    val allNavigationContainerTransitions: Map<BiliPaiNavKey, NavTransition> = remember(
+        navigationContainerTransitions,
+        chatSpaceTransitions,
+    ) {
         navigationContainerTransitions + chatSpaceTransitions
+    }
     LaunchedEffect(backStack, navigationSharedSources) {
         // 离场返回期间保留仍在参与 sharedBounds 的 origin，返回卸载后立即清理。
         // 必须在 snapshotFlow 内读取实时 backStack，避免新点击写入 sources 时被旧 activeKeys 抢跑误删导致退化侧滑。

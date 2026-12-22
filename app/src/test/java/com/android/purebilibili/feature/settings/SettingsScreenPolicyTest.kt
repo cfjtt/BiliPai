@@ -2,6 +2,8 @@ package com.android.purebilibili.feature.settings
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SettingsScreenPolicyTest {
 
@@ -98,5 +100,49 @@ class SettingsScreenPolicyTest {
             directionThresholdPx = 32,
         )
         assertEquals(null, reverseJitter.bottomBarVisible)
+    }
+
+    @Test
+    fun settingsScrollSamplingSkipsSubStepFramesButAlwaysReportsTopAndItemChanges() {
+        assertFalse(
+            shouldEmitSettingsBottomBarScrollSample(
+                previousEmittedItemIndex = 2,
+                previousEmittedOffset = 100,
+                firstVisibleItemIndex = 2,
+                firstVisibleItemScrollOffset = 120,
+                topRevealThresholdPx = 24,
+                sampleStepPx = 32,
+            ),
+        )
+        assertTrue(
+            shouldEmitSettingsBottomBarScrollSample(
+                previousEmittedItemIndex = 2,
+                previousEmittedOffset = 100,
+                firstVisibleItemIndex = 2,
+                firstVisibleItemScrollOffset = 132,
+                topRevealThresholdPx = 24,
+                sampleStepPx = 32,
+            ),
+        )
+        assertTrue(
+            shouldEmitSettingsBottomBarScrollSample(
+                previousEmittedItemIndex = 2,
+                previousEmittedOffset = 100,
+                firstVisibleItemIndex = 3,
+                firstVisibleItemScrollOffset = 100,
+                topRevealThresholdPx = 24,
+                sampleStepPx = 32,
+            ),
+        )
+        assertTrue(
+            shouldEmitSettingsBottomBarScrollSample(
+                previousEmittedItemIndex = 0,
+                previousEmittedOffset = 200,
+                firstVisibleItemIndex = 0,
+                firstVisibleItemScrollOffset = 10,
+                topRevealThresholdPx = 24,
+                sampleStepPx = 32,
+            ),
+        )
     }
 }

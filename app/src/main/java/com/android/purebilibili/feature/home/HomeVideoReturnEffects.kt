@@ -47,12 +47,10 @@ internal fun HomeVideoReturnEffects(
             val playerPluginEnabledCount = com.android.purebilibili.core.plugin.PluginManager.getEnabledPlayerPlugins().size
             val feedPluginEnabledCount = com.android.purebilibili.core.plugin.PluginManager.getEnabledFeedPlugins().size
             val danmakuPluginEnabledCount = com.android.purebilibili.core.plugin.PluginManager.getEnabledDanmakuPlugins().size
-            val jsonEnabledPlugins = com.android.purebilibili.core.plugin.json.JsonPluginManager.plugins.value
-                .count { it.enabled }
-            val jsonFeedPluginEnabledCount = com.android.purebilibili.core.plugin.json.JsonPluginManager.plugins.value
-                .count { it.enabled && it.plugin.type == "feed" }
-            val jsonDanmakuPluginEnabledCount = com.android.purebilibili.core.plugin.json.JsonPluginManager.plugins.value
-                .count { it.enabled && it.plugin.type == "danmaku" }
+            val jsonPlugins = com.android.purebilibili.core.plugin.json.JsonPluginManager.plugins.value
+            val jsonEnabledPlugins = jsonPlugins.count { it.enabled }
+            val jsonFeedPluginEnabledCount = jsonPlugins.count { it.enabled && it.plugin.type == "feed" }
+            val jsonDanmakuPluginEnabledCount = jsonPlugins.count { it.enabled && it.plugin.type == "danmaku" }
             com.android.purebilibili.core.util.AnalyticsHelper.logHomeReturnAnimationPerformance(
                 actualDurationMs = actualDurationMs,
                 plannedSuppressionMs = returnAnimationSuppressionDurationMs,

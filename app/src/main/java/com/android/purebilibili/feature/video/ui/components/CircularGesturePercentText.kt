@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
@@ -38,6 +39,16 @@ internal fun CircularGesturePercentText(
     val blur = remember { Animatable(0f) }
     val motionTracker = remember { CircularGesturePercentMotionTracker() }
     val numeralStyle = textStyle.copy(fontFeatureSettings = "tnum")
+    // 0.25dp 档位缓存模糊效果，动画期间不逐帧创建 BlurEffect。
+    val density = LocalDensity.current
+    val blurEffects = remember(density.density) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            List(6) { index ->
+                val radius = with(density) { ((index + 1) * 0.25f).dp.toPx() }
+                BlurEffect(radius, radius, TileMode.Decal)
+            }
+        } else emptyList()
+    }
 
     LaunchedEffect(target) {
         val motion = motionTracker.update(target, SystemClock.uptimeMillis())
@@ -75,9 +86,9 @@ internal fun CircularGesturePercentText(
             maxLines = 1,
             tapToCopyEnabled = false,
             modifier = Modifier.graphicsLayer {
-                val radius = blur.value.dp.toPx()
-                renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.01f) {
-                    BlurEffect(radius, radius, TileMode.Decal)
+                val level = (blur.value * 4f).roundToInt().coerceIn(0, blurEffects.size)
+                renderEffect = if (level > 0 && blurEffects.isNotEmpty()) {
+                    blurEffects[level - 1]
                 } else {
                     null
                 }

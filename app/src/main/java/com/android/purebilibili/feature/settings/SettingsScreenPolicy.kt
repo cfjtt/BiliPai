@@ -32,6 +32,24 @@ internal data class SettingsBottomBarScrollUpdate(
     val bottomBarVisible: Boolean?,
 )
 
+/**
+ * 设置页底栏显隐采样门槛：顶部绝对显隐区（首项且偏移不超过显示阈值）逐帧上报，
+ * 其余区域仅在可见条目变化或偏移自上次已结算采样累积跨过 [sampleStepPx] 时上报，
+ * 避免滚动全程每帧分配状态对象并执行方向/滞回归约。步长取方向阈值，保证每次上报都能立即结算。
+ */
+internal fun shouldEmitSettingsBottomBarScrollSample(
+    previousEmittedItemIndex: Int,
+    previousEmittedOffset: Int,
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+    topRevealThresholdPx: Int = 24,
+    sampleStepPx: Int = 32,
+): Boolean {
+    if (firstVisibleItemIndex != previousEmittedItemIndex) return true
+    if (firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset <= topRevealThresholdPx) return true
+    return kotlin.math.abs(firstVisibleItemScrollOffset - previousEmittedOffset) >= sampleStepPx
+}
+
 internal fun reduceSettingsBottomBarScroll(
     tracker: SettingsBottomBarScrollTracker,
     currentState: SettingsBottomBarScrollState,

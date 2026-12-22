@@ -165,9 +165,20 @@ internal fun InlineVideoStatusBarBackdrop(
                         edgeTreatment = BlurredEdgeTreatment.Rectangle,
                     )
                     .drawWithCache {
-                        val livePainter = state.ambientFrame.value?.let { BitmapPainter(it) }
+                        // 播放中环境帧逐帧变化：在绘制阶段读取，避免每帧让缓存块失效重建 painter/lambda。
+                        var cachedBitmap: ImageBitmap? = null
+                        var cachedPainter: BitmapPainter? = null
                         onDrawBehind {
-                            if (livePainter != null) {
+                            val liveBitmap = state.ambientFrame.value
+                            if (liveBitmap != null) {
+                                val livePainter = if (liveBitmap === cachedBitmap && cachedPainter != null) {
+                                    cachedPainter!!
+                                } else {
+                                    BitmapPainter(liveBitmap).also {
+                                        cachedBitmap = liveBitmap
+                                        cachedPainter = it
+                                    }
+                                }
                                 drawTopEdge(
                                     painter = livePainter,
                                     stripBounds = stripBoundsInWindow,

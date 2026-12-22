@@ -85,6 +85,7 @@ import com.android.purebilibili.BuildConfig
 import com.android.purebilibili.core.ui.adaptive.MotionTier
 import com.android.purebilibili.core.ui.transition.CardMotionTiming
 import com.android.purebilibili.core.ui.transition.NavigationLandingAxis
+import com.android.purebilibili.core.ui.transition.NavigationBlurBlendFrame
 import com.android.purebilibili.core.ui.transition.NavigationReturnLandingImpulse
 import com.android.purebilibili.core.ui.transition.resolveNavigationLandingDominantAxis
 import com.android.purebilibili.core.ui.transition.VideoCardMorphPhysics
@@ -273,12 +274,6 @@ internal class SettingsSharedContainerTransition(
                     scope.gesture != null || scope.settle?.phase == NavSettlePhase.Cancel ||
                         scope.settle?.phase == NavSettlePhase.Commit
                     )
-                val blurProgress = if (realtimeBlurEnabled && tier != MotionTier.Reduced) {
-                    val depth = containerEffectProgress(covered, rhythm?.effectsResponseScale ?: 1f)
-                    if (preview) {
-                        containerEffectProgress(freeDragBlurProgress(covered), rhythm?.effectsResponseScale ?: 1f)
-                    } else resolveSettingsContainerBlurProgress(depth)
-                } else 0f
                 val zoom = resolveSharedContainerBackgroundZoom(scope.layoutSize.width, density)
                 val contentScale = resolveSharedContainerBackgroundContentScale(
                     covered = covered,
@@ -286,30 +281,53 @@ internal class SettingsSharedContainerTransition(
                     freeDragPreview = preview,
                     reducedMotion = tier == MotionTier.Reduced,
                 )
-                val pivotFraction = if (tier != MotionTier.Reduced) {
-                    resolveSourceBiasedDepthPivot(origin.capturedRectInHost, scope.layoutSize)
-                } else {
-                    Offset(0.5f, 0.5f)
-                }
                 val maxScrimAlpha = when {
                     tier == MotionTier.Reduced -> if (lightBackground) 0.08f else 0.14f
                     navigationControlFallback -> if (lightBackground) 0.22f else 0.42f
                     else -> if (lightBackground) 0.18f else 0.34f
                 }
-                resolveQuantizedNavigationBlurBlendFrame(
-                    progress = blurProgress,
-                    density = density,
-                    motionTier = tier,
-                    isLightBackground = lightBackground,
-                    radiusScale = rhythm?.blurRadiusScale ?: 1f,
-                    fineRadiusSteps = preview,
-                    contentScale = contentScale,
-                    scrimAlpha = maxScrimAlpha * containerEffectProgress(
-                        if (preview) smoothstep(0f, 1f - FREE_DRAG_PREVIEW_FRACTION, covered) else covered,
-                        rhythm?.maskResponseScale ?: 1f,
-                    ),
-                    pivotFraction = pivotFraction,
-                )
+                val scrimAlpha = (maxScrimAlpha * containerEffectProgress(
+                    if (preview) smoothstep(0f, 1f - FREE_DRAG_PREVIEW_FRACTION, covered) else covered,
+                    rhythm?.maskResponseScale ?: 1f,
+                )).coerceIn(0f, 1f)
+                val pivotFraction = if (tier != MotionTier.Reduced) {
+                    resolveSourceBiasedDepthPivot(origin.capturedRectInHost, scope.layoutSize)
+                } else {
+                    Offset(0.5f, 0.5f)
+                }
+                if (!realtimeBlurEnabled || tier == MotionTier.Reduced) {
+                    // 未开启实时模糊或动效降级时无需量化模糊帧，保留被覆盖页缩放与压暗即可。
+                    NavigationBlurBlendFrame(
+                        radiusPx = 0f,
+                        alpha = 0f,
+                        contentScale = contentScale,
+                        scrimAlpha = scrimAlpha,
+                        pivotFraction = pivotFraction,
+                        fineRadiusSteps = preview,
+                    )
+                } else {
+                    val blurProgress = if (preview) {
+                        containerEffectProgress(
+                            freeDragBlurProgress(covered),
+                            rhythm?.effectsResponseScale ?: 1f,
+                        )
+                    } else {
+                        resolveSettingsContainerBlurProgress(
+                            containerEffectProgress(covered, rhythm?.effectsResponseScale ?: 1f),
+                        )
+                    }
+                    resolveQuantizedNavigationBlurBlendFrame(
+                        progress = blurProgress,
+                        density = density,
+                        motionTier = tier,
+                        isLightBackground = lightBackground,
+                        radiusScale = rhythm?.blurRadiusScale ?: 1f,
+                        fineRadiusSteps = preview,
+                        contentScale = contentScale,
+                        scrimAlpha = scrimAlpha,
+                        pivotFraction = pivotFraction,
+                    )
+                }
             },
             isSettledCoveredProvider = {
                 // 仅在无手势且完全被前景遮挡静置时释放离屏模糊层，拖动过程绝不中途销毁重建。
@@ -461,7 +479,8 @@ internal fun resolveSharedContainerShadowElevationPx(
     val t = open.coerceIn(0f, 1f)
     if (t <= 0.005f || t >= 0.995f) return 0f
     val maxDp = if (isVideoMediaCard) 12f else 10f
-    return maxDp * density * sin(PI.toFloat() * t)
+    // 量化到 1dp 阶梯：避免逐帧改写 RenderNode 阴影 elevation 触发整块硬件阴影重算，视觉上不可感知。
+    return (maxDp * sin(PI.toFloat() * t)).roundToInt().toFloat() * density
 }
 
 /**

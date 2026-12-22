@@ -91,6 +91,7 @@ import com.android.purebilibili.feature.settings.SettingsBottomBarScrollState
 import com.android.purebilibili.feature.settings.SettingsBottomBarScrollTracker
 import com.android.purebilibili.feature.settings.SettingsPageScrollHost
 import com.android.purebilibili.feature.settings.reduceSettingsBottomBarScroll
+import com.android.purebilibili.feature.settings.shouldEmitSettingsBottomBarScrollSample
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.blur.Backdrop
 
@@ -129,14 +130,29 @@ internal fun SettingsBottomBarScrollEffect(listState: LazyListState) {
                 firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
             ),
         )
+        var emittedItemIndex = listState.firstVisibleItemIndex
+        var emittedOffset = listState.firstVisibleItemScrollOffset
         snapshotFlow {
-            SettingsBottomBarScrollState(
-                firstVisibleItemIndex = listState.firstVisibleItemIndex,
-                firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset,
-            )
+            val itemIndex = listState.firstVisibleItemIndex
+            val scrollOffset = listState.firstVisibleItemScrollOffset
+            if (shouldEmitSettingsBottomBarScrollSample(
+                    previousEmittedItemIndex = emittedItemIndex,
+                    previousEmittedOffset = emittedOffset,
+                    firstVisibleItemIndex = itemIndex,
+                    firstVisibleItemScrollOffset = scrollOffset,
+                    topRevealThresholdPx = topRevealThresholdPx,
+                    sampleStepPx = directionThresholdPx,
+                )
+            ) {
+                SettingsBottomBarScrollState(itemIndex, scrollOffset)
+            } else {
+                null
+            }
         }
-            .distinctUntilChanged()
             .collect { currentState ->
+                if (currentState == null) return@collect
+                emittedItemIndex = currentState.firstVisibleItemIndex
+                emittedOffset = currentState.firstVisibleItemScrollOffset
                 val update = reduceSettingsBottomBarScroll(
                     tracker = tracker,
                     currentState = currentState,
