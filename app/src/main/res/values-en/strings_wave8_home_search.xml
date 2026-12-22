@@ -64,8 +64,6 @@
     <string name="w8h_grid_columns_hud">%1$d Columns</string>
     <string name="w8h_filtered_videos_msg">Filtered %1$d videos</string>
     <string name="w8h_close_easter_egg">Disable Fun Tips</string>
-    <string name="w8h_new_items_tip">Found %1$d new items</string>
-    <string name="w8h_no_new_items_tip">No new items</string>
     <string name="w8h_sleep_reminder_title">It\'s late, get a good sleep~</string>
     <string name="w8h_sleep_reminder_subtitle">Tap to set bedtime reminder</string>
     <string name="w8h_sleep_reminder_scheduled_sub">Daily %1$s · Tap to adjust bedtime</string>

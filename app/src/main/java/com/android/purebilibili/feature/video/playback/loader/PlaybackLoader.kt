@@ -20,6 +20,8 @@ internal data class PlaybackLoadConfig(
     val playbackSpeed: Float? = null,
     val onPlaybackSelectionReady: suspend (Long, PlaybackSelectionResult) -> Unit = { _, _ -> },
     val onDataLoadStage: (PlaybackDataLoadStage) -> Unit = {},
+    // 观看进度异步读取的作用域；为空时保持返回前等待。
+    val historyScope: kotlinx.coroutines.CoroutineScope? = null,
 )
 
 internal class PlaybackLoader(
@@ -59,7 +61,8 @@ internal class PlaybackLoader(
                     videoInfoLoader = config.videoInfoLoader,
                     onPlaybackSelectionReady = config.onPlaybackSelectionReady,
                     playbackSpeedOverride = config.playbackSpeed,
-                    onDataLoadStage = config.onDataLoadStage
+                    onDataLoadStage = config.onDataLoadStage,
+                    historyScope = config.historyScope,
                 )
             }
         }

@@ -51,6 +51,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import com.android.purebilibili.core.cooldown.PlaybackCooldownManager
 import com.android.purebilibili.core.cooldown.CooldownStatus
@@ -58,15 +59,41 @@ import com.android.purebilibili.data.repository.SharedContentRepository
 import kotlinx.coroutines.flow.first
 
 /** 与播放器构造并行，只使用账号隔离的详情缓存。正式播放仍独立确认分 P 和权限。 */
-internal fun startVideoEntryMetadata(scope: CoroutineScope, bvid: String, cid: Long): Job? {
+internal fun startVideoEntryMetadata(scope: CoroutineScope, context: Context, bvid: String, cid: Long): Job? {
     if (!bvid.startsWith("BV")) return null
     val account = com.android.purebilibili.core.store.TokenManager.accountIdentity.value
     return scope.launch(Dispatchers.IO) {
-        if (account == com.android.purebilibili.core.store.TokenManager.accountIdentity.value &&
-            PlaybackCooldownManager.getCooldownStatus(bvid) is CooldownStatus.Ready
-        ) {
-            SharedContentRepository.detail(bvid, requestedCid = cid)
+        if (account != com.android.purebilibili.core.store.TokenManager.accountIdentity.value ||
+            PlaybackCooldownManager.getCooldownStatus(bvid) !is CooldownStatus.Ready
+        ) return@launch
+        coroutineScope {
+            launch {
+                runEntryPrefetch { SharedContentRepository.detail(bvid, requestedCid = cid) }
+            }
+            if (cid > 0L) {
+                // 点击即预取播放地址：与详情、播放器构造并行；正式加载命中在途请求或播放地址缓存。
+                launch {
+                    runEntryPrefetch {
+                        val quality = com.android.purebilibili.feature.video.playback.loader
+                            .resolvePlaybackPrefetchQuality(context)
+                        if (account == com.android.purebilibili.core.store.TokenManager.accountIdentity.value) {
+                            com.android.purebilibili.data.repository.VideoRepository
+                                .getInitialPlayUrlData(bvid, cid, quality)
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+private suspend fun runEntryPrefetch(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // 入口预取失败不影响正式加载。
     }
 }
 
@@ -97,7 +124,7 @@ internal fun rememberVideoDetailEntryPlayer(
     LaunchedEffect(entryPlayer, reuseAtEntry) {
         if (reuseAtEntry || entryPlayer.value != null) return@LaunchedEffect
         snapshotFlow { prepareAllowed.value }.first { it }
-        startVideoEntryMetadata(this, bvid, cid)
+        startVideoEntryMetadata(this, context, bvid, cid)
         val pending = prepareVideoDetailPlayer(context)
         try {
             // 构造期间页面可能已被覆盖，等会话重新可用再创建完整详情。

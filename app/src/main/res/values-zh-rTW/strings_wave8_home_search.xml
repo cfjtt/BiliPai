@@ -64,8 +64,6 @@
     <string name="w8h_grid_columns_hud">%1$d 欄網格</string>
     <string name="w8h_filtered_videos_msg">已過濾 %1$d 部影片</string>
     <string name="w8h_close_easter_egg">關閉彩蛋</string>
-    <string name="w8h_new_items_tip">發現%1$d條新內容</string>
-    <string name="w8h_no_new_items_tip">暫無新內容</string>
     <string name="w8h_sleep_reminder_title">夜深了，睡個好覺吧~</string>
     <string name="w8h_sleep_reminder_subtitle">點擊設定睡眠時間</string>
     <string name="w8h_sleep_reminder_scheduled_sub">每日 %1$s 提醒 · 點擊調整睡眠時間</string>

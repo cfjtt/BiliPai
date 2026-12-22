@@ -42,6 +42,7 @@ import com.android.purebilibili.core.player.resolvePlaybackCompletionPositionMs
 import com.android.purebilibili.feature.video.controller.QualityManager
 import com.android.purebilibili.feature.video.playback.session.PlaybackUserActionTracker
 import com.android.purebilibili.feature.video.ui.overlay.PlaybackUserActionType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -99,6 +100,8 @@ sealed class VideoLoadResult {
         val serverPositionMs: Long? = null,
         val vipQualityIds: Set<Int> = emptySet(),
         val qualitySupplement: Deferred<PlayUrlData?>? = null,
+        // 观看进度尚未返回时由此交给调用方异步应用（起播不等待）；完成时已折算进 lastPlayCid/serverPositionMs。
+        val pendingHistory: Deferred<PlayerInfoData?>? = null,
     ) : VideoLoadResult()
     
     data class Error(
@@ -489,6 +492,8 @@ class VideoPlaybackUseCase(
         onPlaybackSelectionReady: suspend (Long, PlaybackSelectionResult) -> Unit = { _, _ -> },
         playbackSpeedOverride: Float? = null,
         onDataLoadStage: (PlaybackDataLoadStage) -> Unit = {},
+        // 非空时观看进度在该作用域异步读取，不阻塞起播；为空时保持返回前等待。
+        historyScope: CoroutineScope? = null,
     ): VideoLoadResult {
         try {
             //  [风控冷却] 检查是否处于冷却期
@@ -586,6 +591,7 @@ class VideoPlaybackUseCase(
                             },
                             onStage = onDataLoadStage,
                             onPlaybackSelectionReady = onPlaybackSelectionReady,
+                            historyScope = historyScope,
                         )
                     },
                     onFailure = {
@@ -597,7 +603,20 @@ class VideoPlaybackUseCase(
             }
 
             return detailResult.fold(
-                onSuccess = { (info, playData, history, selection, qualitySupplement) ->
+                onSuccess = { confirmed ->
+                    val info = confirmed.info
+                    val playData = confirmed.playData
+                    val selection = confirmed.selection
+                    val qualitySupplement = confirmed.qualitySupplement
+                    // 历史已返回时零等待直接采用；仍在途则交给 ViewModel 异步补齐。
+                    val immediateHistory = confirmed.history?.takeIf { it.isCompleted }?.let { deferred ->
+                        try {
+                            deferred.getCompleted()
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                    val pendingHistory = confirmed.history?.takeIf { !it.isCompleted }
                     PlaybackCooldownManager.recordSuccess(bvid)
                     
                     val isLogin = VideoRepository.isPlaybackLoggedIn()
@@ -662,9 +681,10 @@ class VideoPlaybackUseCase(
                         aiAudio = playData.aiAudio,
                         curAudioLang = playData.curLanguage,
                         adaptiveDashSource = selection.adaptiveDashSource,
-                        lastPlayCid = history?.lastPlayCid ?: playData.lastPlayCid ?: 0L,
+                        lastPlayCid = immediateHistory?.lastPlayCid ?: playData.lastPlayCid ?: 0L,
                         qualitySupplement = qualitySupplement,
-                        serverPositionMs = history?.resumePositionMs(info.cid)
+                        serverPositionMs = immediateHistory?.resumePositionMs(info.cid),
+                        pendingHistory = pendingHistory
                     )
                 },
                 onFailure = { e ->

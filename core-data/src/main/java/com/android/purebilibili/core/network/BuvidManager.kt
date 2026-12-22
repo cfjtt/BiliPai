@@ -3,6 +3,10 @@ package com.android.purebilibili.core.network
 import com.android.purebilibili.core.store.StoredAccountSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -12,6 +16,9 @@ object BuvidManager {
     private val activatedSessions = mutableSetOf<String>()
     private val inFlight = mutableMapOf<String, CompletableDeferred<Unit>>()
 
+    // 激活属于尽力完成的设备预热：等待方超时/取消不打断底层请求，后台完成后下一次请求直接命中。
+    private val activationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     suspend fun ensureBuvid3(account: StoredAccountSession? = null) {
         val session = account?.let(AccountCookieSession::from) ?: AccountCookieSession.main()
         val cookies = AccountCookieStore.read(NetworkModule.appContext, session)
@@ -20,30 +27,37 @@ object BuvidManager {
         // 锁内只做登记/取进行中的任务，网络请求放在锁外：
         // 否则后台预加载触发的设备激活会持锁阻塞评论、排行等后续请求。
         var alreadyActivated = false
-        var pending: CompletableDeferred<Unit>? = null
-        var isOwner = false
+        var waiter: CompletableDeferred<Unit>? = null
+        var startActivation = false
         mutex.withLock {
             if (key in activatedSessions) {
                 alreadyActivated = true
             } else {
                 val existing = inFlight[key]
                 if (existing != null) {
-                    pending = existing
+                    waiter = existing
                 } else {
                     val deferred = CompletableDeferred<Unit>()
                     inFlight[key] = deferred
-                    pending = deferred
-                    isOwner = true
+                    waiter = deferred
+                    startActivation = true
                 }
             }
         }
         if (alreadyActivated) return
-        val waiter = pending ?: return
-        if (!isOwner) {
-            waiter.await()
-            return
+        val pending = waiter ?: return
+        if (startActivation) {
+            activationScope.launch { activate(session, key, account, pending) }
         }
+        pending.await()
+    }
 
+    private suspend fun activate(
+        session: AccountCookieSession,
+        key: String,
+        account: StoredAccountSession?,
+        waiter: CompletableDeferred<Unit>,
+    ) {
         val api = if (account != null) NetworkModule.playbackApi() else NetworkModule.api
         try {
             val random = kotlin.random.Random

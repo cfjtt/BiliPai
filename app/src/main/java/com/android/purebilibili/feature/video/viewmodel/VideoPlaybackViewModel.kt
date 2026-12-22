@@ -104,10 +104,14 @@ import com.android.purebilibili.feature.video.note.resolveVideoNoteEditableDocum
 import com.android.purebilibili.feature.video.note.resolveVideoNoteSaveFeedback
 import com.android.purebilibili.feature.video.note.shouldLoadVideoNote
 import com.android.purebilibili.feature.video.usecase.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -226,6 +230,9 @@ import com.android.purebilibili.feature.video.subtitle.normalizeBilibiliSubtitle
 import com.android.purebilibili.feature.video.subtitle.resolveDefaultSubtitleLanguages
 import com.android.purebilibili.core.ui.AppStatusPillBus
 import com.android.purebilibili.R
+
+// 晚到的服务端观看进度至少领先当前起播位置这么多才向前定位，避免轻微偏差触发跳转。
+private const val LATE_HISTORY_SEEK_MIN_DELTA_MS = 3_000L
 
 // ========== ViewModel ==========
 class VideoPlaybackViewModel(application: Application) : AndroidViewModel(application) {
@@ -384,6 +391,10 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     private var pendingPlaybackResumeNotice: PlaybackResumeNotice? = null
     private var initialPartResumeNoticeCid: Long = 0L
     private var dismissedPartResumeNoticeToken: Long = -1L
+    // 异步观看进度请求的作用域任务；换请求或进度应用完成后取消。
+    private var pendingPlaybackHistoryJob: Job? = null
+    // 用户手动跳转版本，用于阻止晚到的服务端进度覆盖用户已主动定位的位置。
+    private var userSeekVersion: Long = 0L
     private val videoLoadTimeline = VideoLoadTimeline(android.os.SystemClock::elapsedRealtime)
 
     private fun logVideoLoadStage(stage: VideoLoadStage, requestToken: Long) {
@@ -3100,6 +3111,8 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         val requestToken = loadRequestContext.requestToken
         val loadAccount = com.android.purebilibili.data.repository.videoPlaybackAccountScope()
         pendingPlaybackResumeNotice = null
+        pendingPlaybackHistoryJob?.cancel()
+        pendingPlaybackHistoryJob = null
         videoLoadTimeline.start(requestToken, entryClickNs)
         entryClickNs?.let {
             com.android.purebilibili.core.performance.PerformanceCapture.recordDataEvent("video_detail", "load_started", it)
@@ -3166,6 +3179,12 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
             var provisionalConfirmed = false
             val preparationGeneration = TokenManager.accountIdentity.value.generation
             val preparationAccount = com.android.purebilibili.data.repository.videoPlaybackAccountScope()
+            val userSeekVersionAtLoad = userSeekVersion
+            // 观看进度不阻塞起播：挂在本次加载独立作用域，结果交由 readyState 之后异步应用。
+            val historyLoadScope = CoroutineScope(
+                viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job])
+            )
+            var historyHandedOff = false
             
             try {
                 val loadPreferences = appContext?.let {
@@ -3294,7 +3313,8 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                             }
                         }
                     },
-                    playbackSpeed = playbackSpeed
+                    playbackSpeed = playbackSpeed,
+                    historyScope = historyLoadScope,
                 )
                 // 🛡️ [修复] 增加超时保护，防止加载无限挂起
                 val initialLoadResult = kotlinx.coroutines.withTimeout(15000L) {
@@ -3549,6 +3569,27 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                         result.qualitySupplement?.let { supplement ->
                             applyQualitySupplement(supplement, requestToken, preparationAccount, preparationGeneration, readyState)
                         }
+                        result.pendingHistory?.let { historyDeferred ->
+                            // 观看进度晚到：先按本地/已知进度起播，到达后只补提示与必要的向前定位。
+                            pendingPlaybackHistoryJob?.cancel()
+                            pendingPlaybackHistoryJob = historyLoadScope.coroutineContext[Job]
+                            historyHandedOff = true
+                            applyDeferredPlaybackHistory(
+                                history = historyDeferred,
+                                requestToken = requestToken,
+                                accountScope = preparationAccount,
+                                generation = preparationGeneration,
+                                info = result.info,
+                                audioLang = result.curAudioLang,
+                                startPositionMs = startPos,
+                                canApplyResumePosition = explicitStartPosition == null &&
+                                    !playbackRequest.ignoreSavedProgress &&
+                                    fallbackResumePositionMs <= 0L &&
+                                    !shouldSkipPlayerPrepare,
+                                userSeekVersionAtLoad = userSeekVersionAtLoad,
+                                historyScope = historyLoadScope,
+                            )
+                        }
                         // 同一预缓冲媒体可能在进度确认前已出帧，启动跳转会先清除旧帧标记。
                         if (!shouldSkipPlayerPrepare && provisionalPlayer != null &&
                             provisionalPlayer === exoPlayer && provisionalPlayer?.currentMediaItem === provisionalMediaItem &&
@@ -3746,6 +3787,9 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     provisionalPlayer?.clearMediaItems()
                 }
                 videoInfoDeferred.cancel()
+                if (!historyHandedOff) {
+                    historyLoadScope.cancel()
+                }
                 if (activeLoadJob === kotlinx.coroutines.currentCoroutineContext()[Job]) {
                     activeLoadJob = null
                 }
@@ -3796,6 +3840,92 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     switchableQualityIds = selection.switchableQualityIds,
                     vipQualityIds = current.vipQualityIds + data.vipVideoQualityIds(),
                 )
+            }
+        }
+    }
+
+    /**
+     * 观看进度不再阻塞起播：历史晚到时只补齐「上次看到第 N P」提示，
+     * 并在服务端进度明显领先于当前起播位置时向前定位，避免打断已开始的播放或覆盖用户操作。
+     */
+    private fun applyDeferredPlaybackHistory(
+        history: Deferred<PlayerInfoData?>,
+        requestToken: Long,
+        accountScope: String,
+        generation: Long,
+        info: ViewInfo,
+        audioLang: String?,
+        startPositionMs: Long,
+        canApplyResumePosition: Boolean,
+        userSeekVersionAtLoad: Long,
+        historyScope: CoroutineScope,
+    ) {
+        viewModelScope.launch {
+            val data = try {
+                history.await()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Logger.w("PlayerVM", "Deferred playback history failed", error)
+                null
+            } finally {
+                historyScope.cancel()
+            } ?: return@launch
+            if (currentLoadRequestToken != requestToken ||
+                generation != TokenManager.accountIdentity.value.generation ||
+                accountScope != com.android.purebilibili.data.repository.videoPlaybackAccountScope()
+            ) return@launch
+            val currentState = _uiState.value as? VideoPlaybackUiState.Success ?: return@launch
+            if (currentState.info.bvid != info.bvid || currentState.info.cid != info.cid ||
+                currentState.currentAudioLang != audioLang
+            ) return@launch
+            val lastPlayCid = data.lastPlayCid
+            if (lastPlayCid != null && info.cid == initialPartResumeNoticeCid &&
+                dismissedPartResumeNoticeToken != requestToken
+            ) {
+                val notice = resolvePartResumeNotice(
+                    requestToken = requestToken,
+                    info = currentState.info,
+                    lastPlayCid = lastPlayCid,
+                    requestedCid = playbackSessionState.currentRequest?.cid ?: 0L,
+                    noticeEnabled = appContext?.let {
+                        SettingsManager.getShowContinuePartNoticeSync(it)
+                    } ?: true,
+                )
+                if (currentState.partResumeNotice != notice) {
+                    _uiState.update { latest ->
+                        if (latest is VideoPlaybackUiState.Success &&
+                            latest.info.bvid == info.bvid && latest.info.cid == info.cid &&
+                            latest.partResumeNotice != notice
+                        ) latest.copy(partResumeNotice = notice) else latest
+                    }
+                }
+            }
+            if (!canApplyResumePosition || userSeekVersion != userSeekVersionAtLoad) return@launch
+            if (currentState.isQualitySwitching || pendingPageSwitchCid != null) return@launch
+            val serverPositionMs = data.resumePositionMs(info.cid) ?: return@launch
+            val player = exoPlayer ?: return@launch
+            if (currentBvid != info.bvid || currentCid != info.cid || player.playerError != null) return@launch
+            val durationMs = currentState.videoDurationMs
+            var targetPositionMs = serverPositionMs.coerceAtLeast(0L)
+            if (durationMs > 0L && targetPositionMs >= durationMs - 5_000L) targetPositionMs = 0L
+            // 只处理服务端明显领先本地起播位置的场景；本地更新或已接近目标时保持现状。
+            if (targetPositionMs < startPositionMs + LATE_HISTORY_SEEK_MIN_DELTA_MS) return@launch
+            if (player.currentPosition >= targetPositionMs - 1_000L) return@launch
+            Logger.d(
+                "PlayerVM",
+                "⏩ Late playback history seek: bvid=${info.bvid} cid=${info.cid} " +
+                    "from=$startPositionMs to=$targetPositionMs token=$requestToken"
+            )
+            player.seekTo(targetPositionMs)
+            if (targetPositionMs >= 1_000L) {
+                pendingPlaybackResumeNotice = PlaybackResumeNotice(
+                    requestToken = requestToken,
+                    bvid = info.bvid,
+                    cid = info.cid,
+                    positionMs = targetPositionMs,
+                )
+                maybeAnnounceRestoredPlaybackPosition()
             }
         }
     }
@@ -9988,7 +10118,10 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     
     // ========== Playback Control ==========
     
-    fun seekTo(pos: Long) { playbackUseCase.seekTo(pos) }
+    fun seekTo(pos: Long) {
+        userSeekVersion++
+        playbackUseCase.seekTo(pos)
+    }
     fun getPlayerCurrentPosition() = playbackUseCase.getCurrentPosition()
     fun getPlayerDuration() = playbackUseCase.getDuration()
     private fun hasPlaybackHistoryStarted(): Boolean = exoPlayer?.let { player ->

@@ -67,3 +67,26 @@ internal suspend fun resolveAudioQualityForPlaybackLoad(
         headphoneHiResPolicyEnabled = true,
     )
 }
+
+/**
+ * 点击入口预取播放地址时使用的目标画质：与正式加载的默认画质、省流量限制保持一致，
+ * 只读取画质相关设置，不读取音频路由等无关偏好。仅在 IO 线程调用。
+ */
+internal fun resolvePlaybackPrefetchQuality(context: Context): Int {
+    val network = NetworkUtils.getActiveNetworkCapabilities(context)
+    val isOnWifi = network?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    val storedQuality = NetworkUtils.getDefaultQualityId(context, isOnWifi = isOnWifi)
+    val defaultQuality = com.android.purebilibili.core.util.resolvePlaybackDefaultQualityId(
+        storedQuality = storedQuality,
+        autoHighestEnabled = SettingsManager.getAutoHighestQualitySync(context),
+        isLoggedIn = com.android.purebilibili.data.repository.VideoRepository.isPlaybackLoggedIn(),
+        isVip = com.android.purebilibili.data.repository.VideoRepository.isPlaybackVip(),
+    )
+    val isOnMobileNetwork = network?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    val shouldLimitQuality = when (SettingsManager.getDataSaverModeSync(context)) {
+        SettingsManager.DataSaverMode.OFF -> false
+        SettingsManager.DataSaverMode.ALWAYS -> true
+        SettingsManager.DataSaverMode.MOBILE_ONLY -> isOnMobileNetwork
+    }
+    return if (shouldLimitQuality && defaultQuality > 32) 32 else defaultQuality
+}

@@ -17,7 +17,6 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.LocalAppBulletinController
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import com.android.purebilibili.core.ui.AppDialogAction
@@ -34,7 +33,6 @@ internal fun HomeRefreshFeedbackHost(
     useRegularHomeGrid: Boolean,
     gridStates: Map<HomeCategory, HomeFeedGridState>,
     easterEggEnabled: Boolean,
-    refreshDeltaTipText: MutableState<String?>,
     easterEggDialogVisible: MutableState<Boolean>,
     bulletinController: AppBulletinController? = LocalAppBulletinController.current,
 ) {
@@ -140,28 +138,8 @@ internal fun HomeRefreshFeedbackHost(
                 targetGridState.scrollToItem(0)
             }
         }
-        refreshDeltaTipText.value = if (count > 0) context.getString(R.string.w8h_new_items_tip, count) else context.getString(R.string.w8h_no_new_items_tip)
-        // The scroll/result has been handled; leaving during the tip must not replay it on return.
+        // 回顶已处理；离开首页再回来时不重复执行。
         viewModel.markRefreshNewItemsHandled(refreshKey)
-        try {
-            delay(2200)
-        } finally {
-            refreshDeltaTipText.value = null
-        }
-    }
-
-    // 推荐流后台补页追加新内容后只同步提示条数字，不重触发回顶和 2.2s 计时。
-    LaunchedEffect(refreshNewItemsKey, refreshNewItemsCount) {
-        if (refreshNewItemsKey <= 0L || refreshNewItemsKey != refreshNewItemsHandledKey) {
-            return@LaunchedEffect
-        }
-        val count = refreshNewItemsCount ?: return@LaunchedEffect
-        if (refreshDeltaTipText.value == null) return@LaunchedEffect
-        refreshDeltaTipText.value = if (count > 0) {
-            context.getString(R.string.w8h_new_items_tip, count)
-        } else {
-            context.getString(R.string.w8h_no_new_items_tip)
-        }
     }
 
     //  [彩蛋] 关闭确认对话框

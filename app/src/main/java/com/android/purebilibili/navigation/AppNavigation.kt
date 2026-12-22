@@ -2174,7 +2174,7 @@ fun AppNavigation(
                 }
                 val entryAccount = com.android.purebilibili.core.store.TokenManager.accountIdentity.value
                 val metadata = com.android.purebilibili.feature.video.screen.startVideoEntryMetadata(
-                    coroutineScope, key.bvid, key.cid,
+                    coroutineScope, context, key.bvid, key.cid,
                 )
                 var entry: com.android.purebilibili.feature.video.screen.PreparedVideoEntry? = null
                 var published = false

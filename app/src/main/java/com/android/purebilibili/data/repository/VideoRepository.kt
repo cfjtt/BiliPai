@@ -304,6 +304,8 @@ object VideoRepository {
     private val api by lazy { NetworkModule.api }
 
     private const val VERTICAL_VIDEO_CACHE_MAX_ENTRIES = 1_024
+    // 取流前等待设备激活的最长时间；超时后直接取流，激活在后台完成。
+    internal const val PLAYBACK_BUVID_WAIT_TIMEOUT_MS = 200L
     private val verticalVideoCache = LruCache<String, Boolean>(VERTICAL_VIDEO_CACHE_MAX_ENTRIES)
 
     // 起播与补查共用同一个请求结果，补查先完成也可以在进度确认后读取。
@@ -1785,9 +1787,9 @@ object VideoRepository {
             if (response.code != 0 || !hasExactPlayableRequestedTrack(targetQn, data.dash?.video.orEmpty())) return null
             return PlayUrlFetchResult(data, PlayUrlSource.APP)
         }
-        // 激活属于尽力完成的设备预热，超时后沿用当前账号已有 Cookie 取流。
-        // 不让预热请求或其互斥锁耗尽整个播放地址加载时限。
-        kotlinx.coroutines.withTimeoutOrNull(1_000L) { ensurePlaybackBuvid() }
+        // 激活属于尽力完成的设备预热，超时后沿用当前账号已有 Cookie 取流，激活本身在后台继续。
+        // 等待上限从 1s 收紧，避免冷启动首次取流被设备激活网络往返拖慢。
+        kotlinx.coroutines.withTimeoutOrNull(PLAYBACK_BUVID_WAIT_TIMEOUT_MS) { ensurePlaybackBuvid() }
 
         val isLoggedIn = resolveVideoPlaybackAuthState(
             hasSessionCookie = hasPlaybackSessionCookie(),

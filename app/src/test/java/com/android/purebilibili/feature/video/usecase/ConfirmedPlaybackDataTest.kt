@@ -4,12 +4,17 @@ import com.android.purebilibili.data.model.response.PlayUrlData
 import com.android.purebilibili.data.model.response.PlayerInfoData
 import com.android.purebilibili.data.model.response.ViewInfo
 import com.android.purebilibili.data.repository.VideoRepository.InitialPlayback
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +40,7 @@ class ConfirmedPlaybackDataTest {
     )
 
     @Test
-    fun historyOverlapsPlaybackAndPreservesConfirmedPageAndZeroProgress() = runTest {
+    fun historyOverlapsPlaybackWithoutHoldingUpStartup() = runTest {
         val playData = PlayUrlData(quality = 80)
         val history = PlayerInfoData(lastPlayCid = info.cid, lastPlayTime = 0L)
         val stages = mutableListOf<Pair<PlaybackDataLoadStage, Long>>()
@@ -62,16 +67,21 @@ class ConfirmedPlaybackDataTest {
                 prepared = selection
                 preparedAt = testScheduler.currentTime
             },
+            historyScope = this,
         ).getOrThrow()
 
-        // 取流和选轨都可与历史读取重叠，预缓冲与正式播放必须拿到同一份结果。
-        assertEquals(300L, testScheduler.currentTime)
+        // 取流和选轨都可与历史读取重叠；历史未返回时也立即给出结果，不阻塞起播。
+        assertEquals(150L, testScheduler.currentTime)
         assertEquals(150L, preparedAt)
         assertEquals(1, selections)
         assertSame(prepared, result.selection)
         assertSame(playData, result.playData)
-        assertSame(history, result.history)
-        assertEquals(0L, result.history?.resumePositionMs(info.cid))
+        val deferredHistory = result.history
+        assertTrue(deferredHistory != null && !deferredHistory.isCompleted)
+        val resolvedHistory = deferredHistory.await()
+        assertSame(history, resolvedHistory)
+        assertEquals(0L, resolvedHistory?.resumePositionMs(info.cid))
+        assertEquals(300L, testScheduler.currentTime)
         assertEquals(
             listOf(
                 PlaybackDataLoadStage.HISTORY_REQUEST_STARTED to 0L,
@@ -93,10 +103,12 @@ class ConfirmedPlaybackDataTest {
                 loadPlayData = { InitialPlayback(PlayUrlData(quality = 64), supplement) },
                 loadHistory = { delay(100); null },
                 selectPlayback = { selected(it) },
+                historyScope = this,
             ).getOrThrow()
-            assertEquals(100L, testScheduler.currentTime - startedAt)
+            assertEquals(0L, testScheduler.currentTime - startedAt)
             assertEquals(64, result.selection.actualQuality)
             assertSame(enriched, result.qualitySupplement?.await())
+            assertNull(result.history?.await())
         }
     }
 
@@ -108,10 +120,11 @@ class ConfirmedPlaybackDataTest {
             loadPlayData = { delay(100); InitialPlayback(playData) },
             loadHistory = { null },
             selectPlayback = { selected(it) },
+            historyScope = this,
         ).getOrThrow()
 
         assertSame(playData, result.playData)
-        assertNull(result.history)
+        assertNull(result.history?.await())
     }
 
     @Test
@@ -132,9 +145,11 @@ class ConfirmedPlaybackDataTest {
             },
             selectPlayback = { error("No stream data to select") },
             onPlaybackSelectionReady = { _, _ -> preparationStarted = true },
+            historyScope = this,
         )
 
         assertTrue(result.isFailure)
+        advanceUntilIdle()
         assertTrue(historyCancelled)
         assertFalse(preparationStarted)
     }
@@ -156,13 +171,16 @@ class ConfirmedPlaybackDataTest {
             },
             selectPlayback = { null },
             onPlaybackSelectionReady = { _, _ -> error("No playable track") },
+            historyScope = this,
         )
         assertTrue(result.exceptionOrNull() is NoPlayableStreamException)
+        advanceUntilIdle()
         assertTrue(cancelled)
     }
 
     @Test
-    fun cancellingVideoLoadCancelsBothRequests() = runTest {
+    fun cancellingVideoLoadCancelsPlaybackAndLeavesHistoryToOwnerScope() = runTest {
+        val historyScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
         val playStarted = CompletableDeferred<Unit>()
         val historyStarted = CompletableDeferred<Unit>()
         var playCancelled = false
@@ -187,6 +205,7 @@ class ConfirmedPlaybackDataTest {
                         historyCancelled = true
                     }
                 },
+                historyScope = historyScope,
             )
         }
         playStarted.await()
@@ -194,7 +213,29 @@ class ConfirmedPlaybackDataTest {
         load.cancelAndJoin()
 
         assertTrue(playCancelled)
-        assertTrue(historyCancelled)
         assertTrue(load.isCancelled)
+        // 历史挂在调用方作用域上，不随本次取流取消；由作用域持有者（换请求/离页）取消。
+        assertFalse(historyCancelled)
+        historyScope.cancel()
+        advanceUntilIdle()
+        assertTrue(historyCancelled)
+    }
+
+    @Test
+    fun withoutHistoryScopeHistoryIsAwaitedBeforeReturning() = runTest {
+        val result = loadConfirmedPlaybackData(
+            info = info,
+            loadPlayData = { delay(100); InitialPlayback(PlayUrlData(quality = 80)) },
+            loadHistory = {
+                delay(300)
+                PlayerInfoData(lastPlayCid = info.cid, lastPlayTime = 5_000L)
+            },
+            selectPlayback = { selected(it) },
+        ).getOrThrow()
+
+        assertEquals(300L, testScheduler.currentTime)
+        val history = result.history
+        assertTrue(history != null && history.isCompleted)
+        assertEquals(5_000L, history.getCompleted()?.resumePositionMs(info.cid))
     }
 }

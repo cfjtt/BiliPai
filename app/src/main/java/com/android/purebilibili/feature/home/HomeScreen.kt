@@ -731,7 +731,6 @@ internal fun HomeScreen(
     val pullRefreshIndicatorStyle = pullRefreshProfile.indicatorStyle
 
 
-    val refreshDeltaTipText = remember { mutableStateOf<String?>(null) }
     val easterEggDialogVisible = remember { mutableStateOf(false) }
     HomeRefreshFeedbackHost(
         viewModel = viewModel,
@@ -742,7 +741,6 @@ internal fun HomeScreen(
         useRegularHomeGrid = useRegularHomeGrid,
         gridStates = gridStates,
         easterEggEnabled = homeSettings.easterEggEnabled,
-        refreshDeltaTipText = refreshDeltaTipText,
         easterEggDialogVisible = easterEggDialogVisible,
         bulletinController = bulletinController,
     )
@@ -1422,7 +1420,6 @@ internal fun HomeScreen(
 
     val chromeBackdropAndRefresh = rememberHomeChromeBackdropAndRefreshState(
         viewModel = viewModel,
-        refreshDeltaTipText = refreshDeltaTipText,
         isTopLevelActive = isTopLevelActive,
         pageOnScreen = pageOnScreen,
         homeFeedUnobscured = homeFeedUnobscured,
@@ -1450,11 +1447,9 @@ internal fun HomeScreen(
         recommendOldContentStartIndex = recommendOldContentStartIndex,
         targetVideoItem = targetVideoItemState.value,
     )
-    val refreshDeltaTipVisibility = chromeBackdropAndRefresh.refreshDeltaTipVisibility
     val sleepReminderBannerVisibleState = chromeBackdropAndRefresh.sleepReminderBannerVisibleState
     val sleepReminderBannerHeightPxState = chromeBackdropAndRefresh.sleepReminderBannerHeightPxState
     val sleepReminderNeedsBackdrop = chromeBackdropAndRefresh.sleepReminderNeedsBackdrop
-    val refreshDeltaTipNeedsBackdrop = chromeBackdropAndRefresh.refreshDeltaTipNeedsBackdrop
     val pinchHudNeedsBackdrop = chromeBackdropAndRefresh.pinchHudNeedsBackdrop
     val homeMiuixBackdropSource = chromeBackdropAndRefresh.homeMiuixBackdropSource
     val readyHomeMiuixBackdrop = chromeBackdropAndRefresh.readyHomeMiuixBackdrop
@@ -2328,14 +2323,11 @@ internal fun HomeScreen(
             isHeaderBlurEnabled = isHeaderBlurEnabled,
             isBottomBarBlurEnabled = isBottomBarBlurEnabled,
             sleepReminderBackdrop = homeMiuixBackdropSource?.takeIf { sleepReminderNeedsBackdrop && it.isReady }?.backdrop,
-            refreshDeltaTipBackdrop = homeMiuixBackdropSource?.takeIf { refreshDeltaTipNeedsBackdrop && it.isReady }?.backdrop,
             pinchHudBackdrop = homeMiuixBackdropSource?.takeIf { pinchHudNeedsBackdrop && it.isReady }?.backdrop,
             refreshPillBackdrop = refreshPillBackdropSource?.takeIf { it.isReady }?.backdrop,
             homeLiquidGlassTuning = homeLiquidGlassTuning,
             sleepReminderBannerVisibleState = sleepReminderBannerVisibleState,
             sleepReminderBannerHeightPxState = sleepReminderBannerHeightPxState,
-            refreshDeltaTipText = refreshDeltaTipText,
-            refreshDeltaTipVisibility = refreshDeltaTipVisibility,
             isPinchPillVisible = isPinchPillVisible,
             effectiveGridColumns = effectiveGridColumns,
             refreshUndoVisible = refreshUndoVisible,
@@ -3119,14 +3111,11 @@ private fun BoxScope.HomeChromeOverlayHost(
     isHeaderBlurEnabled: Boolean,
     isBottomBarBlurEnabled: Boolean,
     sleepReminderBackdrop: MiuixBackdrop?,
-    refreshDeltaTipBackdrop: MiuixBackdrop?,
     pinchHudBackdrop: MiuixBackdrop?,
     refreshPillBackdrop: MiuixBackdrop?,
     homeLiquidGlassTuning: LiquidGlassTuning,
     sleepReminderBannerVisibleState: MutableState<Boolean>,
     sleepReminderBannerHeightPxState: MutableIntState,
-    refreshDeltaTipText: MutableState<String?>,
-    refreshDeltaTipVisibility: MutableTransitionState<Boolean>,
     isPinchPillVisible: Boolean,
     effectiveGridColumns: Int,
     refreshUndoVisible: Boolean,
@@ -3240,18 +3229,6 @@ private fun BoxScope.HomeChromeOverlayHost(
         liquidGlassTuning = homeLiquidGlassTuning,
         bannerVisibleState = sleepReminderBannerVisibleState,
         bannerHeightPxState = sleepReminderBannerHeightPxState,
-    )
-
-    HomeRefreshDeltaTip(
-        text = refreshDeltaTipText,
-        visibilityState = refreshDeltaTipVisibility,
-        listTopPadding = listTopPadding,
-        isLiquidGlassEnabled = isLiquidGlassEnabled,
-        isHeaderBlurEnabled = isHeaderBlurEnabled,
-        isBottomBarBlurEnabled = isBottomBarBlurEnabled,
-        backdrop = refreshDeltaTipBackdrop,
-        liquidGlassTuning = homeLiquidGlassTuning,
-        extraTopPaddingPx = sleepReminderBannerHeightPxState,
     )
 
     GridPinchColumnHudPill(
@@ -4213,11 +4190,9 @@ private fun rememberHomeTopChromeMetricsState(
 
 @Stable
 private class HomeChromeBackdropAndRefreshState(
-    val refreshDeltaTipVisibility: MutableTransitionState<Boolean>,
     val sleepReminderBannerVisibleState: MutableState<Boolean>,
     val sleepReminderBannerHeightPxState: MutableIntState,
     val sleepReminderNeedsBackdrop: Boolean,
-    val refreshDeltaTipNeedsBackdrop: Boolean,
     val pinchHudNeedsBackdrop: Boolean,
     val homeMiuixBackdropSource: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
     val readyHomeMiuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
@@ -4237,7 +4212,6 @@ private class HomeChromeBackdropAndRefreshState(
 @Composable
 private fun rememberHomeChromeBackdropAndRefreshState(
     viewModel: HomeViewModel,
-    refreshDeltaTipText: MutableState<String?>,
     isTopLevelActive: Boolean,
     pageOnScreen: Boolean,
     homeFeedUnobscured: Boolean,
@@ -4265,9 +4239,6 @@ private fun rememberHomeChromeBackdropAndRefreshState(
     recommendOldContentStartIndex: Int?,
     targetVideoItem: VideoItem?,
 ): HomeChromeBackdropAndRefreshState {
-    val refreshDeltaTipVisible by remember { derivedStateOf { refreshDeltaTipText.value != null } }
-    val refreshDeltaTipVisibility = remember { MutableTransitionState(false) }
-    refreshDeltaTipVisibility.targetState = refreshDeltaTipVisible
     val sleepReminderBannerVisibleState = remember { mutableStateOf(false) }
     val sleepReminderBannerHeightPxState = remember { mutableIntStateOf(0) }
     val sleepReminderOverlayGlassEnabled = refreshOverlayGlassEnabled()
@@ -4283,16 +4254,13 @@ private fun rememberHomeChromeBackdropAndRefreshState(
                 sleepReminderBannerVisibleState.value
         }
     }
-    val refreshDeltaTipNeedsBackdrop = refreshOverlayGlassEnabled() &&
-        isTopLevelActive && pageOnScreen && homeFeedUnobscured &&
-        (refreshDeltaTipVisibility.currentState || refreshDeltaTipVisibility.targetState)
     val pinchHudNeedsBackdrop = refreshOverlayGlassEnabled() && isPinchPillVisible
-    val mountHomeChromeBackdrop = shouldCaptureHomeChromeBackdrop || refreshDeltaTipNeedsBackdrop ||
+    val mountHomeChromeBackdrop = shouldCaptureHomeChromeBackdrop ||
         sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop
     val homeChromeRecordingAllowed = LocalChromeBackdropRecordingAllowed.current
     val recordHomeChromeBackdrop = mountHomeChromeBackdrop && homeChromeRecordingAllowed && (
         headerNeedsBackdrop || (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop ||
-            refreshDeltaTipNeedsBackdrop || sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop
+            sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop
         )
     val rasterizeHomeChromeBackdrop by remember(
         isLiquidGlassEnabled, cardTransitionEnabled, systemReduceMotion,
@@ -4376,11 +4344,9 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         }
     }
     return HomeChromeBackdropAndRefreshState(
-        refreshDeltaTipVisibility = refreshDeltaTipVisibility,
         sleepReminderBannerVisibleState = sleepReminderBannerVisibleState,
         sleepReminderBannerHeightPxState = sleepReminderBannerHeightPxState,
         sleepReminderNeedsBackdrop = sleepReminderNeedsBackdrop,
-        refreshDeltaTipNeedsBackdrop = refreshDeltaTipNeedsBackdrop,
         pinchHudNeedsBackdrop = pinchHudNeedsBackdrop,
         homeMiuixBackdropSource = homeMiuixBackdropSource,
         readyHomeMiuixBackdrop = readyHomeMiuixBackdrop,
