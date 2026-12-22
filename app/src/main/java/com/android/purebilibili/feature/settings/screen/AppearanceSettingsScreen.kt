@@ -462,9 +462,46 @@ private fun AppearanceSettingsContent(
     val homeWallpaperIsStatic = key(resolvedHomeWallpaperUri) {
         com.android.purebilibili.core.ui.wallpaper.rememberIsStaticWallpaper(resolvedHomeWallpaperUri)
     }
-    val previewWallpaper = PreviewWallpaper(resolvedHomeWallpaperUri, homeWallpaperSelection, homeWallpaperIsStatic)
+    val previewIsDarkTheme = com.android.purebilibili.core.ui.isAppInDarkTheme()
+    val activePreviewWallpaperUri = remember(homeWallpaperSelection, splashWallpaperFallbackUri, previewIsDarkTheme) {
+        com.android.purebilibili.feature.home.resolveHomeWallpaperUri(
+            homeWallpaperSelection.activeUri(previewIsDarkTheme),
+            splashWallpaperFallbackUri,
+        )
+    }
+    val activePreviewWallpaperIsStatic = key(activePreviewWallpaperUri) {
+        com.android.purebilibili.core.ui.wallpaper.rememberIsStaticWallpaper(activePreviewWallpaperUri)
+    }
+    val previewWallpaper = PreviewWallpaper(activePreviewWallpaperUri, homeWallpaperSelection, activePreviewWallpaperIsStatic)
     val homeWallpaperEffectMode = homeConfiguration.homeWallpaperEffectMode
     val homeWallpaperEffectScope = homeConfiguration.homeWallpaperEffectScope
+    val wallpaperDataSaverActive by remember(context) {
+        com.android.purebilibili.core.store.DataSaverState.get(context).active
+    }
+    var draftWallpaperBlurDp by remember { mutableStateOf<Float?>(null) }
+    var draftWallpaperDimPercent by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(homeConfiguration.homeWallpaperCustomBlurDp) {
+        if (draftWallpaperBlurDp == homeConfiguration.homeWallpaperCustomBlurDp) {
+            draftWallpaperBlurDp = null
+        }
+    }
+    LaunchedEffect(homeConfiguration.homeWallpaperDimPercent) {
+        if (draftWallpaperDimPercent == homeConfiguration.homeWallpaperDimPercent) {
+            draftWallpaperDimPercent = null
+        }
+    }
+    val previewHomeConfiguration = remember(homeConfiguration, draftWallpaperBlurDp, draftWallpaperDimPercent) {
+        if (draftWallpaperBlurDp == null && draftWallpaperDimPercent == null) {
+            homeConfiguration
+        } else {
+            homeConfiguration.copy(
+                homeWallpaperCustomBlurDp = draftWallpaperBlurDp ?: homeConfiguration.homeWallpaperCustomBlurDp,
+                homeWallpaperDimPercent = draftWallpaperDimPercent ?: homeConfiguration.homeWallpaperDimPercent,
+            )
+        }
+    }
+    val currentDraftWallpaperBlurDp by rememberUpdatedState(draftWallpaperBlurDp)
+    val currentDraftWallpaperDimPercent by rememberUpdatedState(draftWallpaperDimPercent)
     val homeWallpaperEffectOptions = remember {
         listOf(
             AppSegmentOption(HomeWallpaperEffectMode.OFF, context.getString(R.string.appearance_wallpaper_effect_off)),
@@ -617,7 +654,7 @@ private fun AppearanceSettingsContent(
     Column(modifier.fillMaxSize()) {
         if (pinPreview) {
             Spacer(Modifier.height(topInset))
-            HomeCardSettingsPreview(homeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
+            HomeCardSettingsPreview(previewHomeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
         }
     EntranceGroup {
     LazyColumn(
@@ -2340,13 +2377,15 @@ private fun AppearanceSettingsContent(
                 Box(modifier = Modifier.entrance()) {
                     AppPreferenceGroup {
                         if (!pinPreview) {
-                            HomeCardSettingsPreview(homeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
+                            HomeCardSettingsPreview(previewHomeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
                             AppPreferenceDivider()
                         }
                         var showHomeWallpaperPicker by remember { mutableStateOf(false) }
+                        var showHomeDarkWallpaperPicker by remember { mutableStateOf(false) }
                         var editingWallpaper by remember {
                             mutableStateOf<com.android.purebilibili.core.store.home.HomeWallpaperSelection?>(null)
                         }
+                        var editingWallpaperIsDark by remember { mutableStateOf(false) }
                         var editingWallpaperPreviewUri by remember { mutableStateOf("") }
                         var savingWallpaperTransform by remember { mutableStateOf(false) }
                         var wallpaperTransformError by remember { mutableStateOf<String?>(null) }
@@ -2425,18 +2464,42 @@ private fun AppearanceSettingsContent(
                             AppTextButton(
                                 onClick = {
                                     wallpaperTransformError = null
+                                    editingWallpaperIsDark = false
                                     editingWallpaperPreviewUri = resolvedHomeWallpaperUri
                                     editingWallpaper = homeWallpaperSelection
                                 },
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) { AppText(context.getString(R.string.appearance_home_wallpaper_transform)) }
                         }
+                        AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                        com.android.purebilibili.feature.settings.HomeDarkWallpaperRow(
+                            darkUri = homeWallpaperSelection.darkUri,
+                            previewTransform = if (wallpaperPreviewIsTablet) {
+                                homeWallpaperSelection.darkTabletTransform
+                            } else {
+                                homeWallpaperSelection.darkMobileTransform
+                            },
+                            onPick = { showHomeDarkWallpaperPicker = true },
+                            onAdjust = {
+                                wallpaperTransformError = null
+                                editingWallpaperIsDark = true
+                                editingWallpaperPreviewUri = homeWallpaperSelection.darkUri
+                                editingWallpaper = homeWallpaperSelection
+                            },
+                            onClear = {
+                                scope.launch {
+                                    SettingsManager.clearHomeWallpaperDarkSelection(context)
+                                }
+                            },
+                        )
                         editingWallpaper?.let { draft ->
                             com.android.purebilibili.feature.profile.HomeWallpaperAdjustmentSheet(
                                 uri = editingWallpaperPreviewUri,
-                                initialMobileTransform = draft.mobileTransform,
-                                initialTabletTransform = draft.tabletTransform,
+                                initialMobileTransform = if (editingWallpaperIsDark) draft.darkMobileTransform else draft.mobileTransform,
+                                initialTabletTransform = if (editingWallpaperIsDark) draft.darkTabletTransform else draft.tabletTransform,
                                 effectMode = homeWallpaperEffectMode,
+                                customBlurRadiusDp = previewHomeConfiguration.homeWallpaperCustomBlurDp,
+                                customDimPercent = previewHomeConfiguration.homeWallpaperDimPercent,
                                 saving = savingWallpaperTransform,
                                 saveError = wallpaperTransformError,
                                 onDismiss = { editingWallpaper = null },
@@ -2446,10 +2509,19 @@ private fun AppearanceSettingsContent(
                                         wallpaperTransformError = null
                                         scope.launch {
                                             try {
-                                                SettingsManager.setHomeWallpaperSelection(context, draft.copy(
-                                                    mobileTransform = mobile,
-                                                    tabletTransform = tablet,
-                                                ))
+                                                if (editingWallpaperIsDark) {
+                                                    SettingsManager.setHomeWallpaperDarkSelection(
+                                                        context = context,
+                                                        darkUri = editingWallpaperPreviewUri,
+                                                        mobileTransform = mobile,
+                                                        tabletTransform = tablet,
+                                                    )
+                                                } else {
+                                                    SettingsManager.setHomeWallpaperSelection(context, draft.copy(
+                                                        mobileTransform = mobile,
+                                                        tabletTransform = tablet,
+                                                    ))
+                                                }
                                                 editingWallpaper = null
                                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                                 throw cancelled
@@ -2470,6 +2542,12 @@ private fun AppearanceSettingsContent(
                                 onDismiss = { showHomeWallpaperPicker = false }
                             )
                         }
+                        if (showHomeDarkWallpaperPicker) {
+                            com.android.purebilibili.feature.profile.SplashWallpaperPickerSheet(
+                                target = com.android.purebilibili.feature.profile.WallpaperPickerTarget.HOME_DARK,
+                                onDismiss = { showHomeDarkWallpaperPicker = false }
+                            )
+                        }
 
                         AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
                         SettingsItemAnchor("appearance.home_wallpaper_effect_mode") {
@@ -2485,8 +2563,14 @@ private fun AppearanceSettingsContent(
                                 options = homeWallpaperEffectOptions,
                                 selectedValue = homeWallpaperEffectMode,
                                 onSelectionChange = { mode ->
+                                    draftWallpaperBlurDp = null
+                                    draftWallpaperDimPercent = null
                                     scope.launch {
-                                        SettingsManager.setHomeWallpaperEffectMode(context, mode)
+                                        SettingsManager.setHomeWallpaperEffectMode(
+                                            context = context,
+                                            mode = mode,
+                                            resetCustomSliders = true,
+                                        )
                                     }
                                 }
                             )
@@ -2498,6 +2582,54 @@ private fun AppearanceSettingsContent(
                             exit = shrinkVertically() + fadeOut()
                         ) {
                             Column {
+                                AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
+                                com.android.purebilibili.feature.settings.WallpaperBlurAndDimControls(
+                                    effectMode = homeWallpaperEffectMode,
+                                    globalWallpaper = homeWallpaperEffectScope.usesRootWallpaper,
+                                    isDarkTheme = com.android.purebilibili.core.ui.isAppInDarkTheme(),
+                                    isDataSaverActive = wallpaperDataSaverActive,
+                                    savedBlurDp = homeConfiguration.homeWallpaperCustomBlurDp,
+                                    savedDimPercent = homeConfiguration.homeWallpaperDimPercent,
+                                    draftBlurDp = draftWallpaperBlurDp,
+                                    draftDimPercent = draftWallpaperDimPercent,
+                                    onBlurPreviewChange = { draftWallpaperBlurDp = it },
+                                    onBlurCommit = {
+                                        val pending = currentDraftWallpaperBlurDp
+                                        if (pending != null) {
+                                            scope.launch {
+                                                try {
+                                                    SettingsManager.setHomeWallpaperCustomBlurDp(context, pending)
+                                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    draftWallpaperBlurDp = null
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDimPreviewChange = { draftWallpaperDimPercent = it },
+                                    onDimCommit = {
+                                        val pending = currentDraftWallpaperDimPercent
+                                        if (pending != null) {
+                                            scope.launch {
+                                                try {
+                                                    SettingsManager.setHomeWallpaperDimPercent(context, pending)
+                                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    draftWallpaperDimPercent = null
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onResetToPreset = {
+                                        draftWallpaperBlurDp = null
+                                        draftWallpaperDimPercent = null
+                                        scope.launch {
+                                            SettingsManager.resetHomeWallpaperCustomAdjustments(context)
+                                        }
+                                    },
+                                )
                                 AppPreferenceDivider(modifier = Modifier.padding(start = 16.dp))
                                 SettingsItemAnchor("appearance.home_wallpaper_effect_scope") {
                                     SettingsSingleChoicePreference(
@@ -2563,7 +2695,7 @@ private fun AppearanceSettingsContent(
                 Box(modifier = Modifier.entrance()) {
                     AppPreferenceGroup {
                         if (!pinPreview) {
-                            HomeCardSettingsPreview(homeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
+                            HomeCardSettingsPreview(previewHomeConfiguration, showOnlineCount, previewWindow, previewWallpaper) { previewWindow = it }
                             AppPreferenceDivider()
                         }
                         SettingsItemAnchor("appearance.home_hero_carousel_enabled") {
