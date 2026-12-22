@@ -858,10 +858,13 @@ object VideoRepository {
                         HomeFeedPage(it, setOf(HomeFeedSource.DESKTOP))
                     }
                     HomeFeedSource.MOBILE -> {
-                        val mobileIndex = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex
+                        val mobileIndex = resolveMobileFeedRequestIdx(
+                            idx = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex,
+                            flush = flush,
+                        )
                         if (preloading) triggerPlaybackBuvidActivationAsync()
                         val mobileResult = fetchMobileFeed(
-                            idx = sourceIdx,
+                            idx = resolveMobileFeedRequestIdx(idx = sourceIdx, flush = flush),
                             flush = flush,
                             hdFeedIndex = mobileIndex,
                             mobileCoverColumn = mobileCoverColumn,
@@ -902,9 +905,12 @@ object VideoRepository {
                         // 设备激活改为后台触发，不能拖住推荐流请求（网页与桌面端同样并行）。
                         if (preloading) triggerPlaybackBuvidActivationAsync()
                         fetchMobileFeed(
-                            idx = sourceIdx,
+                            idx = resolveMobileFeedRequestIdx(idx = sourceIdx, flush = flush),
                             flush = flush,
-                            hdFeedIndex = sourceCursors?.indexFor(source) ?: hdFeedIndex,
+                            hdFeedIndex = resolveMobileFeedRequestIdx(
+                                idx = sourceCursors?.indexFor(source) ?: hdFeedIndex,
+                                flush = flush,
+                            ),
                             mobileCoverColumn = mobileCoverColumn,
                             allowAnonymous = true,
                             refreshCount = refreshCount,

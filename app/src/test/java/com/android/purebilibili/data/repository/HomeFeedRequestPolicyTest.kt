@@ -582,6 +582,28 @@ class HomeFeedRequestPolicyTest {
     }
 
     @Test
+    fun mobileFeedPullDownRefreshResetsIdxToZeroWhileLoadMoreKeepsCursor() {
+        // 下拉刷新：不能沿用列表末尾游标，否则服务端按继续翻页返回旧内容。
+        assertEquals(
+            0,
+            resolveMobileFeedRequestIdx(idx = 1797308805, flush = HOME_FEED_FLUSH_PULL_DOWN),
+        )
+        assertEquals(
+            0,
+            resolveMobileFeedRequestIdx(idx = 3, flush = HOME_FEED_FLUSH_PULL_DOWN),
+        )
+        // 上滑加载更多与首次加载保持原有游标语义。
+        assertEquals(
+            1797308805,
+            resolveMobileFeedRequestIdx(idx = 1797308805, flush = HOME_FEED_FLUSH_PULL_UP),
+        )
+        assertEquals(
+            2,
+            resolveMobileFeedRequestIdx(idx = 2, flush = HOME_FEED_FLUSH_DEFAULT),
+        )
+    }
+
+    @Test
     fun orderedMergeHonorsUserOrderAndProducesMultiSourceFallbackNotice() {
         val merged = mergeOrderedHomeFeedResults(
             listOf(

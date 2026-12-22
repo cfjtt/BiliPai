@@ -117,6 +117,14 @@ internal const val HOME_FEED_FLUSH_PULL_DOWN = 6
 internal const val HOME_FEED_FLUSH_PULL_UP = 8
 
 /**
+ * 手机端推荐的 idx 是“上一批最后一张卡的 idx”游标：上滑加载更多沿用它取下一页；
+ * 下拉刷新必须重置为 0 重新取一批，否则服务端会按继续翻页返回旧内容
+ * （表现为只刷出少量新视频，或旧视频被重新排到前面）。
+ */
+internal fun resolveMobileFeedRequestIdx(idx: Int, flush: Int): Int =
+    if (flush == HOME_FEED_FLUSH_PULL_DOWN) 0 else idx
+
+/**
  * App 推荐接口的 column 参数同时决定服务端下发的封面资产：
  * - column=1 返回 16:9 大图（large_cover_single_v9），给 16:9 / 16:10 档使用；
  * - column=2 返回服务端重构图后的 4:3 封面（small_cover_v2），给 4:3 档使用。
