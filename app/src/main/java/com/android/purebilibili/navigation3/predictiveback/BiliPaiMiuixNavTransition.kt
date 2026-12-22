@@ -100,6 +100,8 @@ private fun realtimeCoveredBlurTransition(
                     density = scope.density.density,
                     motionTier = motionTierProvider(),
                     isLightBackground = isLightBackground,
+                    // 手指拖拽期间逐帧跟手；松手后的 settle 动画启用隔帧半径更新与降采样换档。
+                    settleMotion = scope.settle != null,
                 )
             }
         }
@@ -112,6 +114,7 @@ internal fun resolveMiuixNavCoveredBlurFrame(
     motionTier: MotionTier = MotionTier.Normal,
     isLightBackground: Boolean = false,
     sdkInt: Int = android.os.Build.VERSION.SDK_INT,
+    settleMotion: Boolean = false,
 ): com.android.purebilibili.core.ui.transition.NavigationBlurBlendFrame =
     resolveQuantizedNavigationBlurBlendFrame(
         progress = progress,
@@ -121,6 +124,7 @@ internal fun resolveMiuixNavCoveredBlurFrame(
         sdkInt = sdkInt,
         // 侧滑手势与松手回弹全程采用 0.5px 细步长，避免 2dp 阶梯跳档与 6px 尾段文字重影。
         fineRadiusSteps = true,
+        settleMotion = settleMotion,
     )
 
 /** Depth 0 is fully revealed; depth 1 is fully covered by the current page. */

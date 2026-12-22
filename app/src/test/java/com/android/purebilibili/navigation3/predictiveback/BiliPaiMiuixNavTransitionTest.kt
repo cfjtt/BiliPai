@@ -59,6 +59,37 @@ class BiliPaiMiuixNavTransitionTest {
     }
 
     @Test
+    fun settleMotionKeepsFineRadiusWhileEnablingRasterUnlockAndFrameThrottling() {
+        val gesture = resolveMiuixNavCoveredBlurFrame(
+            progress = 0.5f,
+            density = 3f,
+            isLightBackground = false,
+            sdkInt = 35,
+        )
+        val settle = resolveMiuixNavCoveredBlurFrame(
+            progress = 0.5f,
+            density = 3f,
+            isLightBackground = false,
+            sdkInt = 35,
+            settleMotion = true,
+        )
+        assertEquals(gesture.radiusPx, settle.radiusPx, 0.001f)
+        assertEquals(gesture.alpha, settle.alpha, 0.001f)
+        assertEquals(gesture.fineRadiusSteps, settle.fineRadiusSteps)
+        assertFalse(gesture.settleMotion)
+        assertTrue(settle.settleMotion)
+        val reduced = resolveMiuixNavCoveredBlurFrame(
+            progress = 0.5f,
+            density = 3f,
+            motionTier = com.android.purebilibili.core.ui.adaptive.MotionTier.Reduced,
+            sdkInt = 35,
+            settleMotion = true,
+        )
+        assertEquals(0f, reduced.radiusPx)
+        assertEquals(0f, reduced.alpha)
+    }
+
+    @Test
     fun blurWrapperPreservesEachStylesSettleTiming() {
         val styles = listOf(
             BiliPaiPredictiveBackAnimationStyle.AOSP to AospNavTransition,

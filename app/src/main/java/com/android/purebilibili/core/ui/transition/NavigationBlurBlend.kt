@@ -58,6 +58,9 @@ internal data class NavigationBlurBlendFrame(
     val scrimAlpha: Float = 0f,
     val pivotFraction: Offset = Offset(0.5f, 0.5f),
     val fineRadiusSteps: Boolean = false,
+    // 松手后的 settle 动画：允许随半径切换降采样倍率，并将 RenderEffect 半径更新降频到隔帧。
+    // 手指拖拽预览期间保持 false，确保跟手无延迟、无跨阈值重录抖动。
+    val settleMotion: Boolean = false,
 )
 
 private fun navigationBlurSmoothstep(value: Float): Float {
@@ -80,6 +83,7 @@ internal fun resolveQuantizedNavigationBlurBlendFrame(
     pivotFraction: Offset = Offset(0.5f, 0.5f),
     radiusScale: Float = 1f,
     fineRadiusSteps: Boolean = false,
+    settleMotion: Boolean = false,
 ): NavigationBlurBlendFrame {
     val clampedProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     val safeDensity = if (density.isFinite()) density.coerceAtLeast(1f) else 1f
@@ -118,6 +122,7 @@ internal fun resolveQuantizedNavigationBlurBlendFrame(
         contentScale = contentScale,
         scrimAlpha = scrimAlpha,
         pivotFraction = pivotFraction,
+        settleMotion = settleMotion,
     )
 }
 
@@ -132,6 +137,7 @@ internal fun resolveNavigationBlurBlendFrame(
     scrimAlpha: Float = 0f,
     pivotFraction: Offset = Offset(0.5f, 0.5f),
     fineRadiusSteps: Boolean = false,
+    settleMotion: Boolean = false,
 ): NavigationBlurBlendFrame {
     val alpha = if (sdkInt >= Build.VERSION_CODES.S && motionTier != MotionTier.Reduced && progress.isFinite()) {
         progress.coerceIn(0f, 1f)
@@ -148,6 +154,7 @@ internal fun resolveNavigationBlurBlendFrame(
         scrimAlpha = if (scrimAlpha.isFinite()) scrimAlpha.coerceIn(0f, 1f) else 0f,
         pivotFraction = safePivot,
         fineRadiusSteps = fineRadiusSteps,
+        settleMotion = settleMotion,
     )
 }
 
@@ -216,6 +223,7 @@ internal fun Modifier.navigationBlurBlend(
         var hasEffects = false
         var raster: NavigationBlurRaster? = null
         var lastRadius = 0f
+        var drawFrameIndex = 0
         var hasSourceSnapshot = false
         var hasFullAlphaSnapshot = false
         fun releaseLayers(
@@ -238,6 +246,7 @@ internal fun Modifier.navigationBlurBlend(
             }
             raster = null
             lastRadius = 0f
+            drawFrameIndex = 0
             hasSourceSnapshot = false
             hasFullAlphaSnapshot = false
             if (clearEffects && hasEffects) {
@@ -288,14 +297,22 @@ internal fun Modifier.navigationBlurBlend(
                     hasFullAlphaSnapshot = frame.alpha.isFinite() && frame.alpha >= 0.999f
                 }
                 val radiusPx = if (frame.fineRadiusSteps) frame.radiusPx else frame.radiusPx.roundToInt().coerceAtLeast(1).toFloat()
+                drawFrameIndex++
                 val existingRaster = raster
-                val rasterScale = if (frame.fineRadiusSteps && existingRaster != null && existingRaster.viewport == size) {
+                val rasterScale = if (
+                    frame.fineRadiusSteps && !frame.settleMotion &&
+                    existingRaster != null && existingRaster.viewport == size
+                ) {
                     // 手势预览期间锁定首次采样的降采样倍率，避免跨 2/6/12/18px 阈值重录与双线性跳变引发发抖。
+                    // 松手 settle 阶段进度单调，不再锁定：推入动画从 1px 起步时也能随半径增大切到半分辨率/0.33 档。
                     existingRaster.scale
                 } else {
                     navigationBlurRasterScale(radiusPx, size, frame.fineRadiusSteps)
                 }
-                if (existingRaster == null || existingRaster.scale != rasterScale || existingRaster.viewport != size) {
+                val rasterChanged = existingRaster == null ||
+                    existingRaster.scale != rasterScale ||
+                    existingRaster.viewport != size
+                if (rasterChanged) {
                     val target = NavigationBlurRaster(size, rasterScale)
                     blurred.record(this, layoutDirection, target.size) {
                         scale(target.scaleX, target.scaleY, pivot = Offset.Zero) { drawLayer(source) }
@@ -306,7 +323,14 @@ internal fun Modifier.navigationBlurBlend(
                     raster = target
                 }
                 val effectRadius = radiusPx * rasterScale
-                if (lastRadius != effectRadius) {
+                // settle 动画隔帧更新 RenderEffect 半径：模糊属于低频视觉量，30Hz 更新肉眼无感，
+                // 可把整屏离屏模糊重算次数减半；换档、首帧与归零必须立即生效。
+                val canUpdateEffect = !frame.settleMotion ||
+                    lastRadius == 0f ||
+                    rasterChanged ||
+                    effectRadius <= 0.01f ||
+                    (drawFrameIndex and 1) == 0
+                if (canUpdateEffect && lastRadius != effectRadius) {
                     blurred.renderEffect = effects.resolve(effectRadius)
                     hasEffects = true
                     lastRadius = effectRadius
