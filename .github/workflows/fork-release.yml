@@ -214,9 +214,41 @@ jobs:
             git log --oneline -12
             echo '```'
           } > "$NOTES"
-          gh release create "$RELEASE_TAG" "${GITHUB_WORKSPACE}"/build/release-evidence/* \
-            --repo "${GITHUB_REPOSITORY}" \
-            --target "${BUILD_SHA}" \
-            --title "BiliPai ${VERSION_NAME} (Fork)" \
-            --notes-file "$NOTES" \
-            --latest
+          ASSETS=("${GITHUB_WORKSPACE}"/build/release-evidence/*)
+          TITLE="BiliPai ${VERSION_NAME} (Fork)"
+          ERROR_LOG="$RUNNER_TEMP/release-error.log"
+          echo "发布目标：${RELEASE_TAG} @ ${BUILD_SHA}，资产：${ASSETS[*]}"
+          if gh release view "$RELEASE_TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} 已存在，改为覆盖资产并更新说明"
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "$RELEASE_TAG" --title "$TITLE" --notes-file "$NOTES" --latest --repo "${GITHUB_REPOSITORY}"
+          else
+            TAG_EXISTS=false
+            if git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+              TAG_EXISTS=true
+            fi
+            CREATE_ARGS=(release create "$RELEASE_TAG" "${ASSETS[@]}"
+              --repo "${GITHUB_REPOSITORY}"
+              --title "$TITLE"
+              --notes-file "$NOTES"
+              --latest)
+            if [ "$TAG_EXISTS" = "true" ]; then
+              CREATE_ARGS+=(--verify-tag)
+            else
+              CREATE_ARGS+=(--target "${BUILD_SHA}")
+            fi
+            if ! gh "${CREATE_ARGS[@]}" 2>"$ERROR_LOG"; then
+              ERROR_TEXT="$(tail -n 30 "$ERROR_LOG" | tr '\n' ' ' | cut -c1-1200)"
+              echo "::error title=Publish GitHub Release failed::${ERROR_TEXT}"
+              {
+                echo "### Publish GitHub Release 失败"
+                echo ""
+                echo "Tag: \`${RELEASE_TAG}\` / Target: \`${BUILD_SHA}\` / Tag 已存在: ${TAG_EXISTS}"
+                echo ""
+                echo '```'
+                cat "$ERROR_LOG"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
