@@ -258,6 +258,7 @@ import com.android.purebilibili.core.ui.transition.VideoCardSourceCoverPresentat
 import com.android.purebilibili.feature.home.components.cards.HorizontalVideoCardFrame
 import com.android.purebilibili.feature.home.components.cards.HorizontalVideoStatRow
 import com.android.purebilibili.feature.home.components.cards.VideoCardCoverDurationText
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.feature.home.components.cards.resolveVideoCardCoverOverlayTextShadow
 import com.android.purebilibili.feature.home.components.resolveSharedBottomBarCapsuleShape
 import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
@@ -5221,6 +5222,7 @@ private fun SpaceHomeVideoCard(
 
     Column(
         modifier = modifier
+            .videoEntryPrewarm(video.bvid, video.aid)
             .videoCardSourceAnchor(
                 sharedTransitionKey.orEmpty(),
                 coverShape,

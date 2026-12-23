@@ -1629,11 +1629,11 @@ internal fun shouldCommitSmoothCoverReveal(
     !forceCoverDuringReturnAnimation && !shouldKeepCoverForManualStart
 
 /**
- * 黑底占位模式揭开画面前，播放进度需要真实推进的最短时长。
- * 播放器 isPlaying=true 只表示已进入播放态，音频输出初始化期间首帧仍会静止数百毫秒；
- * 等进度实际走完这一小段再揭开，避免「黑屏 → 首帧停住 → 突然起播」的卡顿感。
+ * 黑底占位模式揭开画面：首帧已渲染且播放器进入播放态（isPlaying）即揭开，不再额外等进度推进。
+ * 音频输出初始化期间进度可能短暂停在 0（实测 150~200ms），继续等只会把黑屏时间拉长；
+ * 与官方一致，先把已解码的首帧显示出来，再自然进入运动。
  */
-internal const val BLACK_ENTRY_REVEAL_MIN_PLAYBACK_ADVANCE_MS = 150L
+internal const val BLACK_ENTRY_REVEAL_MIN_PLAYBACK_ADVANCE_MS = 0L
 
 internal fun hasPlaybackAdvancedEnoughForBlackEntryReveal(
     playbackStartPositionMs: Long,

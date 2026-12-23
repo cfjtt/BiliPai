@@ -2989,8 +2989,9 @@ internal fun VideoDetailScreenStateHolder(
     val continuousPlayerUnitState = remember { mutableFloatStateOf(1f) }
     // Entry lifetime, not BVID lifetime: once attached, never defer the player again.
     val continuousPlayerHostMounted = remember { mutableStateOf(false) }
-    val deferInlinePlayerHost = deferVideoDetailEntryContent && !useTabletLayout &&
-        (!transitionEnabled || shellSharedBoundsLikely)
+    // 入场即挂载播放宿主（由外层封面/转场层遮住），让 SurfaceView 在卡片变形期间就绑定播放器、
+    // 提前解码首帧；否则要等转场结束 + 正文交接完成后才挂载，白白多出 300ms 黑屏。
+    val deferInlinePlayerHost = false
     val playerHostReady = entryPlaybackReady || uiState is VideoPlaybackUiState.Error
     var collapsedPlayerMoreRequested by remember(currentBvid) { mutableStateOf(false) }
     val collapsedPlayerMoreSource = rememberAppGlassMenuSource()

@@ -95,6 +95,7 @@ import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
 import com.android.purebilibili.core.ui.transition.recordNativeVideoCardLayer
 import com.android.purebilibili.core.ui.transition.resolveVideoCardSharedTransitionMotionSpec
 import com.android.purebilibili.feature.home.components.cards.RegisterVisibleHomeCover
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.feature.home.components.cards.videoCardShellReturnChromeAlpha
 import com.android.purebilibili.feature.home.components.cards.isVideoCardSharedSourceInstanceOwner
 import com.android.purebilibili.feature.home.components.cards.isVideoCardSharedReturnTarget
@@ -515,6 +516,7 @@ private fun HomeHeroCarouselCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
+            .videoEntryPrewarm(video.bvid, video.aid, video.cid)
     ) {
         AppSurface(
         shape = cardShape,

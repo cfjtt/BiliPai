@@ -102,6 +102,8 @@ sealed class VideoLoadResult {
         val qualitySupplement: Deferred<PlayUrlData?>? = null,
         // 观看进度尚未返回时由此交给调用方异步应用（起播不等待）；完成时已折算进 lastPlayCid/serverPositionMs。
         val pendingHistory: Deferred<PlayerInfoData?>? = null,
+        // 官方振动轨地址（优先取流响应，缺失时回退播放历史响应）。
+        val vibrationFileUrl: String? = null,
     ) : VideoLoadResult()
     
     data class Error(
@@ -684,7 +686,8 @@ class VideoPlaybackUseCase(
                         lastPlayCid = immediateHistory?.lastPlayCid ?: playData.lastPlayCid ?: 0L,
                         qualitySupplement = qualitySupplement,
                         serverPositionMs = immediateHistory?.resumePositionMs(info.cid),
-                        pendingHistory = pendingHistory
+                        pendingHistory = pendingHistory,
+                        vibrationFileUrl = playData.vibrationFileUrl ?: immediateHistory?.vibrationFileUrl
                     )
                 },
                 onFailure = { e ->
@@ -1105,7 +1108,8 @@ class VideoPlaybackUseCase(
         )?.takeIf { it.isDashPlayback && it.actualQuality == targetQuality && !it.audioUrl.isNullOrBlank() }
     }
 
-    private fun resolveInitialPlaybackSelection(
+    /** 与正式 loadVideo 相同的首帧选流入口；首页可见卡片预取复用，保证缓存键一致。 */
+    internal fun resolveInitialPlaybackSelection(
         data: PlayUrlData,
         defaultQuality: Int,
         audioQuality: Int,

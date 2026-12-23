@@ -298,25 +298,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         startupVideoPrewarmUsed = true
         val canonicalBvid = com.android.purebilibili.feature.video.screen.canonicalizeVideoBvid(video.bvid)
         startupVideoPrewarmTarget = canonicalBvid to video.cid
+        val appContext = getApplication<Application>()
         val job = accountRequests.launch(Dispatchers.IO) {
             try {
+                // 首页首个可见卡片与全局卡片预取共用同一入口：详情 + 播放地址 + 首段码流，
+                // 点击进入后播放器直接从缓存命中首帧；已预取过的视频自动跳过。
                 withTimeoutOrNull(HOME_STARTUP_VIDEO_PREWARM_TIMEOUT_MS) {
-                    if (PlaybackCooldownManager.getCooldownStatus(canonicalBvid) !is CooldownStatus.Ready) {
-                        return@withTimeoutOrNull
-                    }
-                    val playbackAccount = videoPlaybackAccountScope()
-                    val info = VideoRepository.getVideoInfoOnly(
+                    com.android.purebilibili.feature.video.playback.policy.VideoEntryPrewarm.prewarmNow(
+                        context = appContext,
                         bvid = canonicalBvid,
-                        requestedCid = video.cid,
-                    ).getOrNull() ?: return@withTimeoutOrNull
-                    val quality = NetworkUtils.getPlayableDefaultQualityId(
-                        context = getApplication<Application>(),
-                        isLoggedIn = VideoRepository.isPlaybackLoggedIn(),
-                        isVip = VideoRepository.isPlaybackVip(),
+                        aid = video.aid,
+                        cid = video.cid,
                     )
-                    if (playbackAccount == videoPlaybackAccountScope()) {
-                        VideoRepository.getInitialPlayUrlData(info.bvid, info.cid, quality)
-                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

@@ -465,6 +465,7 @@ internal fun StoryVideoCard(
 
     Column(
         modifier = modifier
+            .videoEntryPrewarm(video.bvid, video.aid, video.cid)
             .testTag("home_story_video_card")
             .then(cardVisibility.observerModifier)
             .fillMaxWidth()

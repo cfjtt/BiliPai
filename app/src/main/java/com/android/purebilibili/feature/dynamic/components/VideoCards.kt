@@ -82,6 +82,7 @@ import com.android.purebilibili.core.ui.transition.videoCardSourceBoundsInRoot
 import com.android.purebilibili.core.ui.transition.withMeasuredCoverDecodeSize
 import com.android.purebilibili.core.util.CardPositionManager
 import com.android.purebilibili.feature.home.components.cards.resolveVideoCardCoverOverlayTextShadow
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.feature.home.components.cards.videoCardShellReturnChromeAlpha
 import com.android.purebilibili.feature.home.components.cards.videoCardShellReturnCoverAlpha
 import com.android.purebilibili.feature.home.components.cards.HorizontalVideoStatRow
@@ -260,6 +261,10 @@ fun VideoCardLarge(
 
     Column(
         modifier = modifier
+            .videoEntryPrewarm(
+                bvid = archive.bvid,
+                aid = archive.aid.toLongOrNull() ?: 0L,
+            )
             .videoCardSourceAnchor(
                 bvid = sourceIdentity,
                 shape = coverShape,

@@ -123,9 +123,10 @@ class VideoPlayerCoverPolicyTest {
     }
 
     @Test
-    fun blackEntryRevealWaitsUntilPlaybackPositionActuallyAdvances() {
-        assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1000L, isPlaying = true))
-        assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1100L, isPlaying = true))
+    fun blackEntryRevealCommitsFirstFrameAsSoonAsPlaybackIsActive() {
+        // 音频输出初始化期间进度可能停在 0：进入播放态即可揭开，不再等待进度推进。
+        assertTrue(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1000L, isPlaying = true))
+        assertTrue(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1100L, isPlaying = true))
         assertFalse(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1300L, isPlaying = false))
         assertTrue(hasPlaybackAdvancedEnoughForBlackEntryReveal(1000L, 1150L, isPlaying = true))
     }

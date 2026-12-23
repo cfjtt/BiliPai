@@ -32,6 +32,7 @@ import com.android.purebilibili.core.ui.components.AppLinearProgressIndicator
 import com.android.purebilibili.core.ui.components.AppText
 
 import com.android.purebilibili.feature.home.components.cards.VideoCardCoverDurationText
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.feature.home.components.cards.PersonalVideoCardCoverMetadata
 
 import android.app.Application
@@ -2267,6 +2268,7 @@ private fun WatchLaterVideoCard(
         coverModifier = sourceBounds.coverModifier,
         selected = isSelected,
         modifier = modifier
+            .videoEntryPrewarm(item.bvid, item.aid, item.cid)
             .videoCardSourceAnchor(
                 item.bvid,
                 cardShellShape,

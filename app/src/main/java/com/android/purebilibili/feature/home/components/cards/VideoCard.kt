@@ -728,6 +728,12 @@ internal fun ElegantVideoCard(
     modifier: Modifier = Modifier,
     onClick: (String, Long) -> Unit,
 ) {
+    // 任意页面使用通用卡片时，稳定可见即预热详情/播放地址/首段码流，点击进入直接命中缓存。
+    val entryPrewarmModifier = modifier.videoEntryPrewarm(
+        bvid = video.bvid,
+        aid = video.aid,
+        cid = video.cid,
+    )
     val globalCardWallpaperVisible = isGlobalWallpaperVisibleForHomeCard()
     val resolvedWallpaperTintEnabled = styleConfig.wallpaperTintEnabled || globalCardWallpaperVisible
     val isLongPressEnabled = com.android.purebilibili.core.ui.LocalVideoCardLongPressEnabled.current
@@ -769,8 +775,8 @@ internal fun ElegantVideoCard(
             video = video,
             styleConfig = styleConfig,
             modifier = if (activeBorderColor != null) {
-                modifier.border(2.dp, activeBorderColor, androidx.compose.foundation.shape.RoundedCornerShape(singleColumnCorner))
-            } else modifier,
+                entryPrewarmModifier.border(2.dp, activeBorderColor, androidx.compose.foundation.shape.RoundedCornerShape(singleColumnCorner))
+            } else entryPrewarmModifier,
             isFollowing = isFollowing,
             highlightedTitle = highlightedTitle,
             isLongPressEnabled = isLongPressEnabled,
@@ -1050,7 +1056,7 @@ internal fun ElegantVideoCard(
     }
     Box(
         propagateMinConstraints = true,
-        modifier = modifier
+        modifier = entryPrewarmModifier
             .fillMaxWidth()
             .videoCardSourceAnchor(
                 video.bvid,
