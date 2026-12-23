@@ -23,15 +23,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 列表卡片首段媒体预取的准入条件：只在纯 WiFi 无蜂窝、未开省流量且网络不慢时
- * 预拉首段字节，避免蜂窝流量与缓存浪费。
+ * 列表卡片首段媒体预取的准入条件：当前有可用网络（Wi-Fi、蜂窝等）、未开省流量且网络不慢时
+ * 预拉首段字节；省流量模式与弱网下跳过，避免额外流量与缓存浪费。
  */
 internal fun shouldPrefetchVideoEntryPlaybackHead(
-    isOnWifiWithoutCellular: Boolean,
+    hasActiveNetwork: Boolean,
     isDataSaverActive: Boolean,
     isSlowNetwork: Boolean,
 ): Boolean {
-    return isOnWifiWithoutCellular && !isDataSaverActive && !isSlowNetwork
+    return hasActiveNetwork && !isDataSaverActive && !isSlowNetwork
 }
 
 /**
@@ -56,7 +56,7 @@ internal suspend fun prefetchVideoEntryPlaybackHead(
     return try {
         val saverState = DataSaverState.get(appContext)
         if (!shouldPrefetchVideoEntryPlaybackHead(
-                isOnWifiWithoutCellular = saverState.isOnWifiWithoutCellular,
+                hasActiveNetwork = saverState.hasInternetAccess,
                 isDataSaverActive = saverState.active.value,
                 isSlowNetwork = NetworkQualityGuard.isSlowNetwork(),
             )
@@ -263,7 +263,7 @@ internal object VideoEntryPrewarm {
     private fun isEntryPrewarmAllowed(appContext: Context): Boolean {
         val saverState = DataSaverState.get(appContext)
         return shouldPrefetchVideoEntryPlaybackHead(
-            isOnWifiWithoutCellular = saverState.isOnWifiWithoutCellular,
+            hasActiveNetwork = saverState.hasInternetAccess,
             isDataSaverActive = saverState.active.value,
             isSlowNetwork = NetworkQualityGuard.isSlowNetwork(),
         )

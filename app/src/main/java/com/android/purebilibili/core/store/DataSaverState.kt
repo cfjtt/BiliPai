@@ -34,6 +34,10 @@ internal class DataSaverState private constructor(context: Context) {
             it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                 !it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
         } == true
+
+    /** 当前默认网络是否具备互联网能力（Wi-Fi、蜂窝、以太网、VPN 等均可）。 */
+    val hasInternetAccess: Boolean
+        get() = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     private val activeState = mutableStateOf(resolveActive())
     val active: State<Boolean> = activeState
 

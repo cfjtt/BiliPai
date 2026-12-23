@@ -8,31 +8,31 @@ import org.junit.Test
 class VideoEntryPlaybackPrefetchTest {
 
     @Test
-    fun `entry head prefetch only runs on unmetered wifi without data saver or slow network`() {
+    fun `entry head prefetch runs on any available network without data saver or slow network`() {
         assertTrue(
             shouldPrefetchVideoEntryPlaybackHead(
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isSlowNetwork = false,
             )
         )
         assertFalse(
             shouldPrefetchVideoEntryPlaybackHead(
-                isOnWifiWithoutCellular = false,
+                hasActiveNetwork = false,
                 isDataSaverActive = false,
                 isSlowNetwork = false,
             )
         )
         assertFalse(
             shouldPrefetchVideoEntryPlaybackHead(
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = true,
                 isSlowNetwork = false,
             )
         )
         assertFalse(
             shouldPrefetchVideoEntryPlaybackHead(
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isSlowNetwork = true,
             )
