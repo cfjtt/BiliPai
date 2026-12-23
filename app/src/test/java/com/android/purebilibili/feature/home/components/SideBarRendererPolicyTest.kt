@@ -99,6 +99,38 @@ class SideBarRendererPolicyTest {
     }
 
     @Test
+    fun historyDoubleTapMapsFromRapidSuccessiveClicks() {
+        assertFalse(
+            resolveHistorySideBarClickAction(
+                item = BottomNavItem.HISTORY,
+                nowMs = 1_000L,
+                lastHistoryClickMs = 0L
+            )
+        )
+        assertTrue(
+            resolveHistorySideBarClickAction(
+                item = BottomNavItem.HISTORY,
+                nowMs = 1_200L,
+                lastHistoryClickMs = 1_000L
+            )
+        )
+        assertFalse(
+            resolveHistorySideBarClickAction(
+                item = BottomNavItem.HOME,
+                nowMs = 1_200L,
+                lastHistoryClickMs = 1_000L
+            )
+        )
+        assertFalse(
+            resolveHistorySideBarClickAction(
+                item = BottomNavItem.HISTORY,
+                nowMs = 1_400L,
+                lastHistoryClickMs = 1_000L
+            )
+        )
+    }
+
+    @Test
     fun frostedSideBarSourceRoutesMiuixBranchToOfficialRail() {
         val source = File("src/main/java/com/android/purebilibili/feature/home/components/SideBar.kt")
             .takeIf { it.exists() }

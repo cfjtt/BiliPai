@@ -28,10 +28,10 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
-internal fun portraitWifiAvailability(context: Context): Flow<Boolean> = callbackFlow {
+internal fun portraitPreloadAvailability(context: Context): Flow<Boolean> = callbackFlow {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     fun publish() {
-        trySend(NetworkUtils.isWifi(context) && !NetworkUtils.isMobileData(context))
+        trySend(NetworkUtils.isNetworkAvailable(context))
     }
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = publish()
@@ -83,7 +83,7 @@ internal fun createPortraitMediaSource(
 
 /** The calling effect owns warm() and its cancellation. All player operations stay on Main. */
 @UnstableApi
-internal class PortraitWifiPreloadQueue(
+internal class PortraitPreloadQueue(
     private val context: Context,
     private val player: ExoPlayer,
     private val factory: DefaultMediaSourceFactory,
@@ -106,7 +106,9 @@ internal class PortraitWifiPreloadQueue(
         onPreparedInfo: (ViewInfo) -> Unit,
     ) {
         if (closed ||
-            !com.android.purebilibili.core.store.DataSaverState.get(context).isOnWifiWithoutCellular ||
+            !com.android.purebilibili.core.store.DataSaverState.get(context).let {
+                it.hasInternetAccess && !it.active.value
+            } ||
             com.android.purebilibili.core.util.NetworkQualityGuard.isSlowNetwork() ||
             player.mediaItemCount != 1
         ) return
@@ -129,7 +131,9 @@ internal class PortraitWifiPreloadQueue(
                     videoTrackFilter = { VideoTrackCapabilities.filterForPlayback(context, it) },
                 )
             } ?: return
-            if (!com.android.purebilibili.core.store.DataSaverState.get(context).isOnWifiWithoutCellular ||
+            if (!com.android.purebilibili.core.store.DataSaverState.get(context).let {
+                    it.hasInternetAccess && !it.active.value
+                } ||
                 com.android.purebilibili.core.util.NetworkQualityGuard.isSlowNetwork() ||
                 player.currentMediaItem?.mediaId != currentMediaId || player.mediaItemCount != 1
             ) return

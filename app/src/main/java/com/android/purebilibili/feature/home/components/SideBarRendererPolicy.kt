@@ -42,3 +42,16 @@ fun resolveDynamicSideBarClickAction(
     return lastDynamicClickMs > 0L && nowMs - lastDynamicClickMs <= doubleTapWindowMs
 }
 
+/**
+ * Maps rapid successive History taps onto the history double-tap refresh behavior
+ * when the navigation item only exposes a single [onClick].
+ */
+fun resolveHistorySideBarClickAction(
+    item: BottomNavItem,
+    nowMs: Long,
+    lastHistoryClickMs: Long,
+    doubleTapWindowMs: Long = 300L
+): Boolean {
+    if (item != BottomNavItem.HISTORY) return false
+    return lastHistoryClickMs > 0L && nowMs - lastHistoryClickMs <= doubleTapWindowMs
+}

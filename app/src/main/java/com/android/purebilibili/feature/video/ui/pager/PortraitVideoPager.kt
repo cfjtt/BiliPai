@@ -570,7 +570,7 @@ fun PortraitVideoPager(
             )
         },
     )
-    val portraitWifiAvailable by remember(context) { portraitWifiAvailability(context.applicationContext) }
+    val portraitPreloadAvailable by remember(context) { portraitPreloadAvailability(context.applicationContext) }
         .collectAsStateWithLifecycle(initialValue = false)
     // Align portrait pager playurl qn with detail-page playable default (Wi‑Fi / VIP / auto-highest).
     // 默认画质解析含 SP 与 ConnectivityManager 读取,不能在组合期同步执行;
@@ -902,11 +902,11 @@ fun PortraitVideoPager(
     }
     val portraitPreferredCodec by viewModel.videoCodecPreference.collectAsStateWithLifecycle()
     val portraitSecondPreferredCodec by viewModel.videoSecondCodecPreference.collectAsStateWithLifecycle()
-    val wifiPreloadQueue = remember(exoPlayer, portraitMediaSourceFactory, portraitPlaybackCdnPlugin) {
-        PortraitWifiPreloadQueue(context.applicationContext, exoPlayer, portraitMediaSourceFactory, portraitPlaybackCdnPlugin)
+    val portraitPreloadQueue = remember(exoPlayer, portraitMediaSourceFactory, portraitPlaybackCdnPlugin) {
+        PortraitPreloadQueue(context.applicationContext, exoPlayer, portraitMediaSourceFactory, portraitPlaybackCdnPlugin)
     }
     var portraitPreloadSpeed by remember(exoPlayer) { mutableFloatStateOf(exoPlayer.playbackParameters.speed) }
-    DisposableEffect(exoPlayer, wifiPreloadQueue) {
+    DisposableEffect(exoPlayer, portraitPreloadQueue) {
         val listener = object : Player.Listener {
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                 portraitPreloadSpeed = playbackParameters.speed
@@ -915,7 +915,7 @@ fun PortraitVideoPager(
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
-            wifiPreloadQueue.close()
+            portraitPreloadQueue.close()
         }
     }
 
@@ -923,7 +923,7 @@ fun PortraitVideoPager(
     if (!useSharedPlayer) {
         DisposableEffect(exoPlayer) {
             onDispose {
-                wifiPreloadQueue.close()
+                portraitPreloadQueue.close()
                 exoPlayer.release()
             }
         }
@@ -1321,13 +1321,13 @@ fun PortraitVideoPager(
         val useEntryPosition = (seekResumeMs ?: 0L) == 0L && applyInitialSeekOnFirstPage &&
             entryStartPositionMs > 0L && !hasConsumedInitialSeek
         val plannedPositionMs = if (useEntryPosition) entryStartPositionMs else seekResumeMs ?: 0L
-        val preparedPlayback = if (!forceReload && portraitWifiAvailable && targetAudioLanguage == null) {
-            wifiPreloadQueue.claim(
+        val preparedPlayback = if (!forceReload && portraitPreloadAvailable && targetAudioLanguage == null) {
+            portraitPreloadQueue.claim(
                 playbackIdentity, targetQuality, targetAudioQuality, exoPlayer.playbackParameters.speed,
                 targetCodec, targetSecondCodec, portraitCdnPreference,
             )
         } else null
-        if (preparedPlayback == null) wifiPreloadQueue.clear(force = true)
+        if (preparedPlayback == null) portraitPreloadQueue.clear(force = true)
 
         activeLoadGeneration += 1
         val requestGeneration = activeLoadGeneration
@@ -1574,7 +1574,7 @@ fun PortraitVideoPager(
                         exoPlayer.playWhenReady = shouldPlay
                         portraitEnhancement.expectFrameFor(mediaId)
                         val reusedPreparedMedia = preparedPlayback?.let {
-                            wifiPreloadQueue.playClaimed(it, plannedPositionMs)
+                            portraitPreloadQueue.playClaimed(it, plannedPositionMs)
                         } == true
                         if (!reusedPreparedMedia) {
                             val finalSource = preparedPlayback?.source ?: createPortraitMediaSource(
@@ -1632,12 +1632,12 @@ fun PortraitVideoPager(
                 if (!canPlayPortraitNow() || playbackLoadJob?.isActive == true) return
                 val playingBvid = currentPlayingBvid ?: return
                 if (playbackManager.finishSleepAfterCurrent(exoPlayer, playingBvid, currentPlayingCid)) {
-                    wifiPreloadQueue.clear(force = true)
+                    portraitPreloadQueue.clear(force = true)
                     return
                 }
                 val pendingPage = pendingAutoAdvanceSlot?.let(pageSlotIds::indexOf)?.takeIf { it >= 0 }
                 if (pendingPage == null && canPlayInVisibleWindow && pagerState.isScrollInProgress) {
-                    wifiPreloadQueue.clear(force = true)
+                    portraitPreloadQueue.clear(force = true)
                     return
                 }
                 val currentPage = pendingPage ?: pagerState.settledPage
@@ -1661,7 +1661,7 @@ fun PortraitVideoPager(
                     hasNextSeasonEpisode = seasonTarget != null && !hasNextPage,
                 )
                 when (action) {
-                    PlaybackEndAction.STOP -> wifiPreloadQueue.clear(force = true)
+                    PlaybackEndAction.STOP -> portraitPreloadQueue.clear(force = true)
                     PlaybackEndAction.REPEAT_CURRENT -> {
                         exoPlayer.seekTo(0)
                         exoPlayer.play()
@@ -1708,12 +1708,12 @@ fun PortraitVideoPager(
     }
 
     LaunchedEffect(
-        exoPlayer, wifiPreloadQueue, portraitWifiAvailable, isPortraitPlaybackAllowed, canPlayInVisibleWindow,
+        exoPlayer, portraitPreloadQueue, portraitPreloadAvailable, isPortraitPlaybackAllowed, canPlayInVisibleWindow,
         portraitSelectedQuality, portraitRequestedAudioQuality, portraitPreloadSpeed, activeLoadGeneration, isLoading,
         portraitPreferredCodec, portraitSecondPreferredCodec, portraitCdnPreference,
     ) {
-        if (!portraitWifiAvailable || !isPortraitPlaybackAllowed || !canPlayInVisibleWindow || portraitSelectedQuality <= 0 || isLoading) {
-            wifiPreloadQueue.clear()
+        if (!portraitPreloadAvailable || !isPortraitPlaybackAllowed || !canPlayInVisibleWindow || portraitSelectedQuality <= 0 || isLoading) {
+            portraitPreloadQueue.clear()
             exoPlayer.setPreloadConfiguration(ExoPlayer.PreloadConfiguration.DEFAULT)
             return@LaunchedEffect
         }
@@ -1725,10 +1725,10 @@ fun PortraitVideoPager(
             else pageItems.getOrNull(settledPage + 1)?.let(::resolvePortraitPagePlaybackIdentity)
         }.distinctUntilChanged().collectLatest { target ->
             if (target == null) {
-                wifiPreloadQueue.clear()
+                portraitPreloadQueue.clear()
                 return@collectLatest
             }
-            wifiPreloadQueue.warm(
+            portraitPreloadQueue.warm(
                 target, resolvePortraitPlaybackTargetQuality(portraitSelectedQuality),
                 portraitRequestedAudioQuality, portraitPreloadSpeed,
                 portraitPreferredCodec, portraitSecondPreferredCodec, portraitCdnPreference,
@@ -1792,7 +1792,7 @@ fun PortraitVideoPager(
         portraitSelectedQuality = portraitSelectedQuality,
         portraitRequestedAudioQuality = portraitRequestedAudioQuality,
         prefetchVideoEnabled = prefetchVideoEnabled,
-        portraitWifiAvailable = portraitWifiAvailable,
+        portraitPreloadAvailable = portraitPreloadAvailable,
         isPortraitPlaybackAllowed = isPortraitPlaybackAllowed,
         canPlayInVisibleWindow = canPlayInVisibleWindow,
         portraitPlaybackCdnPlugin = portraitPlaybackCdnPlugin,
@@ -2643,7 +2643,7 @@ private fun PortraitPagerPrefetchWindowEffect(
     portraitSelectedQuality: Int,
     portraitRequestedAudioQuality: Int,
     prefetchVideoEnabled: Boolean,
-    portraitWifiAvailable: Boolean,
+    portraitPreloadAvailable: Boolean,
     isPortraitPlaybackAllowed: Boolean,
     canPlayInVisibleWindow: Boolean,
     portraitPlaybackCdnPlugin: PlaybackCdnPlugin?,
@@ -2658,7 +2658,7 @@ private fun PortraitPagerPrefetchWindowEffect(
         portraitSelectedQuality,
         portraitRequestedAudioQuality,
         prefetchVideoEnabled,
-        portraitWifiAvailable,
+        portraitPreloadAvailable,
         isPortraitPlaybackAllowed,
         canPlayInVisibleWindow,
         portraitPlaybackCdnPlugin,
@@ -2667,7 +2667,7 @@ private fun PortraitPagerPrefetchWindowEffect(
         portraitSecondPreferredCodec,
     ) {
         if (portraitSelectedQuality <= 0 || !isPortraitPlaybackAllowed || !canPlayInVisibleWindow) return@LaunchedEffect
-        if (!portraitWifiAvailable && !prefetchVideoEnabled) return@LaunchedEffect
+        if (!portraitPreloadAvailable && !prefetchVideoEnabled) return@LaunchedEffect
         val prefetchExecutor = PortraitPrefetchWindowExecutor<PortraitPagePlaybackIdentity> {
             resolvePortraitMediaId(it.bvid, it.cid)
         }
@@ -2692,10 +2692,10 @@ private fun PortraitPagerPrefetchWindowEffect(
                 val pageSnapshot = pageItems.toList()
                 val preloadCount = resolvePortraitPlayUrlPreloadCount(
                     prefetchVideoEnabled = prefetchVideoEnabled,
-                    isWifi = com.android.purebilibili.core.store.DataSaverState.get(context).isOnWifi,
+                    hasActiveNetwork = com.android.purebilibili.core.store.DataSaverState.get(context).hasInternetAccess,
                     availableTargets = (pageSnapshot.size - window.anchorPage - 1).coerceAtLeast(0),
                 )
-                val wifiQueuedNextMediaId = if (portraitWifiAvailable && !hasPlaybackFailureProvider()) {
+                val queuedNextMediaId = if (portraitPreloadAvailable && !hasPlaybackFailureProvider()) {
                     pageSnapshot.getOrNull(pagerState.settledPage + 1)
                         ?.let(::resolvePortraitPagePlaybackIdentity)
                         ?.let { resolvePortraitMediaId(it.bvid, it.cid) }
@@ -2709,8 +2709,8 @@ private fun PortraitPagerPrefetchWindowEffect(
                     swipeTargetPage = window.candidatePage,
                     warmAnchor = window.warmAnchor,
                 ).filterNot { target ->
-                    wifiQueuedNextMediaId != null &&
-                        resolvePortraitMediaId(target.bvid, target.cid) == wifiQueuedNextMediaId
+                    queuedNextMediaId != null &&
+                        resolvePortraitMediaId(target.bvid, target.cid) == queuedNextMediaId
                 }
                 prefetchExecutor.updateTargets(scope = this, targets = targets) { target ->
                     val key = resolvePortraitMediaId(target.bvid, target.cid)

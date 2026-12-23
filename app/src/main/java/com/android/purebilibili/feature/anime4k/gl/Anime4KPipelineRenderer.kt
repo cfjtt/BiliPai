@@ -178,9 +178,14 @@ internal class Anime4KPipelineRenderer(
                 updateAdaptiveAdpfTarget(renderStartedNs)
             }
             if (!hasLatchedFrame || outputWidth <= 0 || outputHeight <= 0) {
+                // 首帧前保持透明，让下层的原生 PlayerView 画面透出（GL 输出面已与视频画面等大，
+                // 不会漏出窗口外的首页）。首帧落定后黑边一律不透明，避免 GLSurfaceView 的窗口挖洞
+                // 在转场期间透出下层窗口内容。
+                GLES30.glClearColor(0f, 0f, 0f, if (notifiedFirstFrame) 1f else 0f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 return
             }
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
 
             performanceHintSession.ensureStartedForCurrentThread(activeAdpfTargetDurationNs)
             renderFrame()

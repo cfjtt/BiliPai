@@ -52,6 +52,7 @@ import com.android.purebilibili.feature.video.screen.LocalCompanionVideoFillsWin
 import com.android.purebilibili.feature.video.screen.LocalLargeScreenInWindowFullscreenMotion
 import com.android.purebilibili.feature.video.state.VideoPlayerState
 import com.android.purebilibili.feature.video.ui.components.VideoAspectRatio
+import com.android.purebilibili.feature.video.ui.components.resolveAnime4kOutputSurfaceLayout
 import com.android.purebilibili.feature.video.ui.components.resolvePlayerHandoffContentScale
 import com.android.purebilibili.feature.video.ui.components.resolvePlayerViewportAspectRatio
 import com.android.purebilibili.feature.video.ui.components.resolveVideoViewportLayout
@@ -406,6 +407,14 @@ internal fun VideoPlayerOutputStage(
             }
 
             if (params.isPlayerSurfaceReady && params.shouldUseAnime4kPipeline) {
+                // GL 输出面与原生 FIT 画面等大居中：GLSurfaceView 的窗口挖洞只覆盖视频画面，
+                // 两侧留白由不透明窗口内容绘制，避免转场期间透明黑边漏出下层首页。
+                val anime4kOutputLayout = resolveAnime4kOutputSurfaceLayout(
+                    viewportLayout = viewportLayout,
+                    aspectRatio = viewportAspectRatio,
+                    videoWidth = playerVideoSize.width,
+                    videoHeight = playerVideoSize.height,
+                )
                 VideoPlayerAnime4kSurfaceHost(
                     playerState = playerState,
                     anime4kConfig = params.anime4kConfig,
@@ -414,8 +423,8 @@ internal fun VideoPlayerOutputStage(
                     effectiveFlippedVertical = params.effectiveFlippedVertical,
                     displayScaleMode = viewportAspectRatio.toAnime4KDisplayScaleMode(),
                     sharedSurfaceVisible = params.sharedSurfaceVisible,
-                    viewportWidthPx = viewportLayout.width,
-                    viewportHeightPx = viewportLayout.height,
+                    viewportWidthPx = anime4kOutputLayout.width,
+                    viewportHeightPx = anime4kOutputLayout.height,
                     scaleProvider = params.scaleProvider,
                     panXProvider = params.panXProvider,
                     panYProvider = params.panYProvider,

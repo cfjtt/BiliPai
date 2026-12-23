@@ -564,6 +564,7 @@ class HistoryViewModel(application: Application) : BaseListViewModel(application
 
     fun refreshHistory(userInitiated: Boolean = true) {
         if (historyClearInProgress) return
+        if (userInitiated && _isRefreshingState.value) return
         if (userInitiated) {
             _isRefreshingState.value = true
         }

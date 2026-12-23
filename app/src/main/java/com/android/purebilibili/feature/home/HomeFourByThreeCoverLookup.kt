@@ -14,7 +14,7 @@ import com.android.purebilibili.data.repository.FourByThreeCoverCache
 internal sealed interface Official43CoverState {
     data object NotNeeded : Official43CoverState
 
-    /** 取 cover43 期间卡片不渲染 16:9 裁切图占位。 */
+    /** 正在按 aid 获取 cover43；期间保留已有 pic 作为占位。 */
     data object Loading : Official43CoverState
 
     data class Ready(val url: String) : Official43CoverState
@@ -43,26 +43,34 @@ internal fun rememberOfficial43CoverState(video: VideoItem, requestSpec: HomeCov
     return if (needsLookup) state else Official43CoverState.NotNeeded
 }
 
-/** 卡片用：Ready 填 pic43；Loading 时把 pic 置空占位，避免先显示裁切图再重载。 */
+/** 卡片用：Ready 填 pic43；Loading 保留已有 pic 占位，避免冷启动缓存卡片先露出空白/占位图标。 */
 internal fun VideoItem.withOfficial43CoverState(state: Official43CoverState): VideoItem = when (state) {
     is Official43CoverState.Ready -> if (pic43.isBlank()) copy(pic43 = state.url) else this
-    Official43CoverState.Loading -> if (pic43.isBlank()) copy(pic = "") else this
+    // 4:3 封面仍在请求时继续展示已有封面（按当前卡片策略 Fit/Crop），等 cover43 到了再替换；
+    // 直接清空 pic 会让首屏缓存卡片出现整屏占位图标，观感比短暂的 16:9→4:3 切换更差。
+    Official43CoverState.Loading -> this
     else -> this
 }
 
-/** 预取窗口用：命中缓存填 pic43；未命中触发后台拉取并置空 pic 跳过裁切图预取。 */
+/**
+ * 预取窗口用：命中缓存填 pic43；未命中触发后台拉取，同时保留原 pic 让预取窗口照常预取兜底封面。
+ * 之前这里把 pic 置空会让预取窗口直接跳过这张卡（url 为空），滚到眼前才开始下载封面。
+ */
 internal fun resolvePreloadOfficial43Video(video: VideoItem, requestSpec: HomeCoverRequestSpec): VideoItem {
     if (!requestSpec.preferOfficial43 || video.pic43.isNotBlank()) return video
     val key = FourByThreeCoverCache.keyOf(video) ?: return video
     FourByThreeCoverCache.cached(key)?.let { return video.copy(pic43 = it) }
     FourByThreeCoverCache.prefetch(video)
-    return video.copy(pic = "")
+    return video
 }
 
 /** 个人列表卡片（历史/收藏）用：按卡片框比例决定是否补官方 cover43。 */
 @Composable
-internal fun rememberPersonalCardCoverUrl(video: VideoItem): String {
-    val aspectRatio = videoCardCoverAspectRatio()
+internal fun rememberPersonalCardCoverUrl(
+    video: VideoItem,
+    coverAspectRatio: Float? = null,
+): String {
+    val aspectRatio = coverAspectRatio ?: videoCardCoverAspectRatio()
     val preferOfficial43 = isOfficialFourByThreeCoverRatio(aspectRatio)
     val requestSpec = remember(aspectRatio) {
         HomeCoverRequestSpec(widthPx = 0, heightPx = 0, preferOfficial43 = preferOfficial43)

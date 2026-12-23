@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -738,7 +739,9 @@ internal fun LiveListScreen(
         val atTop = liveGridState.firstVisibleItemIndex == 0 &&
             liveGridState.firstVisibleItemScrollOffset < 50
         if (refreshAtTop && atTop) {
-            viewModel.refresh()
+            if (!viewModel.uiState.value.isLoading) {
+                viewModel.refresh()
+            }
         } else if (liveGridState.canScrollBackward) {
             if (latestReturnMotionAllowed) {
                 animateScrollWhileActive(isActive = { latestReturnMotionAllowed }) {
@@ -757,7 +760,7 @@ internal fun LiveListScreen(
         scrollLiveHomeToTop(refreshAtTop = false)
     }
     LaunchedEffect(scrollToTopChannel) {
-        scrollToTopChannel?.receiveAsFlow()?.collect {
+        scrollToTopChannel?.receiveAsFlow()?.collectLatest {
             scrollLiveHomeToTop()
         }
     }

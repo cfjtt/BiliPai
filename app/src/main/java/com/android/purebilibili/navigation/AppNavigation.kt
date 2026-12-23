@@ -931,9 +931,9 @@ fun AppNavigation(
         LaunchedEffect(profileEntrySelected, inAppProfileAvatarEntrance) {
             if (!profileEntrySelected) inAppProfileAvatarEntrance = null
         }
-        // A new tab visit is distinct even if the history pager page was uncomposed
-        // while away. Playback navigation leaves the selected tab and this identity intact.
-        val historyBrowsingSessionKey = remember(currentBottomNavItem) { Any() }
+        // 与首页/动态一致：底栏单击切回历史只恢复原列表，双击才刷新排序。
+        // 稳定会话键保证重新进入底栏历史页不自动重新拉取，首次进入仍加载一次。
+        val historyBrowsingSessionKey = HistoryBottomTabBrowsingSessionKey
         val exposeGlobalHomeWallpaperChrome = if (
             currentNavigation3Key != null && currentNavigation3Key != BiliPaiNavKey.MainHost
         ) {
@@ -2695,6 +2695,7 @@ fun AppNavigation(
         val homeScrollChannel = scrollChannels.homeScrollChannel
         val dynamicScrollChannel = scrollChannels.dynamicScrollChannel
         val historyScrollChannel = scrollChannels.historyScrollChannel
+        val historyRefreshChannel = scrollChannels.historyRefreshChannel
         val profileScrollChannel = scrollChannels.profileScrollChannel
         val favoriteScrollChannel = scrollChannels.favoriteScrollChannel
         val favoriteSubscribedScrollChannel = scrollChannels.favoriteSubscribedScrollChannel
@@ -2716,18 +2717,22 @@ fun AppNavigation(
             navigationWindowLifecycle = navigationWindowLifecycle,
         )
 
-        val handleNavItemClick: (BottomNavItem) -> Unit = { item ->
-            val isOnMainHost = currentNavigation3Key == BiliPaiNavKey.MainHost
-            when (resolveBottomBarSelectionAction(currentBottomNavItem, item, isOnMainHost = isOnMainHost)) {
-                BottomBarSelectionAction.NAVIGATE -> {
-                    requestBottomPagerPageForRoute(item.route)
-                }
-                BottomBarSelectionAction.RESELECT -> when (item) {
+        var lastReselectItem by remember { mutableStateOf<BottomNavItem?>(null) }
+        var lastReselectAtMs by remember { mutableLongStateOf(0L) }
+        // 首页/动态/历史/直播统一：未到顶部先回顶，已在顶部再点才刷新；500ms 内重复点击忽略。
+        val performBottomReselect: (BottomNavItem) -> Unit = { item ->
+            val nowMs = SystemClock.elapsedRealtime()
+            val isRepeatedTap = lastReselectItem == item &&
+                nowMs - lastReselectAtMs < 500L
+            if (!isRepeatedTap) {
+                lastReselectItem = item
+                lastReselectAtMs = nowMs
+                when (item) {
                     BottomNavItem.HOME -> homeScrollChannel.trySend(
-                        com.android.purebilibili.feature.home.HomeScrollRequest.SCROLL_TO_TOP
+                        com.android.purebilibili.feature.home.HomeScrollRequest.SCROLL_TO_TOP_OR_REFRESH
                     )
                     BottomNavItem.DYNAMIC -> dynamicScrollChannel.trySend(DynamicScrollRequest.SCROLL_TO_TOP_OR_REFRESH)
-                    BottomNavItem.HISTORY -> historyScrollChannel.trySend(Unit)
+                    BottomNavItem.HISTORY -> historyRefreshChannel.trySend(Unit)
                     BottomNavItem.PROFILE -> profileScrollChannel.trySend(Unit)
                     BottomNavItem.FAVORITE -> favoriteScrollChannel.trySend(Unit)
                     BottomNavItem.FAVORITE_SUBSCRIBED -> favoriteSubscribedScrollChannel.trySend(Unit)
@@ -2736,6 +2741,15 @@ fun AppNavigation(
                     BottomNavItem.WATCHLATER -> watchLaterScrollChannel.trySend(Unit)
                     else -> Unit
                 }
+            }
+        }
+        val handleNavItemClick: (BottomNavItem) -> Unit = { item ->
+            val isOnMainHost = currentNavigation3Key == BiliPaiNavKey.MainHost
+            when (resolveBottomBarSelectionAction(currentBottomNavItem, item, isOnMainHost = isOnMainHost)) {
+                BottomBarSelectionAction.NAVIGATE -> {
+                    requestBottomPagerPageForRoute(item.route)
+                }
+                BottomBarSelectionAction.RESELECT -> performBottomReselect(item)
             }
         }
         // ⌨️ Ctrl+数字：按当前底栏可见顺序切换，复用 dock 点击语义（含重选回顶部）。
@@ -3298,16 +3312,9 @@ fun AppNavigation(
                             currentItem = currentBottomNavItem,
                             onItemClick = handleNavItemClick,
                             firstItemModifier = Modifier,
-                            onHomeDoubleTap = {
-                                homeScrollChannel.trySend(
-                                    com.android.purebilibili.feature.home.HomeScrollRequest.SCROLL_TO_TOP_AND_REFRESH
-                                )
-                            },
-                            onDynamicDoubleTap = {
-                                dynamicScrollChannel.trySend(
-                                    DynamicScrollRequest.SCROLL_TO_TOP_AND_REFRESH
-                                )
-                            },
+                            onHomeDoubleTap = { performBottomReselect(BottomNavItem.HOME) },
+                            onDynamicDoubleTap = { performBottomReselect(BottomNavItem.DYNAMIC) },
+                            onHistoryDoubleTap = { performBottomReselect(BottomNavItem.HISTORY) },
                             hazeState = if (isBottomBarBlurEnabled) mainHazeState else null,
                             visibleItems = visibleBottomBarItems,
                             itemColorIndices = bottomBarItemColors,
@@ -4068,6 +4075,8 @@ fun AppNavigation(
                         onBack = { performSystemBackAction() },
                         globalHazeState = mainHazeState,
                         scrollToTopChannel = historyScrollChannel,
+                        scrollToTopAndRefreshChannel = historyRefreshChannel.takeIf { isBottomPagerHosted },
+                        onScrollToTopAndRefresh = { historyViewModel.refreshHistory(userInitiated = true) },
                         isCurrentPage = isBottomPagerPageActive,
                         initialSearchQuery = historySearchKey?.query.orEmpty(),
                         isSearchDestination = historySearchKey != null,
@@ -6314,6 +6323,9 @@ fun AppNavigation(
                     onNavItemClick = handleNavItemClick,
                     homeScrollChannel = homeScrollChannel,
                     dynamicScrollChannel = dynamicScrollChannel,
+                    onHomeDoubleTap = { performBottomReselect(BottomNavItem.HOME) },
+                    onDynamicDoubleTap = { performBottomReselect(BottomNavItem.DYNAMIC) },
+                    onHistoryDoubleTap = { performBottomReselect(BottomNavItem.HISTORY) },
                     onSearchClick = { requestSearchFromBottomBar() },
                     onSearchKeywordSubmit = submitBottomBarSearchKeyword,
                     bottomBarSearchSuggestionEnabled = bottomBarSearchAutocompleteEnabled,
@@ -7258,11 +7270,14 @@ private fun rememberAppNavigationWallpaperState(
     )
 }
 
+private val HistoryBottomTabBrowsingSessionKey = Any()
+
 @androidx.compose.runtime.Stable
 private class AppNavigationScrollChannels(
     val homeScrollChannel: kotlinx.coroutines.channels.Channel<com.android.purebilibili.feature.home.HomeScrollRequest>,
     val dynamicScrollChannel: kotlinx.coroutines.channels.Channel<DynamicScrollRequest>,
     val historyScrollChannel: kotlinx.coroutines.channels.Channel<Unit>,
+    val historyRefreshChannel: kotlinx.coroutines.channels.Channel<Unit>,
     val profileScrollChannel: kotlinx.coroutines.channels.Channel<Unit>,
     val favoriteScrollChannel: kotlinx.coroutines.channels.Channel<Unit>,
     val favoriteSubscribedScrollChannel: kotlinx.coroutines.channels.Channel<Unit>,
@@ -7282,6 +7297,7 @@ private fun rememberAppNavigationScrollChannels(): AppNavigationScrollChannels =
         homeScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
         dynamicScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
         historyScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
+        historyRefreshChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
         profileScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
         favoriteScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),
         favoriteSubscribedScrollChannel = kotlinx.coroutines.channels.Channel(kotlinx.coroutines.channels.Channel.CONFLATED),

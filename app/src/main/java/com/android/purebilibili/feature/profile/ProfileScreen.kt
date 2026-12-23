@@ -137,6 +137,7 @@ import com.android.purebilibili.core.theme.resolveAccessibleContainerColors
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.core.util.PickGalleryVisualMedia
 import com.android.purebilibili.feature.home.UserState
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import kotlin.math.roundToInt
 import com.android.purebilibili.feature.dynamic.components.ImagePreviewDialog
 import com.android.purebilibili.feature.dynamic.components.isImagePreviewSourceHidden
@@ -4067,6 +4068,7 @@ private fun ProfileVideoList(
                             )) {
                                 if (columns == 1) {
                                     PersonalMediaCardFrame(
+                                        modifier = Modifier.videoEntryPrewarm(video.bvid, video.aid),
                                         horizontalCoverMaxWidthDp = com.android.purebilibili.feature.home.components.cards.WIDE_LIST_COVER_MAX_WIDTH_DP,
                                         headlineContent = {
                                             AppText(
@@ -4108,6 +4110,7 @@ private fun ProfileVideoList(
                                 } else {
                                     PersonalMediaCardFrame(
                                         stacked = true,
+                                        modifier = Modifier.videoEntryPrewarm(video.bvid, video.aid),
                                         headlineContent = {
                                             AppText(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         },
@@ -4402,7 +4405,9 @@ private fun ProfileDynamicMajorContent(item: SpaceDynamicItem, onVideoClick: (St
 
     Column(
         modifier = Modifier.then(
-            if (clickableBvid != null) Modifier.clickable { onVideoClick(clickableBvid) } else Modifier
+            if (clickableBvid != null) {
+                Modifier.videoEntryPrewarm(clickableBvid).clickable { onVideoClick(clickableBvid) }
+            } else Modifier
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

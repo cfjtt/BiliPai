@@ -99,6 +99,7 @@ fun FrostedSideBar(
     hazeState: HazeState? = null,
     onHomeDoubleTap: () -> Unit = {},
     onDynamicDoubleTap: () -> Unit = {},
+    onHistoryDoubleTap: () -> Unit = {},
     visibleItems: List<BottomNavItem> = listOf(
         BottomNavItem.HOME,
         BottomNavItem.DYNAMIC,
@@ -129,6 +130,7 @@ fun FrostedSideBar(
                 hazeState = hazeState,
                 onHomeDoubleTap = onHomeDoubleTap,
                 onDynamicDoubleTap = onDynamicDoubleTap,
+                onHistoryDoubleTap = onHistoryDoubleTap,
                 visibleItems = visibleItems,
                 itemLabels = itemLabels,
                 uiSkinDecoration = uiSkinDecoration,
@@ -152,6 +154,7 @@ fun FrostedSideBar(
                 onExpandedChange = onSidebarExpandedChange,
                 onHomeDoubleTap = onHomeDoubleTap,
                 onDynamicDoubleTap = onDynamicDoubleTap,
+                onHistoryDoubleTap = onHistoryDoubleTap,
                 onToggleSidebar = onToggleSidebar,
                 onAccountSwitchClick = onAccountSwitchClick,
                 firstItemModifier = firstItemModifier,
@@ -166,6 +169,7 @@ fun FrostedSideBar(
                 hazeState = hazeState,
                 onHomeDoubleTap = onHomeDoubleTap,
                 onDynamicDoubleTap = onDynamicDoubleTap,
+                onHistoryDoubleTap = onHistoryDoubleTap,
                 visibleItems = visibleItems,
                 itemLabels = itemLabels,
                 uiSkinDecoration = uiSkinDecoration,
@@ -188,6 +192,7 @@ private fun MiuixSideBar(
     hazeState: HazeState?,
     onHomeDoubleTap: () -> Unit,
     onDynamicDoubleTap: () -> Unit,
+    onHistoryDoubleTap: () -> Unit,
     visibleItems: List<BottomNavItem>,
     itemLabels: Map<String, String>,
     uiSkinDecoration: BottomBarUiSkinDecoration?,
@@ -225,6 +230,7 @@ private fun MiuixSideBar(
     }
     var lastHomeClickMs by remember { mutableLongStateOf(0L) }
     var lastDynamicClickMs by remember { mutableLongStateOf(0L) }
+    var lastHistoryClickMs by remember { mutableLongStateOf(0L) }
 
     // MiuixNavigationRail 的 showDivider 固定画在右边缘；侧栏靠右时关闭原生分割线，
     // 改为在贴近内容区的左边缘绘制分割线，避免在屏幕最右边缘出现多出的竖线。
@@ -271,10 +277,19 @@ private fun MiuixSideBar(
                     nowMs = nowMs,
                     lastDynamicClickMs = lastDynamicClickMs
                 )
+                val isHistoryDoubleTap = resolveHistorySideBarClickAction(
+                    item = item,
+                    nowMs = nowMs,
+                    lastHistoryClickMs = lastHistoryClickMs
+                )
                 if (isDynamicDoubleTap) {
                     lastDynamicClickMs = 0L
                     haptic(HapticType.MEDIUM)
                     onDynamicDoubleTap()
+                } else if (isHistoryDoubleTap) {
+                    lastHistoryClickMs = 0L
+                    haptic(HapticType.MEDIUM)
+                    onHistoryDoubleTap()
                 } else {
                     when (
                         resolveHomeSideBarClickAction(
@@ -294,6 +309,9 @@ private fun MiuixSideBar(
                             }
                             if (item == BottomNavItem.DYNAMIC) {
                                 lastDynamicClickMs = nowMs
+                            }
+                            if (item == BottomNavItem.HISTORY) {
+                                lastHistoryClickMs = nowMs
                             }
                             performHomeSideBarItemTap(
                                 haptic = haptic,
@@ -421,6 +439,7 @@ private fun FrostedSideBarContent(
     hazeState: HazeState?,
     onHomeDoubleTap: () -> Unit,
     onDynamicDoubleTap: () -> Unit,
+    onHistoryDoubleTap: () -> Unit,
     visibleItems: List<BottomNavItem>,
     itemLabels: Map<String, String>,
     uiSkinDecoration: BottomBarUiSkinDecoration?,
@@ -433,6 +452,7 @@ private fun FrostedSideBarContent(
     val haptic = rememberHapticFeedback(com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION)
     var lastHomeClickMs by remember { mutableLongStateOf(0L) }
     var lastDynamicClickMs by remember { mutableLongStateOf(0L) }
+    var lastHistoryClickMs by remember { mutableLongStateOf(0L) }
     val canExpand = shouldUseExpandedNavigationRailForLayout(
         windowSizeClass = LocalWindowSizeClass.current,
         foldPosture = LocalAppWindowAdaptiveInfo.current.posture,
@@ -567,10 +587,19 @@ private fun FrostedSideBarContent(
                         nowMs = nowMs,
                         lastDynamicClickMs = lastDynamicClickMs
                     )
+                    val isHistoryDoubleTap = resolveHistorySideBarClickAction(
+                        item = item,
+                        nowMs = nowMs,
+                        lastHistoryClickMs = lastHistoryClickMs
+                    )
                     if (isDynamicDoubleTap) {
                         lastDynamicClickMs = 0L
                         haptic(HapticType.MEDIUM)
                         onDynamicDoubleTap()
+                    } else if (isHistoryDoubleTap) {
+                        lastHistoryClickMs = 0L
+                        haptic(HapticType.MEDIUM)
+                        onHistoryDoubleTap()
                     } else {
                         when (
                             resolveHomeSideBarClickAction(
@@ -590,6 +619,9 @@ private fun FrostedSideBarContent(
                                 }
                                 if (item == BottomNavItem.DYNAMIC) {
                                     lastDynamicClickMs = nowMs
+                                }
+                                if (item == BottomNavItem.HISTORY) {
+                                    lastHistoryClickMs = nowMs
                                 }
                                 performHomeSideBarItemTap(
                                     haptic = haptic,

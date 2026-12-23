@@ -161,6 +161,15 @@ internal fun mobileFeedCoverColumn(style: HomeFeedCardStyle): Int = when (style)
 internal fun usesWideMobileRecommendationCovers(style: HomeFeedCardStyle): Boolean =
     mobileFeedCoverColumn(style) == 1
 
+/**
+ * column=2 推荐流下发的 cover 已经是服务端重构图的 4:3 封面（small_cover_v2，与 /x/v2/view 的
+ * cover43 同 hash），直接写入 pic43，卡片与预取窗口就不会再逐条按 aid 请求详情接口。
+ */
+internal fun List<VideoItem>.applyOfficial43FeedCovers(wideMobileCovers: Boolean): List<VideoItem> =
+    if (wideMobileCovers) this else map { video ->
+        if (video.pic43.isBlank() && video.pic.isNotBlank()) video.copy(pic43 = video.pic) else video
+    }
+
 // The mobile feed selects the cover asset independently of the client's grid column count.
 internal fun mobileFeedCoverColumn(wideMobileCovers: Boolean): Int =
     if (wideMobileCovers) 1 else 2

@@ -221,6 +221,9 @@ internal fun AppNavigationBottomBarDock(
     onNavItemClick: (BottomNavItem) -> Unit,
     homeScrollChannel: Channel<HomeScrollRequest>,
     dynamicScrollChannel: Channel<DynamicScrollRequest>,
+    onHomeDoubleTap: () -> Unit,
+    onDynamicDoubleTap: () -> Unit,
+    onHistoryDoubleTap: () -> Unit,
     onSearchClick: () -> Unit,
     onSearchKeywordSubmit: (String) -> Unit,
     bottomBarSearchSuggestionEnabled: Boolean = false,
@@ -434,12 +437,9 @@ internal fun AppNavigationBottomBarDock(
                                 nowPlayingContent = dockAudioContent,
                                 currentItem = currentBottomNavItem,
                                 onItemClick = onNavItemClick,
-                                onHomeDoubleTap = {
-                                    homeScrollChannel.trySend(HomeScrollRequest.SCROLL_TO_TOP_AND_REFRESH)
-                                },
-                                onDynamicDoubleTap = {
-                                    dynamicScrollChannel.trySend(DynamicScrollRequest.SCROLL_TO_TOP_AND_REFRESH)
-                                },
+                                onHomeDoubleTap = onHomeDoubleTap,
+                                onDynamicDoubleTap = onDynamicDoubleTap,
+                                onHistoryDoubleTap = onHistoryDoubleTap,
                                 onSearchClick = onSearchClick,
                                 onSearchKeywordSubmit = onSearchKeywordSubmit,
                                 bottomBarSearchSuggestionEnabled = bottomBarSearchSuggestionEnabled,
@@ -483,12 +483,9 @@ internal fun AppNavigationBottomBarDock(
                         FrostedBottomBar(
                             currentItem = currentBottomNavItem,
                             onItemClick = onNavItemClick,
-                            onHomeDoubleTap = {
-                                homeScrollChannel.trySend(HomeScrollRequest.SCROLL_TO_TOP_AND_REFRESH)
-                            },
-                            onDynamicDoubleTap = {
-                                dynamicScrollChannel.trySend(DynamicScrollRequest.SCROLL_TO_TOP_AND_REFRESH)
-                            },
+                            onHomeDoubleTap = onHomeDoubleTap,
+                            onDynamicDoubleTap = onDynamicDoubleTap,
+                            onHistoryDoubleTap = onHistoryDoubleTap,
                             onSearchClick = onSearchClick,
                             onSearchKeywordSubmit = onSearchKeywordSubmit,
                             bottomBarSearchSuggestionEnabled = bottomBarSearchSuggestionEnabled,

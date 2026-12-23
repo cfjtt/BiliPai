@@ -234,6 +234,7 @@ import com.android.purebilibili.feature.video.player.PlaylistSession
 import com.android.purebilibili.core.util.animateScrollToTop
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.collectLatest
 import com.android.purebilibili.core.ui.AppStatusPillBus
 import com.android.purebilibili.core.ui.components.LocalAppBulletinController
 import com.android.purebilibili.core.ui.components.showOrToast
@@ -312,6 +313,8 @@ fun CommonListScreen(
     onPlayAllAudioClick: ((String, Long) -> Unit)? = null,
     globalHazeState: HazeState? = null, // [新增] 接收全局 HazeState
     scrollToTopChannel: Channel<Unit>? = null,
+    scrollToTopAndRefreshChannel: Channel<Unit>? = null,
+    onScrollToTopAndRefresh: (() -> Unit)? = null,
     favoriteCollectionSharedElementRoute: FavoriteCollectionRoute? = null,
     isCurrentPage: Boolean = true
 ) {
@@ -854,6 +857,8 @@ fun CommonListScreen(
             lastScrollOffset = offset
         },
         scrollToTopChannel = scrollToTopChannel,
+        scrollToTopAndRefreshChannel = scrollToTopAndRefreshChannel,
+        onScrollToTopAndRefresh = onScrollToTopAndRefresh,
     )
     val bottomOverlayPadding = scrollAndBackToTopState.bottomOverlayPadding
     val commonListBottomPadding = scrollAndBackToTopState.commonListBottomPadding
@@ -3431,6 +3436,10 @@ internal fun CommonListContent(
     val cardLayout = remember {
         com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(HomeFeedCardStyle.BILIPAI)
     }
+    // 封面比例跟随「首页与动态 → 视频卡片」全局设置（含收藏夹详情等默认卡片列表）；
+    // 网格间距/密度仍沿用列表原有紧凑布局，不随比例档位变化。
+    val commonListCoverAspectRatio =
+        com.android.purebilibili.feature.home.resolveHomeFeedCoverAspectRatio(homeFeedCardStyle)
     // 历史记录/收藏列表的左右边距跟随首页卡片风格（默认 2dp），不再额外放大。
     val gridOuterPaddingDp = cardLayout.outerPaddingDp
     val gridItemSpacingDp = if (isPersonalList) 12 else cardLayout.itemSpacingDp
@@ -3460,10 +3469,10 @@ internal fun CommonListContent(
             cardWidthDp = cardWidthDp,
             density = listDensity.density,
             useLowQualityCover = false,
-            coverAspectRatio = cardLayout.coverAspectRatio,
+            coverAspectRatio = commonListCoverAspectRatio,
         )
     }
-    val skeletonCoverAspectRatio = cardLayout.coverAspectRatio
+    val skeletonCoverAspectRatio = commonListCoverAspectRatio
     val resolvedGridState = gridState ?: rememberCompatibleStaggeredGridState()
     val fixedHeaderInset = resolveCommonListViewportTopPadding(padding.calculateTopPadding())
     val scrollableHeaderInset = if (scrollUnderHeader) fixedHeaderInset else AppSpacingTokens.None
@@ -3654,7 +3663,7 @@ internal fun CommonListContent(
                     showCoverGlassBadges = videoCardAppearance.showCoverGlassBadges,
                     showInfoGlassBadges = videoCardAppearance.showInfoGlassBadges,
                     coverRequestSpec = commonListCoverRequestSpec,
-                    coverAspectRatio = cardLayout.coverAspectRatio,
+                    coverAspectRatio = commonListCoverAspectRatio,
                     compactMetadata = cardLayout.compactMetadata,
                     compactCornerFooter = true,
                     bottomAlignedMetadata = alignRows,
@@ -5311,9 +5320,23 @@ private class CommonListScrollAndBackToTopState(
     val shouldShowBackToTop: Boolean,
 ) {
     suspend fun scrollToTop() {
+        // 底栏重选回顶走快速策略：远距离先定位到约一屏外，再平滑滚完最后一屏，
+        // 避免长距离逐项动画在瀑布流变高卡片上反复重排造成抖动。
         when (val scrollState = activeCommonListScrollState()) {
-            is CommonListScrollState.Grid -> scrollState.state.animateScrollToTop()
-            is CommonListScrollState.List -> scrollState.state.animateScrollToTop()
+            is CommonListScrollState.Grid -> scrollState.state.animateScrollToTop(fast = true)
+            is CommonListScrollState.List -> scrollState.state.animateScrollToTop(fast = true)
+        }
+    }
+
+    /** 当前列表是否已在顶部（首个可见项与偏移均为 0）。 */
+    fun isAtTop(): Boolean {
+        return when (val scrollState = activeCommonListScrollState()) {
+            is CommonListScrollState.Grid ->
+                scrollState.state.firstVisibleItemIndex == 0 &&
+                    scrollState.state.firstVisibleItemScrollOffset == 0
+            is CommonListScrollState.List ->
+                scrollState.state.firstVisibleItemIndex == 0 &&
+                    scrollState.state.firstVisibleItemScrollOffset == 0
         }
     }
 }
@@ -5339,6 +5362,8 @@ private fun rememberCommonListScrollAndBackToTopState(
     lastScrollOffsetProvider: () -> Int,
     onLastScrollPositionChange: (Int, Int) -> Unit,
     scrollToTopChannel: Channel<Unit>?,
+    scrollToTopAndRefreshChannel: Channel<Unit>?,
+    onScrollToTopAndRefresh: (() -> Unit)?,
 ): CommonListScrollAndBackToTopState {
     val liveCommonListBottomPadding = LocalBottomBarContentPadding.current
     val isBottomBarVisibleForPadding = com.android.purebilibili.core.ui.LocalBottomBarVisible.current
@@ -5448,8 +5473,18 @@ private fun rememberCommonListScrollAndBackToTopState(
         shouldShowBackToTop = shouldShowBackToTop,
     )
     LaunchedEffect(scrollToTopChannel, activeCommonListScrollState) {
-        scrollToTopChannel?.receiveAsFlow()?.collect {
+        scrollToTopChannel?.receiveAsFlow()?.collectLatest {
             result.scrollToTop()
+        }
+    }
+    val latestOnScrollToTopAndRefresh by androidx.compose.runtime.rememberUpdatedState(onScrollToTopAndRefresh)
+    LaunchedEffect(scrollToTopAndRefreshChannel, activeCommonListScrollState) {
+        scrollToTopAndRefreshChannel?.receiveAsFlow()?.collectLatest {
+            if (result.isAtTop()) {
+                latestOnScrollToTopAndRefresh?.invoke()
+            } else {
+                result.scrollToTop()
+            }
         }
     }
     return result

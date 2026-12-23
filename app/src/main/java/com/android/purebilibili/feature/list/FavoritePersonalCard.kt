@@ -22,7 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -123,9 +127,15 @@ internal fun FavoritePersonalCard(
         coverBaseUrl,
         com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
     )
+    var lastCoverUrl by remember(item.bvid, item.id) { mutableStateOf<String?>(null) }
+    val placeholderCoverUrl = lastCoverUrl?.takeIf { it != stationaryCoverUrl }
+    LaunchedEffect(stationaryCoverUrl) {
+        if (stationaryCoverUrl.isNotBlank()) lastCoverUrl = stationaryCoverUrl
+    }
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
+            .apply { placeholderCoverUrl?.let { placeholderMemoryCacheKey(it) } }
             .crossfade(false)
             .memoryCacheKey(stationaryCoverUrl)
             .diskCacheKey(stationaryCoverUrl)

@@ -1928,7 +1928,9 @@ private fun SpaceContent(
                         if (pinContentTabs && tab == resolveSpacePrimaryTab(selectedMainTab)) {
                             val grid = pageGridStates.getValue(tab)
                             if (grid.firstVisibleItemIndex > 0) {
-                                sharedTabsCoroutineScope.launch { grid.animateScrollToItem(1) }
+                                sharedTabsCoroutineScope.launch {
+                                    grid.animateScrollToTop(fast = true, targetIndex = 1)
+                                }
                             }
                         } else onMainTabSelected(tab)
                     },
@@ -2252,7 +2254,9 @@ private fun SpaceContent(
                     onMainTabSelected = onMainTabSelected,
                     onMainTabReselected = {
                         if (gridState.firstVisibleItemIndex > 0) {
-                            coroutineScope.launch { gridState.animateScrollToItem(1) }
+                            coroutineScope.launch {
+                                gridState.animateScrollToTop(fast = true, targetIndex = 1)
+                            }
                         }
                     },
                     onContributionTabSelected = { id ->
@@ -5468,6 +5472,7 @@ private fun SpaceAggregateMediaCard(
 
     Column(
         modifier = modifier
+            .videoEntryPrewarm(item.bvid, item.aid, item.firstCid)
             .padding(horizontal = 8.dp)
             .videoCardSourceAnchor(
                 sharedTransitionKey.orEmpty(),
@@ -5574,6 +5579,7 @@ private fun SpaceAggregatePosterCard(
 ) {
     Column(
         modifier = Modifier
+            .videoEntryPrewarm(item.bvid, item.aid, item.firstCid)
             .padding(horizontal = 8.dp)
             .clip(AppShapes.container(ContainerLevel.Card))
             .appActionClickable { onClick() }

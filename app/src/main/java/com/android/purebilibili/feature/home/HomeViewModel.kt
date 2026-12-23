@@ -93,6 +93,8 @@ internal fun w11HomeStr(@androidx.annotation.StringRes id: Int, fallback: String
 
 private const val HOME_REFRESH_UNDO_TIMEOUT_MS = 5_000L
 private const val HOME_STARTUP_VIDEO_PREWARM_TIMEOUT_MS = 5_000L
+/** fetchData 等待冷启动预加载落地的上限；超时后走原有异步读取路径，不拖慢网络请求。 */
+private const val STARTUP_CACHE_WAIT_TIMEOUT_MS = 300L
 /** 手机端推荐单次只返回约 10 张卡；下拉刷新后最多再后台补 2 批，避免无限请求。 */
 private const val MAX_RECOMMEND_REFRESH_FILL_BATCHES = 2
 
@@ -143,14 +145,27 @@ private data class TodayWatchRuntimeConfig(
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val accountRequests = AccountScopedRequests(viewModelScope)
     private var homeFeedActivated = false
+    /** 冷启动预加载（MainActivity.onCreate 已启动）若已就绪，首帧状态直接带上缓存首屏。 */
+    private val startupPreloadSnapshot = HomeStartupFeedPreload.peek()
     private val _uiState = MutableStateFlow(
         HomeUiState(
             isLoading = true,
             // 初始化所有分类的状态
-            categoryStates = HomeCategory.entries.associateWith { CategoryContent() }.toImmutableMap(),
+            categoryStates = HomeCategory.entries.associateWith { category ->
+                if (category == HomeCategory.RECOMMEND && startupPreloadSnapshot != null) {
+                    CategoryContent(
+                        videos = startupPreloadSnapshot.second.toImmutableList(),
+                        isLoading = true,
+                    )
+                } else {
+                    CategoryContent()
+                }
+            }.toImmutableMap(),
             popularCategoryStates = PopularSubCategory.entries.associateWith { CategoryContent() }.toImmutableMap()
         )
     )
+    /** 已展示原始首屏缓存、等待过滤复核的缓存键；复核完成或网络结果提交后清空。 */
+    private var startupCacheRawShownKey: HomeStartupFeedKey? = null
     val uiState = _uiState.filteredHomeContent(scope = viewModelScope)
     private val _pendingMemoryRecovery = MutableStateFlow<HomeFeedMemorySnapshot?>(null)
     internal val pendingMemoryRecovery = _pendingMemoryRecovery.asStateFlow()
@@ -369,6 +384,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         committedRecommendSourceCursors = HomeFeedSourceCursors()
         committedRecommendFeedKey = null
         committedFollowPagination = null
+        startupCacheRawShownKey = null
         _pendingMemoryRecovery.value = null
         todayWatchHistory.clear()
         expandedCandidateCache = null
@@ -402,6 +418,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        // 兜底：若宿主未提前启动预加载（例如测试/非 MainActivity 入口），这里补一次。
+        HomeStartupFeedPreload.start(application)
+        startupPreloadSnapshot?.let { (key, _) ->
+            startupCacheRawShownKey = key
+            committedRecommendFeedKey = key
+            // 首屏缓存已铺上，后台网络刷新即将开始：顶部细进度条随首页活跃展示。
+            _startupRefreshHintVisible.value = true
+            HomeStartupFeedPreload.markConsumed()
+        } ?: viewModelScope.launch {
+            applyPreloadedStartupRecommendFeed()
+        }
         com.android.purebilibili.core.lifecycle.BackgroundManager.addListener(backgroundCategoryTrimListener)
         viewModelScope.launch {
             SettingsManager.getIncrementalTimelineRefresh(getApplication()).collect { enabled ->
@@ -1093,6 +1120,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             committedRecommendFeedKey = snapshot.recommendationFeedKey
         }
         val content = CategoryContent(videos = videos, pageIndex = snapshot.pageIndex, hasMore = snapshot.hasMore)
+        startupCacheRawShownKey = null
         _uiState.update { current ->
             val updated = if (category == HomeCategory.POPULAR) {
                 current.updateHomePopularContent(subCategory) { content }
@@ -1626,7 +1654,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 current.categoryStates[category] ?: CategoryContent()
             }
-            val needsLoad = force || (target.videos.isEmpty() && target.liveRooms.isEmpty() &&
+            // 冷启动预加载可能已把首屏缓存写进 videos；此时仍必须发起网络刷新，
+            // 否则缓存卡片会一直停留、顶部细进度条和刷新动作都不会出现。
+            val hasUnrefreshedStartupCache =
+                category == HomeCategory.RECOMMEND && startupCacheRawShownKey != null
+            val needsLoad = force || hasUnrefreshedStartupCache ||
+                (target.videos.isEmpty() && target.liveRooms.isEmpty() &&
                 !target.isLoading && target.error == null)
             if (needsLoad) {
                 fetchData(
@@ -2230,7 +2263,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val context = getApplication<Application>()
         PluginManager.awaitPluginReady(BuiltinPluginIds.HOME_FEED_ANONYMIZER, awaitContentRules = false)
         val key = withContext(Dispatchers.IO) { VideoRepository.currentHomeStartupFeedKey() }
-        val cached = HomeStartupFeedStore.read(context, key)
+        // 优先复用冷启动预加载已读出的原始快照，避免重复读盘/解析 JSON。
+        val cached = HomeStartupFeedPreload.peek()?.takeIf { it.first == key }?.second
+            ?: HomeStartupFeedStore.read(context, key)
         if (cached.isEmpty()) return null
 
         JsonPluginManager.initialize(context)
@@ -2258,26 +2293,103 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * 冷启动首屏缓存（stale-while-revalidate）：网络请求在途时先用上次成功落盘的推荐首屏铺满首页，
-     * 网络返回后由正常流程静默替换为最新内容；仅在首屏仍为空且仍在加载时生效，不覆盖已有结果。
+     * 冷启动首屏缓存：预加载完成后立即铺到首页（不等 activateHomeFeed/fetchData 之后的异步链路），
+     * 让开屏退出后的首帧就是缓存卡片。过滤/屏蔽规则随后由 [restoreStartupRecommendFeedCache] 复核。
      */
-    private suspend fun restoreStartupRecommendFeedCache(identity: AccountSessionIdentity) {
-        val (key, visible) = try {
-            readPreparedStartupRecommendFeed(identity) ?: return
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Logger.w("HomeFeed", "restore startup recommend cache failed: ${error.message}")
+    private suspend fun applyPreloadedStartupRecommendFeed() {
+        val preloaded = HomeStartupFeedPreload.await()
+        if (preloaded == null) {
+            HomeStartupFeedPreload.markConsumed()
             return
         }
+        val identity = accountRequests.awaitCurrentIdentity()
+        ensureAccountCurrent(identity)
+        val (key, cached) = preloaded
+        val currentKey = withContext(Dispatchers.IO) { VideoRepository.currentHomeStartupFeedKey() }
+        if (currentKey != key) {
+            HomeStartupFeedPreload.markConsumed()
+            return
+        }
+        applyRawStartupRecommendCache(key, cached)
+        HomeStartupFeedPreload.markConsumed()
+    }
+
+    /** fetchData 进入网络请求前先尝试铺上原始缓存，确保合并策略按“已有缓存列表”增量刷新。 */
+    private suspend fun ensureStartupRecommendCacheApplied(identity: AccountSessionIdentity) {
+        if (startupCacheRawShownKey != null) return
+        val preloaded = withTimeoutOrNull(STARTUP_CACHE_WAIT_TIMEOUT_MS) { HomeStartupFeedPreload.await() }
+            ?: return
+        ensureAccountCurrent(identity)
+        if (startupCacheRawShownKey != null) return
+        val (key, cached) = preloaded
+        val currentKey = withContext(Dispatchers.IO) { VideoRepository.currentHomeStartupFeedKey() }
+        if (currentKey != key) {
+            HomeStartupFeedPreload.markConsumed()
+            return
+        }
+        applyRawStartupRecommendCache(key, cached)
+        HomeStartupFeedPreload.markConsumed()
+    }
+
+    private fun applyRawStartupRecommendCache(key: HomeStartupFeedKey, cached: List<VideoItem>) {
         var applied = false
         updateCategoryState(HomeCategory.RECOMMEND) { oldState ->
             if (oldState.videos.isNotEmpty() || oldState.error != null || !oldState.isLoading) {
                 oldState
             } else {
                 applied = true
-                oldState.copy(videos = visible, hasMore = false, isLoading = true)
+                oldState.copy(videos = cached.toImmutableList(), hasMore = false, isLoading = true)
             }
+        }
+        if (applied) {
+            startupCacheRawShownKey = key
+            committedRecommendFeedKey = key
+            _startupRefreshHintVisible.value = true
+            scheduleMissingAvatarsBackfill(HomeCategory.RECOMMEND)
+            Logger.d("HomeFeed", "Applied preloaded startup recommend feed: ${cached.size} cards")
+        }
+    }
+
+    /**
+     * 冷启动首屏缓存（stale-while-revalidate）：网络请求在途时先用上次成功落盘的推荐首屏铺满首页，
+     * 网络返回后由正常流程静默替换为最新内容；仅在首屏仍为空且仍在加载时生效，不覆盖已有结果。
+     * [refineRawCache] 为 true 时表示当前列表是刚铺上的原始预加载快照，允许用过滤复核后的结果原位更新。
+     */
+    private suspend fun restoreStartupRecommendFeedCache(
+        identity: AccountSessionIdentity,
+        refineRawCache: Boolean = false,
+    ) {
+        val prepared = try {
+            readPreparedStartupRecommendFeed(identity)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Logger.w("HomeFeed", "restore startup recommend cache failed: ${error.message}")
+            null
+        }
+        if (prepared == null) {
+            if (refineRawCache) startupCacheRawShownKey = null
+            return
+        }
+        val (key, visible) = prepared
+        var applied = false
+        updateCategoryState(HomeCategory.RECOMMEND) { oldState ->
+            val canFillEmpty = oldState.videos.isEmpty() && oldState.error == null && oldState.isLoading
+            val canRefineRaw = refineRawCache && startupCacheRawShownKey == key &&
+                oldState.videos.isNotEmpty() && oldState.error == null && oldState.isLoading
+            if (!canFillEmpty && !canRefineRaw) {
+                oldState
+            } else {
+                applied = true
+                oldState.copy(
+                    videos = visible,
+                    hasMore = if (canRefineRaw) oldState.hasMore else false,
+                    isLoading = true,
+                )
+            }
+        }
+        if (refineRawCache && startupCacheRawShownKey == key) {
+            startupCacheRawShownKey = null
         }
         if (applied) {
             committedRecommendFeedKey = key
@@ -2345,6 +2457,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             currentCoroutineContext().ensureActive()
             return result
         }
+
+        if (currentCategory == HomeCategory.RECOMMEND && !isLoadMore && !isManualRefresh) {
+            // 网络请求前先确保首屏缓存已铺上：合并策略据此走增量刷新，保留缓存卡片而不是整屏替换。
+            ensureStartupRecommendCacheApplied(identity)
+        }
         
         val currentCategoryState = if (currentCategory == HomeCategory.POPULAR) {
             _uiState.value.popularCategoryStates[popularSubCategory] ?: CategoryContent()
@@ -2373,16 +2490,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             recommendSourceCursors
         }
-        if (shouldServeStartupRecommendCache(
+        val refineRawStartupCache = startupCacheRawShownKey != null
+        if (currentCategory == HomeCategory.RECOMMEND && !isLoadMore && !isManualRefresh &&
+            (refineRawStartupCache || shouldServeStartupRecommendCache(
                 category = currentCategory,
                 isLoadMore = isLoadMore,
                 isManualRefresh = isManualRefresh,
                 currentVideosEmpty = currentCategoryState.videos.isEmpty(),
-            )
+            ))
         ) {
             // 冷启动首屏缓存与网络请求并行：先用磁盘缓存铺满首页，网络返回后静默替换。
             accountRequests.launch {
-                restoreStartupRecommendFeedCache(identity)
+                restoreStartupRecommendFeedCache(identity, refineRawCache = refineRawStartupCache)
             }
         }
 
@@ -2460,12 +2579,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // Filtering and de-duplication already ran on Dispatchers.Default above.
             val filteredVideos = prepared.filteredVideos
             
-            val useIncrementalRecommendRefresh = !isLoadMore &&
-                currentCategory == HomeCategory.RECOMMEND &&
-                keepRecommendOldContent && currentCategoryState.videos.isNotEmpty()
             val startupKey = response.getOrNull()?.startupFeedKey
-            val reuseRecommendationAvatars = currentCategory == HomeCategory.RECOMMEND &&
-                (currentCategoryState.videos.isEmpty() || committedRecommendFeedKey == startupKey)
 
             // The list may change while CPU work is suspended (dismiss/feedback/account).
             // Rebase on the latest immutable list before committing; never restore a removed card.
@@ -2477,8 +2591,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
             var mergeBase: kotlinx.collections.immutable.ImmutableList<VideoItem>
             var merge: PreparedHomeFeedMerge
+            var useIncrementalRecommendRefresh = false
+            var reuseRecommendationAvatars = false
+            var previousTopBvid: String? = null
             do {
                 mergeBase = latestVideos()
+                // 冷启动首屏缓存可能在本请求在途期间才铺上，按提交时的最新列表判断是否走增量合并，
+                // 避免把缓存列表整屏替换成首批少量新卡片。
+                useIncrementalRecommendRefresh = !isLoadMore &&
+                    currentCategory == HomeCategory.RECOMMEND &&
+                    keepRecommendOldContent && mergeBase.isNotEmpty()
+                reuseRecommendationAvatars = currentCategory == HomeCategory.RECOMMEND &&
+                    (mergeBase.isEmpty() || committedRecommendFeedKey == startupKey)
+                if (previousTopBvid == null && mergeBase.isNotEmpty()) {
+                    previousTopBvid = mergeBase.firstOrNull()?.bvid?.takeIf { it.isNotBlank() }
+                }
                 merge = withContext(Dispatchers.Default) {
                     prepareHomeFeedMerge(
                         currentVideos = mergeBase,
@@ -2526,7 +2653,29 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         },
                     )
                 }
-                if (currentCategory == HomeCategory.POPULAR) {
+                // 冷启动缓存先展示、首载网络返回后的增量合并：与手动刷新一致写入刷新状态，
+                // 后续交给后台补数据把新内容补足到「首页刷新条数」，避免只刷新寥寥几条。
+                val coldStartIncrementalRefresh = currentCategory == HomeCategory.RECOMMEND &&
+                    !isLoadMore && !isManualRefresh && useIncrementalRecommendRefresh
+                var coldStartRefreshKey = 0L
+                if (coldStartIncrementalRefresh) {
+                    coldStartRefreshKey = System.currentTimeMillis()
+                    _uiState.update { current ->
+                        current.updateHomeCategoryContent(HomeCategory.RECOMMEND, updateContent).copy(
+                            refreshKey = coldStartRefreshKey,
+                            refreshNewItemsKey = coldStartRefreshKey,
+                            refreshNewItemsCount = addedCount,
+                            recommendOldContentAnchorBvid = previousTopBvid,
+                            recommendOldContentStartIndex = addedCount,
+                            recommendOldContentRevealKey = if (previousTopBvid != null && addedCount > 0) {
+                                coldStartRefreshKey
+                            } else {
+                                0L
+                            },
+                            undoAvailable = false,
+                        )
+                    }
+                } else if (currentCategory == HomeCategory.POPULAR) {
                     updatePopularCategoryState(popularSubCategory, updateContent)
                 } else {
                     updateCategoryState(currentCategory, updateContent)
@@ -2534,6 +2683,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (useIncrementalRecommendRefresh && isManualRefresh) {
                     refreshNewItemsCount = addedCount
+                }
+                if (coldStartIncrementalRefresh) {
+                    scheduleRecommendRefreshFill(
+                        generation = recommendRefreshFillGeneration,
+                        refreshKey = coldStartRefreshKey,
+                        initialNewCount = addedCount,
+                        previousTopBvid = previousTopBvid,
+                        targetCount = homeRefreshCount,
+                        subCategory = popularSubCategory,
+                        onNewCards = null,
+                    )
                 }
                 if (currentCategory == HomeCategory.RECOMMEND) {
                     committedRecommendRefreshIdx = refreshIdx
@@ -2617,6 +2777,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (currentCategory == HomeCategory.RECOMMEND && !isLoadMore) {
             // 首屏缓存的后台刷新已完成（成功或失败），收起顶部细进度条。
+            startupCacheRawShownKey = null
             _startupRefreshHintVisible.value = false
         }
         return refreshNewItemsCount

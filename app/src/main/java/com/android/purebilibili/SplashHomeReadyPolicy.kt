@@ -20,6 +20,41 @@ internal fun shouldHoldSplashUntilHomeReady(
 ): Boolean = coldStart && agreementAccepted && !explicitNavigationEntry
 
 /**
+ * 冷启动首屏缓存落地的系统开屏保持上限：首屏快照通常几十毫秒内读完，
+ * 超时立即放行，避免缓存读取异常时把开屏（深色下纯黑）拖长。
+ */
+internal const val STARTUP_CACHE_SPLASH_HOLD_TIMEOUT_MS = 350L
+
+/**
+ * 是否为了让首页首帧直接展示缓存而短暂保留系统开屏（仅普通冷启动进入首页、且未开启竖屏流优先时）。
+ */
+internal fun shouldHoldSplashForStartupCache(
+    coldStart: Boolean,
+    agreementAccepted: Boolean,
+    explicitNavigationEntry: Boolean,
+    launchFromHomeEntry: Boolean,
+    portraitFeedPreferred: Boolean,
+): Boolean = coldStart &&
+    agreementAccepted &&
+    !explicitNavigationEntry &&
+    launchFromHomeEntry &&
+    !portraitFeedPreferred
+
+/**
+ * 首屏缓存开屏保持：预加载尚未完成，或已有缓存但 HomeViewModel 尚未消费完时继续保留；
+ * 预加载已结束且没有可用缓存时立即放行，由首页正常骨架/网络流程接管。
+ */
+internal fun shouldKeepSplashForStartupCache(
+    holdForStartupCache: Boolean,
+    startupCacheSettled: Boolean,
+    startupCacheHasResult: Boolean,
+    startupCacheConsumed: Boolean,
+    holdReleased: Boolean,
+): Boolean = holdForStartupCache &&
+    !holdReleased &&
+    (!startupCacheSettled || (startupCacheHasResult && !startupCacheConsumed))
+
+/**
  * 无自定义开屏壁纸时：系统开屏（图标 + 背景）保持到首页就绪，再播放飞出/移除动画。
  * 有自定义开屏壁纸时：系统开屏先按原流程退出露出壁纸层，由壁纸层继续等待首页就绪。
  */

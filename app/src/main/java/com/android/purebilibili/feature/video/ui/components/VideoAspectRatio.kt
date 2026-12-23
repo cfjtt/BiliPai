@@ -165,6 +165,36 @@ internal fun resolveVideoViewportLayout(
 }
 
 /**
+ * Anime4K 的 GLSurfaceView 输出面尺寸。
+ *
+ * GLSurfaceView 会在窗口里挖洞，洞内透明像素会透出窗口下方的内容（进场转场期间即首页）。
+ * FIT 模式让 GL 输出面与视频实际画面等大并居中（与原生 PlayerView 的 FIT 画面重合），
+ * 两侧留白交给窗口内容（不透明底色）绘制，避免 GL 透明黑边比原生视频画面更宽而漏出下层窗口。
+ */
+internal fun resolveAnime4kOutputSurfaceLayout(
+    viewportLayout: VideoViewportLayout,
+    aspectRatio: VideoAspectRatio,
+    videoWidth: Int,
+    videoHeight: Int,
+): VideoViewportLayout {
+    if (aspectRatio != VideoAspectRatio.FIT) return viewportLayout
+    if (videoWidth <= 0 || videoHeight <= 0) return viewportLayout
+    val sourceRatio = videoWidth.toDouble() / videoHeight
+    val containerRatio = viewportLayout.width.toDouble() / viewportLayout.height
+    return if (containerRatio > sourceRatio) {
+        VideoViewportLayout(
+            width = (viewportLayout.height * sourceRatio).roundToInt().coerceIn(1, viewportLayout.width),
+            height = viewportLayout.height,
+        )
+    } else {
+        VideoViewportLayout(
+            width = viewportLayout.width,
+            height = (viewportLayout.width / sourceRatio).roundToInt().coerceIn(1, viewportLayout.height),
+        )
+    }
+}
+
+/**
  * Native-size and source-axis modes also need an explicitly sized, centered viewport.
  */
 internal fun shouldUseFillMaxPlayerViewport(aspectRatio: VideoAspectRatio): Boolean {

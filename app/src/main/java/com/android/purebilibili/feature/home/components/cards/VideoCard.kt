@@ -2010,6 +2010,7 @@ private fun VideoCardCoverSection(
             },
     ) {
         VideoCardCoverImage(
+            coverOwnerKey = "${video.bvid}|${video.id}|${video.cid}",
             requestCoverUrl = sharedTransitionState.requestCoverUrl,
             requestCoverCacheKey = sharedTransitionState.requestCoverCacheKey,
             coverCacheKey = coverCacheKey,
@@ -2625,6 +2626,7 @@ private fun SingleColumnVideoCard(
 
 @Composable
 private fun VideoCardCoverImage(
+    coverOwnerKey: String,
     requestCoverUrl: String,
     requestCoverCacheKey: String,
     coverCacheKey: String,
@@ -2636,6 +2638,11 @@ private fun VideoCardCoverImage(
     coverBackdrop: HomeCoverBackdrop,
 ) {
     val context = LocalContext.current
+    // 记录这张卡上一张成功显示的封面：cover43 到达后 URL/cacheKey 变化时，用旧图做占位，
+    // 避免新图下载期间卡片先变空白、看起来像"封面一直在加载"。
+    var lastLoadedCoverCacheKey by remember(coverOwnerKey) { mutableStateOf<String?>(null) }
+    val placeholderCacheKey = lastLoadedCoverCacheKey?.takeIf { it != requestCoverCacheKey }
+        ?: requestCoverCacheKey
     // crossfade 必须进 remember key：若 clearReturning 后才打开 crossfade，
     // 会新建 ImageRequest 导致 Coil 再跑一次淡入闪烁（快速返回尤其明显）。
     val coverImageRequest = remember(
@@ -2651,7 +2658,7 @@ private fun VideoCardCoverImage(
             .apply {
                 coverRequestSpec?.let { size(it.widthPx, it.heightPx) }
             }
-            .placeholderMemoryCacheKey(requestCoverCacheKey)
+            .placeholderMemoryCacheKey(placeholderCacheKey)
             .crossfade(coverCrossfadeEnabled)
             .memoryCacheKey(requestCoverCacheKey)
             .diskCacheKey(requestCoverCacheKey)
@@ -2682,6 +2689,7 @@ private fun VideoCardCoverImage(
             ?: LocalPageImageLoadingAllowed.current,
         onSuccess = {
             loadedCoverCacheKey = requestCoverCacheKey
+            lastLoadedCoverCacheKey = requestCoverCacheKey
         },
         modifier = Modifier.fillMaxSize(),
         contentScale = coverContentScale,

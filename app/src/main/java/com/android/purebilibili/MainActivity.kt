@@ -161,6 +161,7 @@ import com.android.purebilibili.data.repository.VideoRepository
 import com.android.purebilibili.feature.agreement.UserAgreementStore
 import com.android.purebilibili.feature.cast.LocalProxyServer
 import com.android.purebilibili.feature.home.HomeActivityFeedCheckpoint
+import com.android.purebilibili.feature.home.HomeStartupFeedPreload
 import com.android.purebilibili.feature.home.HomeActivityFeedSnapshot
 import com.android.purebilibili.feature.settings.completeAppUpdateDownload
 import com.android.purebilibili.feature.settings.downloadAppUpdateApk
@@ -853,6 +854,7 @@ class MainActivity : AppCompatActivity() {
     private var holdSplashUntilHomeReadyAtCreate = false
     private var holdSystemSplashForHomeAtCreate = false
     private var holdCustomSplashForHomeAtCreate = false
+    private var holdSplashForStartupCacheAtCreate = false
     private var splashHoldReleased by mutableStateOf(false)
     // 冷启动开屏退场时，首页内容是否做淡入 + 轻微放大入场（仅正常冷启动且动效开启时启用）。
     private var splashRevealAppContentAtCreate = false
@@ -884,6 +886,14 @@ class MainActivity : AppCompatActivity() {
             decor.invalidate()
         }
     }
+
+    private fun isSplashHeldForStartupCache(): Boolean = shouldKeepSplashForStartupCache(
+        holdForStartupCache = holdSplashForStartupCacheAtCreate,
+        startupCacheSettled = HomeStartupFeedPreload.isSettled(),
+        startupCacheHasResult = HomeStartupFeedPreload.hasResult(),
+        startupCacheConsumed = HomeStartupFeedPreload.isConsumed(),
+        holdReleased = splashHoldReleased,
+    )
     private var systemInDarkThemeSnapshot by mutableStateOf(false)
     private var runtimeJankStats: JankStats? = null
     private val runtimeVisualGuardSession = Any()
@@ -1014,6 +1024,10 @@ class MainActivity : AppCompatActivity() {
         //  安装 SplashScreen
         val splashScreen = installSplashScreen()
         val runColdStartSplash = shouldRunColdStartSplash(savedInstanceStatePresent = savedInstanceState != null)
+        if (runColdStartSplash) {
+            // 与冷启动其它初始化并行读取首屏缓存，尽量让开屏退场后的首帧就是缓存卡片。
+            HomeStartupFeedPreload.start(applicationContext)
+        }
         val splashIconVisible = SettingsManager.isSplashIconAnimationEnabledSync(this)
         val userAgreementAcked = UserAgreementStore.isAccepted(this)
         val splashFlyoutEnabled = BRAND_SPLASH_ENABLED && runColdStartSplash && shouldEnableSplashFlyoutAnimation(
@@ -1050,6 +1064,13 @@ class MainActivity : AppCompatActivity() {
         val customSplashWallpaperActive = runColdStartSplash && hasCustomSplashWallpaperForLaunch()
         brandSplashActiveAtCreate = splashRevealAppContentAtCreate && !customSplashWallpaperActive
         holdSplashUntilHomeReadyAtCreate = holdSplashUntilHomeReady
+        holdSplashForStartupCacheAtCreate = shouldHoldSplashForStartupCache(
+            coldStart = runColdStartSplash,
+            agreementAccepted = userAgreementAcked,
+            explicitNavigationEntry = explicitStartupNavigation,
+            launchFromHomeEntry = launchIntent?.action == Intent.ACTION_MAIN,
+            portraitFeedPreferred = SettingsManager.getCachedLaunchToPortraitFeedOnStartup(this) == true,
+        )
         // 全屏开屏（音浪跳字）接管时，系统开屏只是一块同底色纯黑（已配置透明无图标），
         // 不再保持系统开屏等待首页，让 Compose 层立刻绘制并播放动画，避免用户先看到一段空白系统开屏。
         holdSystemSplashForHomeAtCreate = shouldHoldSystemSplashForHome(
@@ -1124,7 +1145,7 @@ class MainActivity : AppCompatActivity() {
                 holdUntilHomeReady = holdSystemSplashForHomeAtCreate,
                 homeContentReady = homeContentReady,
                 holdReleased = splashHoldReleased,
-            )
+            ) || isSplashHeldForStartupCache()
         }
         if (holdSplashUntilHomeReadyAtCreate) {
             lifecycleScope.launch {
@@ -1134,6 +1155,22 @@ class MainActivity : AppCompatActivity() {
                     splashHoldReleased = true
                     requestSplashRecheck()
                 }
+            }
+        }
+        if (holdSplashForStartupCacheAtCreate) {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(STARTUP_CACHE_SPLASH_HOLD_TIMEOUT_MS)
+                if (isSplashHeldForStartupCache()) {
+                    Logger.w(TAG, "⏱️ Startup cache splash hold timed out; releasing splash")
+                    splashHoldReleased = true
+                    requestSplashRecheck()
+                }
+            }
+            lifecycleScope.launch {
+                HomeStartupFeedPreload.awaitSettled()
+                requestSplashRecheck()
+                HomeStartupFeedPreload.awaitConsumed()
+                requestSplashRecheck()
             }
         }
         splashScreen.setOnExitAnimationListener { provider ->
@@ -2860,7 +2897,9 @@ class MainActivity : AppCompatActivity() {
         }
         StartupRecovery.onMainStopped(this)
         // 开屏保持期间退到后台（回到桌面/切走/被其他界面覆盖）时立即放行，避免返回时仍停留在开屏。
-        if (holdSplashUntilHomeReadyAtCreate && !homeContentReady && !splashHoldReleased) {
+        if ((holdSplashUntilHomeReadyAtCreate && !homeContentReady && !splashHoldReleased) ||
+            isSplashHeldForStartupCache()
+        ) {
             Logger.d(TAG, "Splash hold released onStop before home content ready")
             splashHoldReleased = true
             requestSplashRecheck()

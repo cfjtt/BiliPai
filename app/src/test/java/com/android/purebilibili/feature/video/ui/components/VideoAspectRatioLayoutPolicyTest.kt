@@ -172,6 +172,35 @@ class VideoAspectRatioLayoutPolicyTest {
     }
 
     @Test
+    fun `anime4k output surface matches fitted video rect instead of full container`() {
+        val container = VideoViewportLayout(1272, 1820)
+        // 竖屏 9:16 视频在竖屏内联容器里左右留白：GL 输出面只覆盖视频画面本身。
+        assertEquals(
+            VideoViewportLayout(1024, 1820),
+            resolveAnime4kOutputSurfaceLayout(container, VideoAspectRatio.FIT, 1080, 1920),
+        )
+        // 横屏 16:9 视频：上下留白。
+        assertEquals(
+            VideoViewportLayout(1272, 716),
+            resolveAnime4kOutputSurfaceLayout(container, VideoAspectRatio.FIT, 1920, 1080),
+        )
+        // 非 FIT 模式、未知视频尺寸时保持原视口。
+        assertEquals(
+            container,
+            resolveAnime4kOutputSurfaceLayout(container, VideoAspectRatio.FILL, 1080, 1920),
+        )
+        assertEquals(
+            container,
+            resolveAnime4kOutputSurfaceLayout(container, VideoAspectRatio.FIT, 0, 0),
+        )
+        val frame = VideoViewportLayout(1920, 1080)
+        assertEquals(
+            frame,
+            resolveAnime4kOutputSurfaceLayout(frame, VideoAspectRatio.RATIO_16_9, 1080, 1920),
+        )
+    }
+
+    @Test
     fun `video ratio modes map to matching Anime4K display modes`() {
         assertEquals(Anime4KDisplayScaleMode.FIT, VideoAspectRatio.FIT.toAnime4KDisplayScaleMode())
         assertEquals(Anime4KDisplayScaleMode.CROP, VideoAspectRatio.FILL.toAnime4KDisplayScaleMode())

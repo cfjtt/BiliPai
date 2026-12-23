@@ -829,26 +829,23 @@ class PortraitDetailPresentationPolicyTest {
     }
 
     @Test
-    fun portraitEntryCoverPlaceholder_isSuppressedOnEntry() {
-        assertFalse(
+    fun portraitEntryCoverPlaceholder_coversEntryUntilPagerVisible() {
+        assertTrue(
             shouldShowPortraitEntryCoverPlaceholder(
                 showPortraitFullscreen = true,
-                hasPlayableSuccess = false,
-                entryCoverUrl = "https://example.com/cover.jpg",
+                pagerVisible = false,
             )
         )
         assertFalse(
             shouldShowPortraitEntryCoverPlaceholder(
                 showPortraitFullscreen = true,
-                hasPlayableSuccess = true,
-                entryCoverUrl = "https://example.com/cover.jpg",
+                pagerVisible = true,
             )
         )
         assertFalse(
             shouldShowPortraitEntryCoverPlaceholder(
-                showPortraitFullscreen = true,
-                hasPlayableSuccess = false,
-                entryCoverUrl = "",
+                showPortraitFullscreen = false,
+                pagerVisible = false,
             )
         )
     }

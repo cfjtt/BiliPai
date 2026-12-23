@@ -185,4 +185,108 @@ class SplashHomeReadyPolicyTest {
         assertTrue(splashHomeSettleStableMs() in 100L..500L)
         assertTrue(splashHomeSettleTimeoutMs() in 300L..1_200L)
     }
+
+    @Test
+    fun startupCacheHoldOnlyAppliesToPlainColdStartHomeEntry() {
+        assertTrue(
+            shouldHoldSplashForStartupCache(
+                coldStart = true,
+                agreementAccepted = true,
+                explicitNavigationEntry = false,
+                launchFromHomeEntry = true,
+                portraitFeedPreferred = false,
+            )
+        )
+        assertFalse(
+            shouldHoldSplashForStartupCache(
+                coldStart = true,
+                agreementAccepted = true,
+                explicitNavigationEntry = false,
+                launchFromHomeEntry = true,
+                portraitFeedPreferred = true,
+            )
+        )
+        assertFalse(
+            shouldHoldSplashForStartupCache(
+                coldStart = true,
+                agreementAccepted = true,
+                explicitNavigationEntry = true,
+                launchFromHomeEntry = true,
+                portraitFeedPreferred = false,
+            )
+        )
+        assertFalse(
+            shouldHoldSplashForStartupCache(
+                coldStart = false,
+                agreementAccepted = true,
+                explicitNavigationEntry = false,
+                launchFromHomeEntry = true,
+                portraitFeedPreferred = false,
+            )
+        )
+    }
+
+    @Test
+    fun startupCacheSplashReleasesWhenSettledWithoutResultOrConsumed() {
+        // 预加载未完成：继续保留开屏，避免先露出骨架屏。
+        assertTrue(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = true,
+                startupCacheSettled = false,
+                startupCacheHasResult = false,
+                startupCacheConsumed = false,
+                holdReleased = false,
+            )
+        )
+        // 已结束且没有可用缓存：立即放行，交给首页正常加载流程。
+        assertFalse(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = true,
+                startupCacheSettled = true,
+                startupCacheHasResult = false,
+                startupCacheConsumed = false,
+                holdReleased = false,
+            )
+        )
+        // 有缓存但 HomeViewModel 还没铺到首帧：继续保留。
+        assertTrue(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = true,
+                startupCacheSettled = true,
+                startupCacheHasResult = true,
+                startupCacheConsumed = false,
+                holdReleased = false,
+            )
+        )
+        // 缓存已铺上或超时/退后台放行：退出开屏。
+        assertFalse(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = true,
+                startupCacheSettled = true,
+                startupCacheHasResult = true,
+                startupCacheConsumed = true,
+                holdReleased = false,
+            )
+        )
+        assertFalse(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = true,
+                startupCacheSettled = false,
+                startupCacheHasResult = false,
+                startupCacheConsumed = false,
+                holdReleased = true,
+            )
+        )
+        // 未启用该保持逻辑时不影响原有行为。
+        assertFalse(
+            shouldKeepSplashForStartupCache(
+                holdForStartupCache = false,
+                startupCacheSettled = false,
+                startupCacheHasResult = false,
+                startupCacheConsumed = false,
+                holdReleased = false,
+            )
+        )
+        assertTrue(STARTUP_CACHE_SPLASH_HOLD_TIMEOUT_MS in 200L..600L)
+    }
 }

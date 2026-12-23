@@ -61,14 +61,14 @@ internal fun resolveNextContinuationPrewarmDelayMs(
 
 internal fun shouldPrewarmNextContinuation(
     prefetchVideoEnabled: Boolean,
-    isOnWifiWithoutCellular: Boolean,
+    hasActiveNetwork: Boolean,
     isDataSaverActive: Boolean,
     isAudioOnlyMode: Boolean,
     isPortraitPlaybackSessionActive: Boolean,
     suggestion: NextWatchSuggestion?,
     isSlowNetwork: Boolean = false,
 ): Boolean {
-    if (!prefetchVideoEnabled || !isOnWifiWithoutCellular || isDataSaverActive || isSlowNetwork) return false
+    if (!prefetchVideoEnabled || !hasActiveNetwork || isDataSaverActive || isSlowNetwork) return false
     if (isAudioOnlyMode || isPortraitPlaybackSessionActive) return false
     val target = suggestion ?: return false
     return isExplicitContinuationSuggestion(target)
@@ -105,7 +105,7 @@ internal suspend fun prewarmNextContinuationPlayback(
     val saverState = DataSaverState.get(appContext)
     if (!shouldPrewarmNextContinuation(
             prefetchVideoEnabled = prefetchEnabled,
-            isOnWifiWithoutCellular = saverState.isOnWifiWithoutCellular,
+            hasActiveNetwork = saverState.hasInternetAccess,
             isDataSaverActive = saverState.active.value,
             isAudioOnlyMode = false,
             isPortraitPlaybackSessionActive = false,

@@ -6,6 +6,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.android.purebilibili.core.network.NetworkModule
+import com.android.purebilibili.core.store.DataSaverState
+import com.android.purebilibili.core.util.NetworkQualityGuard
 import com.android.purebilibili.core.player.PlaybackMediaCache
 import com.android.purebilibili.core.player.buildPlaybackCacheKey
 import com.android.purebilibili.core.util.MediaUtils
@@ -398,13 +400,13 @@ internal fun resolvePortraitEarlyPlaybackPage(
 
 internal fun resolvePortraitPlayUrlPreloadCount(
     prefetchVideoEnabled: Boolean,
-    isWifi: Boolean,
+    hasActiveNetwork: Boolean,
     availableTargets: Int
 ): Int {
     if (availableTargets <= 0) return 0
     val maxCount = when {
-        isWifi && prefetchVideoEnabled -> 3
-        isWifi -> 2
+        hasActiveNetwork && prefetchVideoEnabled -> 3
+        hasActiveNetwork -> 2
         prefetchVideoEnabled -> 1
         else -> 0
     }
@@ -462,8 +464,9 @@ internal suspend fun prefetchPortraitPlaybackHead(
     context: Context,
     streamUrls: PortraitPlaybackStreamUrls
 ) {
-    // 头部预取是纯加速项：蜂窝网络下跳过，滑动多页累积的流量不小。
-    if (!com.android.purebilibili.core.util.NetworkUtils.isWifi(context)) return
+    // 头部预取是纯加速项：省流量或弱网下跳过，避免额外流量与缓存浪费。
+    val saverState = DataSaverState.get(context.applicationContext)
+    if (!saverState.hasInternetAccess || saverState.active.value || NetworkQualityGuard.isSlowNetwork()) return
     coroutineScope {
         val headers = buildPortraitPlaybackHttpHeaders()
         buildList {

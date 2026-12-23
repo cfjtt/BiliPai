@@ -72,6 +72,24 @@ class HistoryRefreshContractTest {
         )
     }
 
+    @Test
+    fun bottomHistoryTab_singleClickSwitchKeepsSessionUntilDoubleTapRefresh() {
+        val source = sourceText("src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
+
+        assertTrue(
+            source.contains("val historyBrowsingSessionKey = HistoryBottomTabBrowsingSessionKey"),
+            "底栏单击切回历史页必须复用同一会话，不能自动重新排序"
+        )
+        assertTrue(
+            source.contains("historyViewModel.refreshHistory(userInitiated = true)"),
+            "历史页双击底栏必须触发刷新排序"
+        )
+        assertTrue(
+            source.contains("onHistoryDoubleTap"),
+            "底栏/侧栏历史入口必须支持双击刷新"
+        )
+    }
+
     private fun sourceText(path: String): String {
         val sourceFile = listOf(
             File(path),

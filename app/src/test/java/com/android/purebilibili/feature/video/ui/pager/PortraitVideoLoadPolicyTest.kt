@@ -427,12 +427,12 @@ class PortraitVideoLoadPolicyTest {
     }
 
     @Test
-    fun playUrlPreloadCount_keepsTwoPagesWarmOnWifiByDefault() {
+    fun playUrlPreloadCount_keepsTwoPagesWarmOnActiveNetworkByDefault() {
         assertEquals(
             2,
             resolvePortraitPlayUrlPreloadCount(
                 prefetchVideoEnabled = false,
-                isWifi = true,
+                hasActiveNetwork = true,
                 availableTargets = 3
             )
         )
@@ -444,19 +444,19 @@ class PortraitVideoLoadPolicyTest {
             3,
             resolvePortraitPlayUrlPreloadCount(
                 prefetchVideoEnabled = true,
-                isWifi = true,
+                hasActiveNetwork = true,
                 availableTargets = 5
             )
         )
     }
 
     @Test
-    fun playUrlPreloadCount_warmsOneCellularPageOnlyWhenExplicitlyEnabled() {
+    fun playUrlPreloadCount_warmsOnePageWithoutNetworkOnlyWhenExplicitlyEnabled() {
         assertEquals(
             1,
             resolvePortraitPlayUrlPreloadCount(
                 prefetchVideoEnabled = true,
-                isWifi = false,
+                hasActiveNetwork = false,
                 availableTargets = 3
             )
         )
@@ -464,7 +464,7 @@ class PortraitVideoLoadPolicyTest {
             0,
             resolvePortraitPlayUrlPreloadCount(
                 prefetchVideoEnabled = false,
-                isWifi = false,
+                hasActiveNetwork = false,
                 availableTargets = 3
             )
         )
@@ -472,7 +472,7 @@ class PortraitVideoLoadPolicyTest {
             0,
             resolvePortraitPlayUrlPreloadCount(
                 prefetchVideoEnabled = true,
-                isWifi = true,
+                hasActiveNetwork = true,
                 availableTargets = 0
             )
         )

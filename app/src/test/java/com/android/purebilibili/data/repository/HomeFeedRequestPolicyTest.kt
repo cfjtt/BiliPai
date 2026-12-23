@@ -663,6 +663,25 @@ class HomeFeedRequestPolicyTest {
     }
 
     @Test
+    fun official43FeedCoversReuseColumnTwoCoverAsPic43() {
+        val videos = listOf(
+            VideoItem(bvid = "BV1a", pic = "https://i0.hdslb.com/4x3.jpg"),
+            VideoItem(bvid = "BV1b", pic = "https://i0.hdslb.com/existing.jpg", pic43 = "https://i0.hdslb.com/official43.jpg"),
+            VideoItem(bvid = "BV1c", pic = ""),
+        )
+
+        // column=2（4:3 档）：cover 本身即服务端 4:3 素材，直接作为 pic43，不再查 /x/v2/view。
+        val official43 = videos.applyOfficial43FeedCovers(wideMobileCovers = false)
+        assertEquals("https://i0.hdslb.com/4x3.jpg", official43[0].pic43)
+        assertEquals("https://i0.hdslb.com/official43.jpg", official43[1].pic43)
+        assertEquals("", official43[2].pic43)
+
+        // column=1（16:9/16:10 档）：保持原样，不伪造 pic43。
+        val wide = videos.applyOfficial43FeedCovers(wideMobileCovers = true)
+        assertEquals(videos, wide)
+    }
+
+    @Test
     fun orderedMergeHonorsUserOrderAndProducesMultiSourceFallbackNotice() {
         val merged = mergeOrderedHomeFeedResults(
             listOf(

@@ -347,6 +347,9 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         }
 
         AppScope.ioScope.launch { NetworkModule.prewarmNetworkSettings(this@PureApplication) }
+        AppScope.ioScope.launch {
+            com.android.purebilibili.data.repository.FourByThreeCoverCache.preload(this@PureApplication)
+        }
         // 尽早在 IO 线程触发冷启及高频首帧必读 SP 文件的异步加载，让后续主线程读取命中内存缓存。
         AppScope.ioScope.launch {
             SettingsManager.prewarmSyncCachePrefs(this@PureApplication)

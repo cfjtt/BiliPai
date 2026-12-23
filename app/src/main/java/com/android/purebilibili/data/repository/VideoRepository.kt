@@ -238,6 +238,16 @@ data class SubtitleCueCacheStats(
 // UP 主卡片模型下沉 core-data（VideoCatalogRepository 迁移），原包名通过 typealias 保留。
 typealias CreatorCardStats = com.android.purebilibili.data.model.response.CreatorCardStats
 
+/** Web/桌面推荐流 4:3 档单次最多预取几张 cover43，其余交给卡片按需触发。 */
+private const val WEB_FEED_COVER43_PREFETCH_LIMIT = 6
+
+/** cover43 查询结果：区分「确认没有该字段」与「请求失败」，失败不写长负缓存，下次仍可重试。 */
+sealed interface ArchiveCover43Lookup {
+    data class Available(val url: String) : ArchiveCover43Lookup
+    data object Missing : ArchiveCover43Lookup
+    data object Failed : ArchiveCover43Lookup
+}
+
 object VideoRepository {
     private data class InitialPlayUrlKey(
         val accountScope: String,
@@ -985,7 +995,9 @@ object VideoRepository {
                 .filter { it.bvid.isNotEmpty() }
 
             com.android.purebilibili.core.util.Logger.d("VideoRepo", " ${sourceLabel}推荐: total=${list.size}")
-            if (!wideMobileCovers) list.forEach(FourByThreeCoverCache::prefetch)
+            // Web/桌面推荐流只带 16:9 cover，4:3 档需要按 aid 补 cover43；只预取首屏前几张，
+            // 其余交给卡片按需/预取窗口触发，避免一次刷新同时压上几十个 /x/v2/view 请求。
+            if (!wideMobileCovers) list.take(WEB_FEED_COVER43_PREFETCH_LIMIT).forEach(FourByThreeCoverCache::prefetch)
             return Result.success(list)
         } catch (e: CancellationException) {
             throw e
@@ -1123,7 +1135,8 @@ object VideoRepository {
             Result.success(response.data?.items.orEmpty()
                 .filter { it.isSupportedRecommendation }
                 .map { it.toVideoItem() }
-                .filter { it.bvid.isNotEmpty() })
+                .filter { it.bvid.isNotEmpty() }
+                .applyOfficial43FeedCovers(wideMobileCovers))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1155,8 +1168,7 @@ object VideoRepository {
             .filter { it.isSupportedRecommendation }
             .map { it.toVideoItem() }
             .filter { it.bvid.isNotEmpty() }
-        if (mobileCoverColumn == 2) list.forEach(FourByThreeCoverCache::prefetch)
-        Result.success(list)
+        Result.success(list.applyOfficial43FeedCovers(wideMobileCovers = mobileCoverColumn == 1))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -1203,10 +1215,9 @@ object VideoRepository {
                 "VideoRepo",
                 " App 推荐: total=${list.size}, column=${feedConfig?.column}, coverRatio=${feedConfig?.smallCoverWhRatio}"
             )
-            // 4:3 档列表一到就后台预拉 cover43（不等卡片/预取窗口），卡片可见时直接命中。
-            if (!wideMobileCovers) list.forEach(FourByThreeCoverCache::prefetch)
-
-            return Result.success(list)
+            // column=2 时服务端下发的 cover 本身就是 4:3 素材（config.small_cover_wh_ratio≈1.33，
+            // 与 /x/v2/view 的 cover43 同 hash），直接当 pic43 用，不再逐条请求详情接口。
+            return Result.success(list.applyOfficial43FeedCovers(wideMobileCovers))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1216,10 +1227,10 @@ object VideoRepository {
     }
 
     /** 4:3 档按 aid/bvid 取官方 cover43（4:3 封面素材）；目前只有 App 详情接口带这个字段。 */
-    suspend fun fetchArchiveCover43(aid: Long, bvid: String = ""): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchArchiveCover43(aid: Long, bvid: String = ""): ArchiveCover43Lookup = withContext(Dispatchers.IO) {
         val queryAid = aid.takeIf { it > 0L }
         val queryBvid = bvid.takeIf { it.isNotBlank() && queryAid == null }
-        if (queryAid == null && queryBvid == null) return@withContext null
+        if (queryAid == null && queryBvid == null) return@withContext ArchiveCover43Lookup.Missing
         try {
             val params = buildMap {
                 if (queryAid != null) put("aid", queryAid.toString()) else put("bvid", queryBvid.orEmpty())
@@ -1235,11 +1246,15 @@ object VideoRepository {
             com.android.purebilibili.core.util.Logger.d(
                 "VideoRepo", " cover43: aid=${aid}, ok=${cover43 != null}, code=${resp.code}"
             )
-            cover43
+            when {
+                resp.code == 0 && cover43 != null -> ArchiveCover43Lookup.Available(cover43)
+                resp.code == 0 || resp.code == -404 -> ArchiveCover43Lookup.Missing
+                else -> ArchiveCover43Lookup.Failed
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null
+            ArchiveCover43Lookup.Failed
         }
     }
     

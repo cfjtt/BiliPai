@@ -113,7 +113,7 @@ class NextContinuationPreheaterTest {
     }
 
     @Test
-    fun `shouldPrewarmNextContinuation enforces wifi, data saver, user toggle, and foreground mode`() {
+    fun `shouldPrewarmNextContinuation enforces active network, data saver, user toggle, and foreground mode`() {
         val nextPart = NextWatchSuggestion(
             sourceBvid = "BV1source",
             sourceCid = 100L,
@@ -128,7 +128,7 @@ class NextContinuationPreheaterTest {
         assertTrue(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = false,
@@ -138,7 +138,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = false,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = false,
@@ -148,7 +148,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = false,
+                hasActiveNetwork = false,
                 isDataSaverActive = false,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = false,
@@ -158,7 +158,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = true,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = false,
@@ -168,7 +168,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isAudioOnlyMode = true,
                 isPortraitPlaybackSessionActive = false,
@@ -178,7 +178,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = true,
@@ -188,7 +188,7 @@ class NextContinuationPreheaterTest {
         assertFalse(
             shouldPrewarmNextContinuation(
                 prefetchVideoEnabled = true,
-                isOnWifiWithoutCellular = true,
+                hasActiveNetwork = true,
                 isDataSaverActive = false,
                 isAudioOnlyMode = false,
                 isPortraitPlaybackSessionActive = false,

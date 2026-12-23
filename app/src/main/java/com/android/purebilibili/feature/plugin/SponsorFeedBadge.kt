@@ -210,7 +210,7 @@ internal fun rememberSponsorFeedBadgeGate(): State<SponsorFeedBadgeStore.ActiveG
  */
 @Composable
 internal fun rememberSponsorFeedBadgeLabel(bvid: String): String? {
-    val resolvedBvid = resolveSponsorFeedBadgeBvid(bvid) ?: return null
+    val resolvedBvid = remember(bvid) { resolveSponsorFeedBadgeBvid(bvid) } ?: return null
     val gateState = LocalSponsorFeedBadgeGate.current ?: rememberSponsorFeedBadgeGate()
     val gate = gateState.value ?: return null
     val context = LocalContext.current

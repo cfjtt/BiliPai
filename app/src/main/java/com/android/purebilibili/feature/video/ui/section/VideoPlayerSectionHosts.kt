@@ -82,6 +82,7 @@ import com.android.purebilibili.feature.video.ui.components.SleepTimerGoodnightO
 import com.android.purebilibili.feature.video.ui.components.SponsorContributionOverlay
 import com.android.purebilibili.feature.video.ui.components.SponsorSkipButton
 import com.android.purebilibili.feature.video.ui.components.VideoAspectRatio
+import com.android.purebilibili.feature.video.ui.components.resolveAnime4kOutputSurfaceLayout
 import com.android.purebilibili.feature.video.ui.components.resolvePlayerViewportAspectRatio
 import com.android.purebilibili.feature.video.ui.components.resolveVideoViewportLayout
 import com.android.purebilibili.feature.video.ui.gesture.PlayerGestureInputSurface
@@ -484,8 +485,11 @@ internal fun VideoPlayerAnime4kSurfaceHost(
     onReleaseSurfaceView: (Anime4KGLSurfaceView) -> Unit,
 ) {
     val density = LocalDensity.current
+    val cornerRadiusPx = with(density) {
+        com.android.purebilibili.core.ui.AppShapes.mediaCardCornerDp().toPx()
+    }
     val lastAnime4kDisplayState = remember(playerState.player) {
-        arrayOfNulls<Any>(6)
+        arrayOfNulls<Any>(7)
     }
     AndroidView(
         factory = { ctx ->
@@ -509,17 +513,23 @@ internal fun VideoPlayerAnime4kSurfaceHost(
                 updateInputSize(videoSizeState.first, videoSizeState.second)
                 updateFlip(effectiveFlippedHorizontal, effectiveFlippedVertical)
                 updateDisplayScaleMode(displayScaleMode)
+                applyRoundedVideoOutline(this, true, cornerRadiusPx)
                 lastAnime4kDisplayState[0] = anime4kConfig
                 lastAnime4kDisplayState[1] = videoSizeState.first
                 lastAnime4kDisplayState[2] = videoSizeState.second
                 lastAnime4kDisplayState[3] = effectiveFlippedHorizontal
                 lastAnime4kDisplayState[4] = effectiveFlippedVertical
                 lastAnime4kDisplayState[5] = displayScaleMode
+                lastAnime4kDisplayState[6] = cornerRadiusPx
                 visibility = View.VISIBLE
             }
         },
         update = { surfaceView ->
             onSurfaceViewRefChange(surfaceView)
+            if (lastAnime4kDisplayState[6] != cornerRadiusPx) {
+                applyRoundedVideoOutline(surfaceView, true, cornerRadiusPx)
+                lastAnime4kDisplayState[6] = cornerRadiusPx
+            }
             if (lastAnime4kDisplayState[0] != anime4kConfig) {
                 surfaceView.updateConfig(anime4kConfig)
                 lastAnime4kDisplayState[0] = anime4kConfig
@@ -592,6 +602,7 @@ internal fun VideoPlayerDanmakuLayerHost(
     playerContentModifier: Modifier,
     pageBackdropCapture: PlayerPageBackdropCapture?,
     shouldShowDanmakuLayer: Boolean,
+    surfaceOverlayVisible: Boolean,
     danmakuRenderWorkActive: Boolean,
     pauseDanmakuForTransition: Boolean,
     hdrPresentation: State<VideoHdrPresentationState>,
@@ -673,7 +684,7 @@ internal fun VideoPlayerDanmakuLayerHost(
         contentAlignment = Alignment.Center,
     ) {
         val density = LocalDensity.current
-        val viewportLayout = remember(maxWidth, maxHeight, viewportAspectRatio, videoSizeState) {
+        val containerViewportLayout = remember(maxWidth, maxHeight, viewportAspectRatio, videoSizeState) {
             with(density) {
                 resolveVideoViewportLayout(
                     containerWidth = maxWidth.roundToPx(),
@@ -684,6 +695,31 @@ internal fun VideoPlayerDanmakuLayerHost(
                 )
             }
         }
+        // 独立弹幕 SurfaceView 会在窗口里挖洞：透明画布覆盖的区域不会绘制窗口底色，
+        // 而是直接透出窗口下方内容（进场转场期间即首页）。非全屏 FIT 时把弹幕视口收窄到
+        // 与原生 FIT 视频画面等大并居中，洞只落在不透明的视频 Surface 上，两侧留白由
+        // 不透明窗口底色绘制，避免转场期间两侧黑边漏出下层页面。
+        val viewportLayout = remember(
+            containerViewportLayout,
+            viewportAspectRatio,
+            videoSizeState,
+            isFullscreen,
+            useIndependentSurface,
+        ) {
+            if (!isFullscreen && useIndependentSurface) {
+                resolveAnime4kOutputSurfaceLayout(
+                    viewportLayout = containerViewportLayout,
+                    aspectRatio = viewportAspectRatio,
+                    videoWidth = videoSizeState.first,
+                    videoHeight = videoSizeState.second,
+                )
+            } else {
+                containerViewportLayout
+            }
+        }
+        val independentSurfaceReady = !useIndependentSurface ||
+            (videoSizeState.first > 0 && videoSizeState.second > 0)
+        val danmakuSurfaceVisible = surfaceOverlayVisible && independentSurfaceReady
         val danmakuContainerHeightPx = with(density) { maxHeight.roundToPx() }
         val hotDanmakuBarMinHeight = hotDanmakuBarMinHeightPx()
         val danmakuSurfaceModifier = with(density) {
@@ -722,7 +758,7 @@ internal fun VideoPlayerDanmakuLayerHost(
                 preserveFrameOnPause = shouldShowDanmakuLayer,
                 brightnessFactor = danmakuBrightnessFactor,
                 useIndependentSurface = useIndependentSurface,
-                surfaceVisible = shouldShowDanmakuLayer,
+                surfaceVisible = danmakuSurfaceVisible,
                 targetFrameRateHz = targetFrameRateHz,
                 modifier = Modifier.fillMaxSize(),
             )

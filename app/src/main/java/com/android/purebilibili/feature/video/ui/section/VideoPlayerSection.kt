@@ -4703,6 +4703,7 @@ private fun VideoPlayerDanmakuOverlay(
             playerContentModifier = playerContentModifier,
             pageBackdropCapture = pageBackdropCapture,
             shouldShowDanmakuLayer = shouldShowDanmakuLayer,
+            surfaceOverlayVisible = shouldShowDanmakuLayer && effectiveSharedSurfaceVisible,
             danmakuRenderWorkActive = danmakuRenderWorkActive,
             pauseDanmakuForTransition = pauseDanmakuForTransition,
             hdrPresentation = hdrPresentation,
@@ -7736,7 +7737,7 @@ private fun rememberVideoPlayerHapticsAndDrawerState(
 }
 
 /** 给播放器 View / SurfaceView 设置圆角轮廓，使 SurfaceView 输出也能被圆角裁切。 */
-private fun applyRoundedVideoOutline(
+internal fun applyRoundedVideoOutline(
     view: View,
     enabled: Boolean,
     radiusPx: Float,

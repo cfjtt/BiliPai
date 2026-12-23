@@ -83,10 +83,22 @@ internal fun VideoDetailPortraitOverlayAdapter(
         uiState is VideoPlaybackUiState.Loading -> cachedSuccess
         else -> null
     }
+    val portraitOnlyVerticalRecommendations by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager
+            .getPortraitOnlyVerticalRecommendations(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember(context) {
+            com.android.purebilibili.core.store.SettingsManager
+                .peekPortraitOnlyVerticalRecommendations()
+        }
+    )
+    val pagerVisible = entryTransitionFinished &&
+        showPortraitFullscreen &&
+        success != null &&
+        portraitOnlyVerticalRecommendations != null
     val showEntryCoverPlaceholder = shouldShowPortraitEntryCoverPlaceholder(
         showPortraitFullscreen = showPortraitFullscreen,
-        hasPlayableSuccess = success != null,
-        entryCoverUrl = entryCoverUrl,
+        pagerVisible = pagerVisible,
     )
     LaunchedEffect(isPortraitFullscreen, showPortraitFullscreen, success, isLandscape) {
         com.android.purebilibili.core.util.Logger.d(
@@ -96,18 +108,21 @@ internal fun VideoDetailPortraitOverlayAdapter(
         )
     }
     if (showEntryCoverPlaceholder) {
+        // 竖屏进入/加载期间铺满不透明黑底（有封面时铺封面），避免首页或上一页从播放页背景透出。
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
-            PageAwareAsyncImage(
-                colorFilter = rememberContentImageDimFilter(),
-                model = entryCoverUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
+            if (entryCoverUrl.isNotBlank()) {
+                PageAwareAsyncImage(
+                    colorFilter = rememberContentImageDimFilter(),
+                    model = entryCoverUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
     }
     // 独立播放器可在退场时继续显示。共享播放器随详情恢复，需要同时移除浮层。
@@ -122,21 +137,9 @@ internal fun VideoDetailPortraitOverlayAdapter(
             targetOffsetY = { -(it * motionSpec.exitTranslateUpFraction).roundToInt() },
         )
     }
-    val portraitOnlyVerticalRecommendations by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager
-            .getPortraitOnlyVerticalRecommendations(context)
-    }.collectAsStateWithLifecycle(
-        initialValue = remember(context) {
-            com.android.purebilibili.core.store.SettingsManager
-                .peekPortraitOnlyVerticalRecommendations()
-        }
-    )
     if (sharedPlayer != null && !showPortraitFullscreen) return
     AnimatedVisibility(
-        visible = entryTransitionFinished &&
-            showPortraitFullscreen &&
-            success != null &&
-            portraitOnlyVerticalRecommendations != null,
+        visible = pagerVisible,
         enter = if (shouldAnimatePortraitPager) {
             fadeIn(emphasizedEnterTween(motionSpec.enterDurationMillis))
         } else {
@@ -197,9 +200,9 @@ internal fun VideoDetailPortraitOverlayAdapter(
 
 internal fun shouldShowPortraitEntryCoverPlaceholder(
     showPortraitFullscreen: Boolean,
-    hasPlayableSuccess: Boolean,
-    entryCoverUrl: String,
+    pagerVisible: Boolean,
 ): Boolean {
-    // 竖屏进入时压制封面占位，由黑色播放器直接起播，避免点击进入时看见封面闪烁
-    return false
+    // 竖屏播放页尚未真正挂载前必须保持不透明占位（黑底 + 封面），
+    // 否则播放页背景会透出首页/上一页内容。
+    return showPortraitFullscreen && !pagerVisible
 }

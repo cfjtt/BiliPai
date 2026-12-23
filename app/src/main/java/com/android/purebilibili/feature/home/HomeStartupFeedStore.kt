@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.android.purebilibili.core.util.Logger
 import com.android.purebilibili.data.model.response.VideoItem
+import com.android.purebilibili.data.repository.FourByThreeCoverCache
 import com.android.purebilibili.data.repository.HomeStartupFeedKey
 import java.io.File
 import java.io.FileNotFoundException
@@ -74,7 +75,9 @@ internal object HomeStartupFeedStore {
                     return@withLock emptyList()
                 }
                 val ageMs = System.currentTimeMillis() - snapshot.savedAtMs
-                if (snapshot.key == key && ageMs in 0L..MAX_AGE_MS) snapshot.videos else emptyList()
+                if (snapshot.key == key && ageMs in 0L..MAX_AGE_MS) {
+                    snapshot.videos.map(::withCachedCover43)
+                } else emptyList()
             }
         }
 
@@ -84,7 +87,9 @@ internal object HomeStartupFeedStore {
         videos: List<VideoItem>,
         isCurrent: suspend () -> Boolean,
     ) = withContext(Dispatchers.IO) {
-        val cards = videos.take(MAX_CARDS).map { it.copy(trackId = "", recommendationFeedback = null) }
+        val cards = videos.take(MAX_CARDS).map { video ->
+            withCachedCover43(video).copy(trackId = "", recommendationFeedback = null)
+        }
         val snapshot = HomeStartupFeedSnapshot(key, System.currentTimeMillis(), cards)
         val bytes = json.encodeToString(HomeStartupFeedSnapshot.serializer(), snapshot).encodeToByteArray()
         mutex.withLock {
@@ -103,5 +108,15 @@ internal object HomeStartupFeedStore {
                 Logger.w(TAG, "Could not save startup feed snapshot", error)
             }
         }
+    }
+
+    /**
+     * 把已经取到的官方 4:3 封面写进首屏快照：4:3 档冷启动首帧即可直接用 pic43 从 Coil 磁盘缓存出图，
+     * 不用先空着封面再等 /x/v2/view。
+     */
+    private fun withCachedCover43(video: VideoItem): VideoItem {
+        if (video.pic43.isNotBlank()) return video
+        val cover43 = FourByThreeCoverCache.keyOf(video)?.let(FourByThreeCoverCache::cached) ?: return video
+        return video.copy(pic43 = cover43)
     }
 }

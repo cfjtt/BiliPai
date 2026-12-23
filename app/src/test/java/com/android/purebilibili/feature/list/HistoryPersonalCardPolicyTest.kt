@@ -16,14 +16,14 @@ import kotlin.test.assertTrue
 class HistoryPersonalCardPolicyTest {
 
     @Test
-    fun coverRequest_isFixedToSixteenByTenAndCropsLikeRelatedList() {
-        assertEquals(16f / 10f, HISTORY_CARD_COVER_ASPECT_RATIO, 0.0001f)
+    fun coverRequest_followsGlobalRatioAndCropsLikeRelatedListAtSixteenByTen() {
         assertTrue(HISTORY_CARD_COVER_MAX_WIDTH_DP == 140f)
 
         val spec = resolveHistoryCardCoverRequestSpec(
             screenWidthDp = 360,
             density = 3f,
             strategy = HomeCoverDisplayStrategy.AUTO,
+            coverAspectRatio = 16f / 10f,
         )
 
         assertTrue(spec.crop)
@@ -39,29 +39,50 @@ class HistoryPersonalCardPolicyTest {
     }
 
     @Test
+    fun coverRequest_atFourByThreePrefersOfficialCover43WithoutCropping() {
+        val spec = resolveHistoryCardCoverRequestSpec(
+            screenWidthDp = 360,
+            density = 3f,
+            strategy = HomeCoverDisplayStrategy.AUTO,
+            coverAspectRatio = 4f / 3f,
+        )
+
+        assertTrue(spec.preferOfficial43)
+        assertFalse(spec.crop)
+        // 480px bucket; 4:3 height = 360px.
+        assertEquals(480, spec.widthPx)
+        assertEquals(360, spec.heightPx)
+        assertEquals(
+            "https://i0.hdslb.com/bfs/archive/cover.jpg@480w_360h.webp",
+            spec.resolveUrl("https://i0.hdslb.com/bfs/archive/cover.jpg"),
+        )
+    }
+
+    @Test
     fun coverRequest_followsDisplayStrategyLikeRelatedList() {
-        val fill = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.FILL)
-        val fit = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.FIT)
-        val blur = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.BLUR)
+        val ratio = 16f / 10f
+        val fill = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.FILL, coverAspectRatio = ratio)
+        val fit = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.FIT, coverAspectRatio = ratio)
+        val blur = resolveHistoryCardCoverRequestSpec(360, 3f, HomeCoverDisplayStrategy.BLUR, coverAspectRatio = ratio)
 
         assertTrue(fill.crop)
         assertFalse(fit.crop)
         assertFalse(blur.crop)
         assertTrue(
             resolveHomeFeedCoverContentScale(
-                HISTORY_CARD_COVER_ASPECT_RATIO,
+                ratio,
                 HomeCoverDisplayStrategy.AUTO,
             ) == ContentScale.Crop,
         )
         assertTrue(
             resolveHomeCoverBackdrop(
-                HISTORY_CARD_COVER_ASPECT_RATIO,
+                ratio,
                 HomeCoverDisplayStrategy.AUTO,
             ) == HomeCoverBackdrop.NONE,
         )
         assertTrue(
             resolveHomeCoverBackdrop(
-                HISTORY_CARD_COVER_ASPECT_RATIO,
+                ratio,
                 HomeCoverDisplayStrategy.BLUR,
             ) == HomeCoverBackdrop.BLUR,
         )

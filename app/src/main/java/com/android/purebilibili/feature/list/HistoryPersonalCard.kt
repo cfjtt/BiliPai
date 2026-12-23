@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +84,7 @@ import com.android.purebilibili.core.util.CardPositionManager
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.data.model.response.HistoryBusiness
 import com.android.purebilibili.data.model.response.HistoryItem
-import com.android.purebilibili.feature.home.HOME_FEED_BILIPAI_COVER_ASPECT_RATIO
+import com.android.purebilibili.core.ui.videoCardCoverAspectRatio
 import com.android.purebilibili.feature.home.HomeCoverRequestSpec
 import com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage
 import com.android.purebilibili.feature.home.components.cards.resolveVideoCardCoverOverlayTextShadow
@@ -98,28 +99,29 @@ import com.android.purebilibili.core.ui.LocalHomeCoverDisplayStrategy
 import com.android.purebilibili.core.util.localizedString
 
 /**
- * 历史记录卡片封面固定 16:10，与播放页下方相关推荐列表保持一致，
- * 不跟随首页封面比例设置（避免 4:3 档把横卡封面撑高、16:9 原图在 4:3 框内留白）。
+ * 历史记录卡片封面跟随「首页与动态 → 视频卡片」全局封面比例设置
+ * （16:10 / 4:3 / 16:9），4:3 档与首页、收藏一致优先使用官方 cover43 封面。
  */
-internal const val HISTORY_CARD_COVER_ASPECT_RATIO = HOME_FEED_BILIPAI_COVER_ASPECT_RATIO
 
 /** 历史横卡封面宽度上限与相关推荐透明横卡一致（140dp）。 */
 internal const val HISTORY_CARD_COVER_MAX_WIDTH_DP = 140f
 
 /**
  * 历史卡片封面请求：沿用相关推荐的尺寸估算与裁切策略，
- * AUTO 下 16:10 追加 `_1c` 居中裁切铺满；其他展示策略按设置完整显示并补齐背景。
+ * 16:10 下 AUTO 追加 `_1c` 居中裁切铺满；4:3 下优先官方 cover43 并完整显示；
+ * 其他展示策略按设置完整显示并补齐背景。
  */
 internal fun resolveHistoryCardCoverRequestSpec(
     screenWidthDp: Int,
     density: Float,
     strategy: HomeCoverDisplayStrategy,
     stacked: Boolean = false,
+    coverAspectRatio: Float,
 ): HomeCoverRequestSpec = resolveHomeCoverRequestSpec(
     cardWidthDp = (screenWidthDp * if (stacked) 0.5f else 0.42f).coerceAtLeast(120f),
     density = density,
     useLowQualityCover = false,
-    coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
+    coverAspectRatio = coverAspectRatio,
     strategy = strategy,
 )
 
@@ -169,11 +171,12 @@ internal fun HistoryPersonalCardSkeleton(
         color = rememberContentSkeletonBlockColor(rememberContentSkeletonPulseState(animated = animationGate.active))
     }
     val blockShape = AppShapes.container(ContainerLevel.Card)
+    val coverAspectRatio = videoCardCoverAspectRatio()
 
     HorizontalVideoCardFrame(
         stacked = stacked,
         fillInfoHeight = !stacked,
-        coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
+        coverAspectRatio = coverAspectRatio,
         horizontalCoverMaxWidthDp = HISTORY_CARD_COVER_MAX_WIDTH_DP,
         modifier = modifier.then(gateModifier)
             .fillMaxWidth(),
@@ -266,13 +269,18 @@ internal fun HistoryPersonalCard(
     val coverStrategy = LocalHomeCoverDisplayStrategy.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(video)
+    val coverAspectRatio = videoCardCoverAspectRatio()
+    val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(
+        video = video,
+        coverAspectRatio = coverAspectRatio,
+    )
     val stationaryCoverUrl = remember(
         coverBaseUrl,
         configuration.screenWidthDp,
         density.density,
         coverStrategy,
         stacked,
+        coverAspectRatio,
     ) {
         val normalized = FormatUtils.fixImageUrl(coverBaseUrl)
         if (normalized.isBlank()) {
@@ -283,12 +291,19 @@ internal fun HistoryPersonalCard(
                 density = density.density,
                 strategy = coverStrategy,
                 stacked = stacked,
+                coverAspectRatio = coverAspectRatio,
             ).resolveUrl(normalized)
         }
+    }
+    var lastCoverUrl by remember(video.bvid, video.id) { mutableStateOf<String?>(null) }
+    val placeholderCoverUrl = lastCoverUrl?.takeIf { it != stationaryCoverUrl }
+    LaunchedEffect(stationaryCoverUrl) {
+        if (stationaryCoverUrl.isNotBlank()) lastCoverUrl = stationaryCoverUrl
     }
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
             .data(stationaryCoverUrl)
+            .apply { placeholderCoverUrl?.let { placeholderMemoryCacheKey(it) } }
             .crossfade(false)
             .memoryCacheKey(stationaryCoverUrl)
             .diskCacheKey(stationaryCoverUrl)
@@ -406,7 +421,7 @@ internal fun HistoryPersonalCard(
             stacked = true,
             stackedSupportingContentAtBottom = matchRowHeight,
             selected = selected,
-            coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
+            coverAspectRatio = coverAspectRatio,
             modifier = entryPrewarmModifier
                 .then(contentContainer?.modifier ?: transition.shellModifier)
                 .then(transition.bounds.cardModifier),
@@ -428,8 +443,8 @@ internal fun HistoryPersonalCard(
                 HomeCardCoverImage(
                     model = stationaryCoverRequest,
                     contentDescription = null,
-                    contentScale = homeCoverContentScale(HISTORY_CARD_COVER_ASPECT_RATIO),
-                    backdrop = homeCoverBackdrop(HISTORY_CARD_COVER_ASPECT_RATIO),
+                    contentScale = homeCoverContentScale(coverAspectRatio),
+                    backdrop = homeCoverBackdrop(coverAspectRatio),
                     modifier = Modifier.fillMaxSize(),
                     dimInDarkTheme = true,
                 )
@@ -463,7 +478,7 @@ internal fun HistoryPersonalCard(
 
     HorizontalVideoCardFrame(
         fillInfoHeight = true,
-        coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
+        coverAspectRatio = coverAspectRatio,
         horizontalCoverMaxWidthDp = HISTORY_CARD_COVER_MAX_WIDTH_DP,
         modifier = entryPrewarmModifier
             .fillMaxWidth()
@@ -483,8 +498,8 @@ internal fun HistoryPersonalCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = video.title,
-                contentScale = homeCoverContentScale(HISTORY_CARD_COVER_ASPECT_RATIO),
-                backdrop = homeCoverBackdrop(HISTORY_CARD_COVER_ASPECT_RATIO),
+                contentScale = homeCoverContentScale(coverAspectRatio),
+                backdrop = homeCoverBackdrop(coverAspectRatio),
                 modifier = Modifier.fillMaxSize(),
             )
         },

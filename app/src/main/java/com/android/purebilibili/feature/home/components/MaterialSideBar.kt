@@ -41,6 +41,7 @@ internal fun MaterialSideBar(
     onExpandedChange: (Boolean) -> Unit,
     onHomeDoubleTap: () -> Unit,
     onDynamicDoubleTap: () -> Unit,
+    onHistoryDoubleTap: () -> Unit,
     onToggleSidebar: (() -> Unit)?,
     onAccountSwitchClick: (() -> Unit)?,
     firstItemModifier: Modifier,
@@ -49,6 +50,7 @@ internal fun MaterialSideBar(
     val haptic = rememberHapticFeedback(com.android.purebilibili.core.ui.AppHapticScene.NAVIGATION)
     var lastHomeClickMs by remember { mutableLongStateOf(0L) }
     var lastDynamicClickMs by remember { mutableLongStateOf(0L) }
+    var lastHistoryClickMs by remember { mutableLongStateOf(0L) }
     val onItemSelected: (BottomNavItem) -> Unit = { item ->
         val now = android.os.SystemClock.elapsedRealtime()
         when {
@@ -56,6 +58,11 @@ internal fun MaterialSideBar(
                 lastDynamicClickMs = 0L
                 haptic(HapticType.MEDIUM)
                 onDynamicDoubleTap()
+            }
+            resolveHistorySideBarClickAction(item, now, lastHistoryClickMs) -> {
+                lastHistoryClickMs = 0L
+                haptic(HapticType.MEDIUM)
+                onHistoryDoubleTap()
             }
             resolveHomeSideBarClickAction(item, now, lastHomeClickMs) == HomeSideBarClickAction.HOME_DOUBLE_TAP -> {
                 lastHomeClickMs = 0L
@@ -65,6 +72,7 @@ internal fun MaterialSideBar(
             else -> {
                 if (item == BottomNavItem.HOME) lastHomeClickMs = now
                 if (item == BottomNavItem.DYNAMIC) lastDynamicClickMs = now
+                if (item == BottomNavItem.HISTORY) lastHistoryClickMs = now
                 performHomeSideBarItemTap(haptic = haptic, onClick = { onItemClick(item) })
             }
         }

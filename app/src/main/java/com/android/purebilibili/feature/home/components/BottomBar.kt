@@ -2345,6 +2345,7 @@ fun FrostedBottomBar(
     homeSettings: com.android.purebilibili.core.store.HomeSettings = com.android.purebilibili.core.store.HomeSettings(),
     onHomeDoubleTap: () -> Unit = {},
     onDynamicDoubleTap: () -> Unit = {},
+    onHistoryDoubleTap: () -> Unit = {},
     onSearchClick: () -> Unit = {},
     onSearchKeywordSubmit: (String) -> Unit = {},
     bottomBarSearchSuggestionEnabled: Boolean = false,
@@ -2391,6 +2392,7 @@ fun FrostedBottomBar(
     val effectiveToggleSidebar = onToggleSidebar.takeUnless { forceBottomNavigation }
     var lastHomeClickMs by remember { mutableLongStateOf(0L) }
     var lastDynamicClickMs by remember { mutableLongStateOf(0L) }
+    var lastHistoryClickMs by remember { mutableLongStateOf(0L) }
     val resolvedItemClick: (BottomNavItem) -> Unit = { item ->
         val nowMs = SystemClock.elapsedRealtime()
         val isDynamicDoubleTap = resolveDynamicSideBarClickAction(
@@ -2398,9 +2400,17 @@ fun FrostedBottomBar(
             nowMs = nowMs,
             lastDynamicClickMs = lastDynamicClickMs
         )
+        val isHistoryDoubleTap = resolveHistorySideBarClickAction(
+            item = item,
+            nowMs = nowMs,
+            lastHistoryClickMs = lastHistoryClickMs
+        )
         if (isDynamicDoubleTap) {
             lastDynamicClickMs = 0L
             onDynamicDoubleTap()
+        } else if (isHistoryDoubleTap) {
+            lastHistoryClickMs = 0L
+            onHistoryDoubleTap()
         } else {
             when (
                 resolveHomeSideBarClickAction(
@@ -2420,6 +2430,9 @@ fun FrostedBottomBar(
             }
             if (item == BottomNavItem.DYNAMIC) {
                 lastDynamicClickMs = nowMs
+            }
+            if (item == BottomNavItem.HISTORY) {
+                lastHistoryClickMs = nowMs
             }
         }
     }

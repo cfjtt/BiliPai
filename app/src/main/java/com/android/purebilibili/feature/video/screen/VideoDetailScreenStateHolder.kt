@@ -3919,6 +3919,7 @@ internal fun VideoDetailScreenStateHolder(
         routeSheetMotion = routeSheetMotion,
         // 系统小窗整窗就是播放面，底板与全屏一致用黑色，避免窗口边缘露出页面底色。
         isFullscreenMode = isFullscreenMode || isPipMode,
+        isPortraitFullscreen = isPortraitFullscreen,
         backgroundColor = AppSurfaceTokens.background(),
         backgroundAlphaProvider = {
             if (wallpaperCardBackingAlpha != null && !isFullscreenMode && !isPipMode) {
