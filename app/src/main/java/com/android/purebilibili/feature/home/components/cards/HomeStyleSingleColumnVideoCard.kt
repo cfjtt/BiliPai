@@ -86,6 +86,8 @@ import com.android.purebilibili.core.util.HapticType
 import com.android.purebilibili.core.util.rememberHapticFeedback
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.feature.home.resolveHomeCoverRequestSpec
+import com.android.purebilibili.feature.home.rememberOfficial43CoverState
+import com.android.purebilibili.feature.home.withOfficial43CoverState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import kotlinx.coroutines.launch

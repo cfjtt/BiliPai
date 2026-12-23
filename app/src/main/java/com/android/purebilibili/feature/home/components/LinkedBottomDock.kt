@@ -1,5 +1,7 @@
 package com.android.purebilibili.feature.home.components
 
+import com.android.purebilibili.core.ui.liquidglass.primitives.setGlassRoundRect
+import com.android.purebilibili.core.ui.liquidglass.primitives.withGlassCorners
 import androidx.compose.ui.res.stringResource
 import com.android.purebilibili.R
 import com.android.purebilibili.core.ui.AppContentColors
@@ -431,12 +433,9 @@ internal fun LinkedBottomDock(
                         val width = resolveScrollCompactExtent(navWidth, targetSize, amount).toFloat()
                         val height = resolveScrollCompactExtent(barHeight, targetSize, amount).toFloat()
                         val top = (barHeight - height) / 2f
-                        return androidx.compose.ui.graphics.Outline.Rounded(
-                            androidx.compose.ui.geometry.RoundRect(
-                                androidx.compose.ui.geometry.Rect(0f, top, width, top + height),
-                                androidx.compose.ui.geometry.CornerRadius(height / 2f),
-                            )
-                        )
+                        return androidx.compose.ui.graphics.Outline.Generic(androidx.compose.ui.graphics.Path().apply {
+                            setGlassRoundRect(androidx.compose.ui.geometry.Rect(0f, top, width, top + height), height / 2f)
+                        })
                     }
                 }
             }

@@ -147,6 +147,8 @@ import com.android.purebilibili.feature.home.LocalHomeWallpaperViewport
 import com.android.purebilibili.feature.home.LocalHomeWallpaperCoordinates
 import com.android.purebilibili.feature.home.HomeCoverRequestSpec
 import com.android.purebilibili.feature.home.resolveHomeCoverImageSource
+import com.android.purebilibili.feature.home.rememberOfficial43CoverState
+import com.android.purebilibili.feature.home.withOfficial43CoverState
 import com.android.purebilibili.core.ui.ContainerLevel
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -833,6 +835,8 @@ internal fun ElegantVideoCard(
     val coverContentScale = homeCoverContentScale(styleConfig.coverAspectRatio)
     val coverBackdrop = homeCoverBackdrop(styleConfig.coverAspectRatio)
     val useLowQualityCover = styleConfig.isDataSaverActive && styleConfig.preferLowQualityCover
+    val official43State = rememberOfficial43CoverState(video, styleConfig.coverRequestSpec)
+    val coverVideo = video.withOfficial43CoverState(official43State)
     val coverCacheKey: String
     val coverUrl: String
     val premiumBadgeLabel: String?
@@ -855,7 +859,7 @@ internal fun ElegantVideoCard(
         styleConfig.coverRequestSpec,
     ) {
         val source = resolveHomeCoverImageSource(
-            video = video,
+            video = coverVideo,
             useLowQualityCover = useLowQualityCover,
             requestSpec = styleConfig.coverRequestSpec,
         )
@@ -2692,7 +2696,7 @@ internal fun VideoCardStatusBadges(
     modifier: Modifier,
 ) {
     FeedVideoStatusBadges(
-        bvid = video.bvid,
+        bvid = video.bvid.ifBlank { video.aid.takeIf { it > 0L }?.let { "av$it" }.orEmpty() },
         labels = video.statusLabels.ifEmpty { listOfNotNull(premiumBadgeLabel) },
         modifier = modifier,
     )

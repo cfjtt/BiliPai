@@ -312,6 +312,7 @@ internal fun buildSignedHomePhoneFeedParams(
     /** 请求场景：5=首次进入，6=下拉刷新，8=上滑加载更多。 */
     flush: Int = HOME_FEED_FLUSH_DEFAULT,
     timestampSec: Long = AppSignUtils.getTimestamp(),
+    wideMobileCovers: Boolean = true,
 ): Map<String, String> {
     require(accessToken.isNotBlank()) { localizedString(R.string.w17_no_app_token, "缺少移动端登录凭证") }
     require(platform == TokenManager.ACCESS_TOKEN_PLATFORM_TV ||
