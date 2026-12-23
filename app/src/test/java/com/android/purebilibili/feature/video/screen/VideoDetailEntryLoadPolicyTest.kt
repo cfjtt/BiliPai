@@ -219,9 +219,13 @@ class VideoDetailEntryLoadPolicyTest {
             java.io.File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"),
             java.io.File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"),
         ).first { it.exists() }.readText()
-        assertTrue(source.contains("val entryPlaybackReady = entryTransitionFinished"))
+        assertTrue(source.contains("val entryPlaybackReady = isVideoDetailEntryPlaybackReady("))
         assertTrue(source.contains("navigationTransitionScope = entryNavigationTransitionScope"))
-        assertTrue(source.contains("entryTransitionFinished = entryPlaybackReady"))
+        // 起播许可只等转场完成，不再等依赖正文落位的 entryPlaybackReady，避免循环等待。
+        val playerStateCall = source
+            .substringAfter("val playerState = rememberVideoPlayerState(")
+            .substringBefore("\n    )")
+        assertTrue(playerStateCall.contains("entryTransitionFinished = entryTransitionFinished,"))
         assertFalse(source.contains("rememberVideoDetailEntryPlaybackReady("))
     }
 }

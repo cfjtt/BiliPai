@@ -106,7 +106,7 @@ internal fun VideoDetailScreen(
         )
     val openingSeed = com.android.purebilibili.feature.video.LocalVideoDetailOpeningSeed.current
     val entryCover = rememberVideoDetailEntryCover(
-        bvid, sourceClickNs ?: openingSeed?.takeIf { it.bvid == bvid }?.clickNs,
+        bvid, sourceClickNs ?: openingSeed?.takeIf { isSameVideoBvid(it.bvid, bvid) }?.clickNs,
     )
     if (!reuseAtEntry && pending == null) {
         VideoDetailOpeningPreview(

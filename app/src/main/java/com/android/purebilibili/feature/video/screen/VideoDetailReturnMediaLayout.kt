@@ -828,7 +828,7 @@ internal fun videoDetailPhoneReturnFrameProvider(
             isInPipMode = isPipMode,
         )
         val entryCoverAlpha = if (
-            currentBvid == bvid && residentOwnsEntryCover && !blackLoadingEntryPlaceholder
+            isSameVideoBvid(currentBvid, bvid) && residentOwnsEntryCover && !blackLoadingEntryPlaceholder
         ) {
             resolveVideoDetailEntryCoverAlpha(
                 autoPlay = autoPlayOnOpenEnabled,

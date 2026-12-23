@@ -3674,7 +3674,7 @@ private fun BoxScope.VideoPlayerCoverAndRevealHost(
     controlsVisibleProvider: () -> Boolean,
 ) {
     val detailCoverUrl = (uiState as? VideoPlaybackUiState.Success)
-        ?.info?.takeIf { it.bvid == bvid }?.pic.orEmpty()
+        ?.info?.takeIf { com.android.purebilibili.feature.video.screen.isSameVideoBvid(it.bvid, bvid) }?.pic.orEmpty()
     val stationaryListCover = stationaryListCoverUrl.trim()
     val stationaryListKey = stationaryListCoverCacheKey.trim()
     val useStationaryListCover = bvid == resolvedSharedElementBvid &&

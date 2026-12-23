@@ -1980,7 +1980,9 @@ fun rememberVideoPlayerState(
         viewModel.loadVideo(
             bvid = bvid,
             cid = cid,
-            entryClickNs = detailEntryCover?.takeIf { it.bvid == bvid }?.takeLoadClickNs(),
+            entryClickNs = detailEntryCover?.takeIf {
+                com.android.purebilibili.feature.video.screen.isSameVideoBvid(it.bvid, bvid)
+            }?.takeLoadClickNs(),
             fallbackResumePositionMs = if (resumeSameRemoteItem) remoteResume?.positionMs ?: fallbackResumePositionMs else fallbackResumePositionMs,
             linkStartPositionMs = linkStartPositionMs,
             autoPlay = if (resumeSameRemoteItem) remoteResume?.playing

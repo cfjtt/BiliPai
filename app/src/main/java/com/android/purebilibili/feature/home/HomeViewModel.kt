@@ -296,16 +296,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     internal suspend fun prewarmFirstVisibleVideo(video: VideoItem) {
         if (startupVideoPrewarmUsed || !accountRequests.isCurrent()) return
         startupVideoPrewarmUsed = true
-        startupVideoPrewarmTarget = video.bvid to video.cid
+        val canonicalBvid = com.android.purebilibili.feature.video.screen.canonicalizeVideoBvid(video.bvid)
+        startupVideoPrewarmTarget = canonicalBvid to video.cid
         val job = accountRequests.launch(Dispatchers.IO) {
             try {
                 withTimeoutOrNull(HOME_STARTUP_VIDEO_PREWARM_TIMEOUT_MS) {
-                    if (PlaybackCooldownManager.getCooldownStatus(video.bvid) !is CooldownStatus.Ready) {
+                    if (PlaybackCooldownManager.getCooldownStatus(canonicalBvid) !is CooldownStatus.Ready) {
                         return@withTimeoutOrNull
                     }
                     val playbackAccount = videoPlaybackAccountScope()
                     val info = VideoRepository.getVideoInfoOnly(
-                        bvid = video.bvid,
+                        bvid = canonicalBvid,
                         requestedCid = video.cid,
                     ).getOrNull() ?: return@withTimeoutOrNull
                     val quality = NetworkUtils.getPlayableDefaultQualityId(
@@ -334,7 +335,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     internal fun onHomeStartupVideoSelected(bvid: String, cid: Long, episodeId: Long) {
         startupVideoPrewarmUsed = true
-        startupVideoPrewarmHandedOff = episodeId <= 0L && startupVideoPrewarmTarget == (bvid to cid)
+        val canonicalBvid = com.android.purebilibili.feature.video.screen.canonicalizeVideoBvid(bvid)
+        startupVideoPrewarmHandedOff = episodeId <= 0L && startupVideoPrewarmTarget == (canonicalBvid to cid)
         if (!startupVideoPrewarmHandedOff) startupVideoPrewarmJob?.cancel()
     }
 

@@ -2845,17 +2845,19 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         entryClickNs: Long? = null,
     ) {
         if (bvid.isBlank()) return
+        // av 路由与规范 BV 号共用同一份播放地址缓存和请求身份，避免二次 loadVideo 与缓存穿透。
+        val requestBvid = com.android.purebilibili.feature.video.screen.canonicalizeVideoBvid(bvid)
         // 详情恢复和转场解锁可能再次加载同一媒体，链接定位只消费一次。
         val explicitStartPosition = linkStartPositionMs.takeUnless { hasAppliedLinkStartPosition }
-        cancelSleepAfterCurrentForSwitch(bvid, cid)
-        if (bvid != currentBvid || (cid > 0L && cid != currentCid)) {
+        cancelSleepAfterCurrentForSwitch(requestBvid, cid)
+        if (requestBvid != currentBvid || (cid > 0L && cid != currentCid)) {
             cancelPlaybackStallRecovery()
             playbackStallRecoveryFirstFrameRendered = false
-            playbackStallRecoveryMediaKey = "$bvid:$cid"
+            playbackStallRecoveryMediaKey = "$requestBvid:$cid"
             attemptedPlaybackStallRecoveryCdnIndexes.clear()
         }
         val playbackRequest = PlaybackRequest.create(
-            bvid = bvid,
+            bvid = requestBvid,
             aid = aid,
             cid = cid,
             force = force,

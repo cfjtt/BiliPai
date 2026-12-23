@@ -204,3 +204,20 @@ internal fun resolveVideoDetailEntryCoverAlpha(
     !autoPlay -> 0f
     else -> 1f - firstFrameReveal
 }
+
+/**
+ * 路由参数可能是 av 号（av123），详情同步后的 currentBvid 是规范 BV 号，
+ * 直接字符串比较会把同一视频误判为「已切换」。比较前把 av 号归一化为 BV 号。
+ */
+internal fun isSameVideoBvid(first: String, second: String): Boolean {
+    if (first == second) return true
+    if (first.isBlank() || second.isBlank()) return false
+    return canonicalizeVideoBvid(first) == canonicalizeVideoBvid(second)
+}
+
+internal fun canonicalizeVideoBvid(raw: String): String {
+    val id = raw.trim()
+    if (!id.startsWith("av", ignoreCase = true)) return id
+    val aid = id.substring(2).toLongOrNull() ?: return id
+    return com.android.purebilibili.core.util.IdUtils.av2bv(aid).ifEmpty { id }
+}

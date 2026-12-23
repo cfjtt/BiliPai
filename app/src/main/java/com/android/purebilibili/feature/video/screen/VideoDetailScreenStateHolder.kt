@@ -1395,7 +1395,7 @@ internal fun VideoDetailScreenStateHolder(
     // 继承全屏时按新视频重新选方向。尺寸尚未返回时保留手动进入的竖屏状态。
     val infoDimension = detailContentState?.info?.dimension
     val knownVerticalVideo = when {
-        currentBvid == bvid && initialVerticalFromRoute -> true
+        isSameVideoBvid(currentBvid, bvid) && initialVerticalFromRoute -> true
         infoDimension != null && infoDimension.width > 0 && infoDimension.height > 0 -> infoDimension.isVertical
         else -> null
     }
@@ -1451,7 +1451,7 @@ internal fun VideoDetailScreenStateHolder(
     val detailEntryCover = com.android.purebilibili.feature.video.LocalVideoDetailEntryCover.current
     val playerEntryMediaReady = remember(detailEntryCover, presentationState.currentBvidState) {
         {
-            detailEntryCover?.takeIf { it.bvid == presentationState.currentBvidState.value }
+            detailEntryCover?.takeIf { isSameVideoBvid(it.bvid, presentationState.currentBvidState.value) }
                 ?.playerMediaReady ?: true
         }
     }
@@ -2065,18 +2065,25 @@ internal fun VideoDetailScreenStateHolder(
         com.android.purebilibili.feature.share.LocalReplyShareContext provides replyShareContext,
     ) {
     // 初始化播放器状态
+    // 路由 av 号在详情同步后可能变成规范 BV 号；对播放器保持同一视频身份，避免重建 player/重复 loadVideo。
+    val playbackBvidState = remember { mutableStateOf(canonicalizeVideoBvid(currentBvid)) }
+    if (!isSameVideoBvid(playbackBvidState.value, currentBvid)) {
+        playbackBvidState.value = canonicalizeVideoBvid(currentBvid)
+    }
     val playerState = rememberVideoPlayerState(
         takePreparedPlayer = takePreparedPlayer,
         context = context,
         viewModel = viewModel,
-        bvid = currentBvid,
+        bvid = playbackBvidState.value,
         cid = playbackTargetCid,
         fallbackResumePositionMs = resumePositionMsFromRoute,
         linkStartPositionMs = linkStartPositionMs?.takeIf {
-            currentBvid == bvid && (cid == 0L || playbackTargetCid == cid)
+            isSameVideoBvid(currentBvid, bvid) && (cid == 0L || playbackTargetCid == cid)
         },
         startPaused = isPortraitFullscreen && !useSharedPortraitPlayer,
-        entryTransitionFinished = entryPlaybackReady,
+        // 转场结束即允许起播：播放阶段依赖正文落位，若再等 entryPlaybackReady 会形成
+        // “等起播许可 -> 等 Success -> 等正文 onPlaced -> 等播放阶段”的循环等待。
+        entryTransitionFinished = entryTransitionFinished,
         // 请求可提前完成，但发布列表和播放队列应等播放器、评论的首轮工作错峰后再执行。
         relatedPublicationAllowed = entryTransitionFinished &&
             (entryRelatedReady || uiState is VideoPlaybackUiState.Error),
@@ -2111,7 +2118,7 @@ internal fun VideoDetailScreenStateHolder(
         bvid = bvid,
         cid = cid,
         hasRenderedFirstFrame = hasRenderedFirstFrameForReturn,
-        entryCover = detailEntryCover?.takeIf { it.bvid == currentBvid },
+        entryCover = detailEntryCover?.takeIf { isSameVideoBvid(it.bvid, currentBvid) },
         playerMediaReady = playerEntryMediaReady,
         enabled = hasResidentReturnCover && autoPlayOnOpenEnabled &&
             (transitionEnabled || deferVideoDetailEntryContent),
@@ -3346,7 +3353,7 @@ internal fun VideoDetailScreenStateHolder(
                         entryOwnsMiuixCardTransition = transitionState.entryOwnsMiuixCardTransition,
                         isCommittedCardReturn = isCommittedCardReturn,
                         residentCoverSource = residentCoverSource,
-                        isInitialEntryVideo = currentBvid == bvid,
+                        isInitialEntryVideo = isSameVideoBvid(currentBvid, bvid),
                         uiStateHandle = uiStateHandle,
                         autoPlayOnOpen = autoPlayOnOpenEnabledState,
                         playerEntryMediaReady = playerEntryMediaReady,
@@ -3897,7 +3904,7 @@ internal fun VideoDetailScreenStateHolder(
             (isVisible && isScreenActive && isTransitionFinished && !isImmersivePlayback &&
                 !isReturnCoverOwnershipSessionActive && !keepLoadedContentForBackPreview),
         com.android.purebilibili.feature.video.ui.components.LocalVideoDetailLoadingTitle provides
-            title.takeIf { currentBvid == bvid }.orEmpty(),
+            title.takeIf { isSameVideoBvid(currentBvid, bvid) }.orEmpty(),
         com.android.purebilibili.feature.video.ui.section.LocalUseTabletDanmakuStyle provides useTabletLayout,
     ) {
     VideoDetailScreenContent(

@@ -60,15 +60,17 @@ import kotlinx.coroutines.flow.first
 
 /** 与播放器构造并行，只使用账号隔离的详情缓存。正式播放仍独立确认分 P 和权限。 */
 internal fun startVideoEntryMetadata(scope: CoroutineScope, context: Context, bvid: String, cid: Long): Job? {
-    if (!bvid.startsWith("BV")) return null
+    // 路由可能是 av 号；统一成规范 BV 号，详情与播放地址预取才能命中首页预热缓存。
+    val canonicalBvid = canonicalizeVideoBvid(bvid)
+    if (!canonicalBvid.startsWith("BV")) return null
     val account = com.android.purebilibili.core.store.TokenManager.accountIdentity.value
     return scope.launch(Dispatchers.IO) {
         if (account != com.android.purebilibili.core.store.TokenManager.accountIdentity.value ||
-            PlaybackCooldownManager.getCooldownStatus(bvid) !is CooldownStatus.Ready
+            PlaybackCooldownManager.getCooldownStatus(canonicalBvid) !is CooldownStatus.Ready
         ) return@launch
         coroutineScope {
             launch {
-                runEntryPrefetch { SharedContentRepository.detail(bvid, requestedCid = cid) }
+                runEntryPrefetch { SharedContentRepository.detail(canonicalBvid, requestedCid = cid) }
             }
             if (cid > 0L) {
                 // 点击即预取播放地址：与详情、播放器构造并行；正式加载命中在途请求或播放地址缓存。
@@ -78,7 +80,7 @@ internal fun startVideoEntryMetadata(scope: CoroutineScope, context: Context, bv
                             .resolvePlaybackPrefetchQuality(context)
                         if (account == com.android.purebilibili.core.store.TokenManager.accountIdentity.value) {
                             com.android.purebilibili.data.repository.VideoRepository
-                                .getInitialPlayUrlData(bvid, cid, quality)
+                                .getInitialPlayUrlData(canonicalBvid, cid, quality)
                         }
                     }
                 }
