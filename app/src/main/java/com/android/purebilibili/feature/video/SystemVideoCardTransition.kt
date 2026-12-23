@@ -97,6 +97,8 @@ internal object SystemVideoCardTransition {
         val canRefreshBitmap: Boolean,
         val canConfigureBlur: Boolean,
         val canConfigureBackgroundScale: Boolean,
+        val canConfigureColor: Boolean,
+        val sourceBackgroundColor: Int,
         val initialRealtimeBlurEnabled: Boolean,
         val method: CardTransitionMethod,
         val oplusSdkWindow: Boolean,
@@ -326,13 +328,15 @@ internal object SystemVideoCardTransition {
         )
         val canConfigureBlur = extras?.containsKey(ViewAnimationExtras.EXTRA_BLUR) == true
         val canConfigureBackgroundScale = extras?.containsKey(ViewAnimationExtras.EXTRA_BACKGROUND_SCALE) == true
+        val canConfigureColor = extras?.containsKey(ViewAnimationExtras.EXTRA_COLOR) == true
         val configuration = Bundle().apply {
             if (canConfigureBlur) putBoolean(ViewAnimationExtras.EXTRA_BLUR, realtimeBlurEnabled)
             if (canConfigureBackgroundScale) putFloat(ViewAnimationExtras.EXTRA_BACKGROUND_SCALE, 1f)
-            val hasVivoLandingColor = VivoVideoCardTransition.isVivoDevice && Color.alpha(sourceBackgroundColor) == 255
-            if ((capability.oplusSdkWindow || hasVivoLandingColor) &&
-                extras?.containsKey(ViewAnimationExtras.EXTRA_COLOR) == true
-            ) {
+            val hasOpaqueBackground = Color.alpha(sourceBackgroundColor) == 255
+            val hasVivoLandingColor = VivoVideoCardTransition.isVivoDevice && hasOpaqueBackground
+            // 官方金标同样接受转场底色；不传时引擎以浅色补底，深色模式返回会在卡片周围露白。
+            val hasOfficialBackdropColor = capability.method == CardTransitionMethod.OFFICIAL && hasOpaqueBackground
+            if (canConfigureColor && (capability.oplusSdkWindow || hasVivoLandingColor || hasOfficialBackdropColor)) {
                 putInt(ViewAnimationExtras.EXTRA_COLOR, sourceBackgroundColor)
             }
         }
@@ -351,6 +355,8 @@ internal object SystemVideoCardTransition {
             canRefreshBitmap = extras?.containsKey(ViewAnimationExtras.EXTRA_BITMAP) == true,
             canConfigureBlur = canConfigureBlur,
             canConfigureBackgroundScale = canConfigureBackgroundScale,
+            canConfigureColor = canConfigureColor,
+            sourceBackgroundColor = sourceBackgroundColor,
             initialRealtimeBlurEnabled = realtimeBlurEnabled,
             method = capability.method,
             oplusSdkWindow = capability.oplusSdkWindow,
@@ -610,6 +616,11 @@ internal object SystemVideoCardTransition {
         }
         if (plan.updateEffects && session?.canConfigureBackgroundScale == true) {
             bundle.putFloat(ViewAnimationExtras.EXTRA_BACKGROUND_SCALE, 1f)
+        }
+        // 返回同样提交来源页面底色，避免系统退场时用默认浅色补底在卡片周围露白。
+        if (plan.updateEffects && session?.canConfigureColor == true &&
+            Color.alpha(session.sourceBackgroundColor) == 255) {
+            bundle.putInt(ViewAnimationExtras.EXTRA_COLOR, session.sourceBackgroundColor)
         }
         Logger.d("SystemVideoCardTransition", "session=$token 更新返回配置: reason=$reason openingEvent=${session?.openingEvent} " +
             "lifecycle=${activity.lifecycle.currentState} finishing=${activity.isFinishing} " +

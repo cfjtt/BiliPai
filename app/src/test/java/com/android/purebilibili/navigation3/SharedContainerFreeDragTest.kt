@@ -848,6 +848,19 @@ class SharedContainerFreeDragTest {
                 durationScale = 0f,
             ),
         )
+        // Video media cards land 1:1 through the deterministic container; no landing compression pulse.
+        assertFalse(
+            shouldDispatchSharedContainerReturnLanding(
+                returning = true,
+                committedReturn = true,
+                hasValidSource = true,
+                landingDispatched = false,
+                openFraction = 0.004f,
+                reducedMotion = false,
+                durationScale = 1f,
+                isVideoMediaCard = true,
+            ),
+        )
         // Free-drag fling back toward source card retains 2D speed even when radial settle velocity is 0.
         val speed = resolveSharedContainerReturnLandingVelocity(
             settleReleaseVelocity = 0f,

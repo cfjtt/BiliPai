@@ -441,12 +441,15 @@ internal fun shouldDispatchSharedContainerReturnLanding(
     openFraction: Float,
     reducedMotion: Boolean,
     durationScale: Float,
+    // 视频媒体卡的确定性容器已 1:1 贴合源卡落位；再叠加压缩脉冲会在交接时上下抖动。
+    isVideoMediaCard: Boolean = false,
 ): Boolean = returning &&
     committedReturn &&
     hasValidSource &&
     !landingDispatched &&
     !reducedMotion &&
     durationScale > 0f &&
+    !isVideoMediaCard &&
     openFraction.isFinite() &&
     openFraction <= SHARED_CONTAINER_LANDING_HANDOFF_OPEN
 
@@ -1874,6 +1877,7 @@ internal fun settingsSharedContainerDestination(
                         openFraction = openFraction,
                         reducedMotion = isReduced,
                         durationScale = effectiveDurationScale,
+                        isVideoMediaCard = isVideoMediaCard,
                     )
                 ) {
                     bounds.landingDispatched = true
