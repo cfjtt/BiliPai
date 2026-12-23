@@ -1075,7 +1075,9 @@ private fun VideoPlayerSectionContent(
     val playerInteractionSettingsState = remember(context) {
         com.android.purebilibili.core.store.SettingsManager.getPlayerInteractionSettings(context)
     }.collectAsStateWithLifecycle(
-            initialValue = com.android.purebilibili.core.store.PlayerInteractionSettings(
+            // initialValue 只在首次组合读取一次影子缓存，避免每次重组同步读 10 个 SharedPreferences。
+            initialValue = remember(context) {
+                com.android.purebilibili.core.store.PlayerInteractionSettings(
                 videoPageStoryEnabled = false,
                 longPressSpeedLockEnabled = com.android.purebilibili.core.store.SettingsManager
                     .getLongPressSpeedLockEnabledSync(context),
@@ -1093,7 +1095,8 @@ private fun VideoPlayerSectionContent(
                     .getLongPressSpeedHintAlphaSync(context),
                 hiResLongPressCompatHintShown = com.android.purebilibili.core.store.SettingsManager
                     .getHiResLongPressCompatHintShownSync(context)
-            ),
+                )
+            },
             lifecycle = lifecycleOwner.lifecycle
         )
 

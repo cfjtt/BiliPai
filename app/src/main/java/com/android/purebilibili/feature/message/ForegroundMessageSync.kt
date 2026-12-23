@@ -38,6 +38,15 @@ internal data class ForegroundMessageSnapshot(
     val sessionMessageKeys: Map<String, Long>?,
 )
 
+/** 实时推送不可用时的兜底轮询间隔。 */
+internal const val FOREGROUND_MESSAGE_POLL_MS = 15_000L
+
+/** 实时推送已连接时的低频兜底间隔：正常消息由 gRPC 推送即时唤醒，定时轮询只防漏。 */
+internal const val FOREGROUND_MESSAGE_PUSH_FALLBACK_POLL_MS = 60_000L
+
+internal fun resolveForegroundMessagePollTimeoutMs(pushConnected: Boolean): Long =
+    if (pushConnected) FOREGROUND_MESSAGE_PUSH_FALLBACK_POLL_MS else FOREGROUND_MESSAGE_POLL_MS
+
 internal object ForegroundMessageSync {
     val refreshRequests = ForegroundMessageRefreshRequests()
     private val mutableSnapshot = MutableStateFlow<ForegroundMessageSnapshot?>(null)
@@ -96,6 +105,7 @@ internal fun ForegroundMessageSyncHost(
                 refreshSignals.trySend(Unit)
             }
             try {
+                val pushConnected = java.util.concurrent.atomic.AtomicBoolean(false)
                 launch {
                     MessageRepository.readEvents.collect { refreshSignals.trySend(Unit) }
                 }
@@ -105,12 +115,14 @@ internal fun ForegroundMessageSyncHost(
                             if (error !is IOException || TokenManager.accountIdentity.value != identity) {
                                 false
                             } else {
+                                pushConnected.set(false)
                                 Logger.w("MessageBroadcast", "连接中断，15 秒后重新订阅：${error.javaClass.simpleName}")
                                 delay(15_000L)
                                 true
                             }
                         }
                         .catch { error ->
+                            pushConnected.set(false)
                             val isGrpcCancelled = error is com.android.purebilibili.core.network.grpc.BiliGrpcException &&
                                 error.grpcStatus == "1"
                             if (isGrpcCancelled) {
@@ -122,7 +134,11 @@ internal fun ForegroundMessageSyncHost(
                                 Logger.e("MessageBroadcast", "消息订阅失败，已回退为前台定期同步", error)
                             }
                         }
-                        .collect { refreshSignals.trySend(Unit) }
+                        .collect {
+                            // 订阅成功或收到推送都说明实时通道可用：此时把定时兜底降频到 60 秒。
+                            pushConnected.set(true)
+                            refreshSignals.trySend(Unit)
+                        }
                 }
                 var previous: MessageCenterUnread? = null
                 var sessionMessageKeys: Map<String, Long>? = null
@@ -159,7 +175,9 @@ internal fun ForegroundMessageSyncHost(
                         AppStatusPillBus.showOrToast(context, context.getString(R.string.w14_msg_new_msg_toast))
                     }
                     ForegroundMessageSync.refreshRequests.setFetchInFlight(refreshOwner, false)
-                    withTimeoutOrNull(15_000L) { refreshSignals.receive() }
+                    withTimeoutOrNull(resolveForegroundMessagePollTimeoutMs(pushConnected.get())) {
+                        refreshSignals.receive()
+                    }
                 }
             } finally {
                 ForegroundMessageSync.refreshRequests.unbind(refreshOwner)

@@ -286,13 +286,16 @@ fun OfflineVideoPlayerScreen(
     val playerInteractionSettings by SettingsManager
         .getPlayerInteractionSettings(context)
         .collectAsStateWithLifecycle(
-            initialValue = com.android.purebilibili.core.store.PlayerInteractionSettings(
-                longPressSpeedLockEnabled = SettingsManager.getLongPressSpeedLockEnabledSync(context),
-                longPressSpeedLockFeedbackEnabled = SettingsManager.getLongPressSpeedLockFeedbackEnabledSync(context),
-                longPressSpeedHintHidden = SettingsManager.getLongPressSpeedHintHiddenSync(context),
-                longPressSpeedHintScale = SettingsManager.getLongPressSpeedHintScaleSync(context),
-                longPressSpeedHintAlpha = SettingsManager.getLongPressSpeedHintAlphaSync(context),
-            )
+            // 只在首次组合读取一次影子缓存，避免播放中每次重组同步读 5 个 SharedPreferences。
+            initialValue = remember(context) {
+                com.android.purebilibili.core.store.PlayerInteractionSettings(
+                    longPressSpeedLockEnabled = SettingsManager.getLongPressSpeedLockEnabledSync(context),
+                    longPressSpeedLockFeedbackEnabled = SettingsManager.getLongPressSpeedLockFeedbackEnabledSync(context),
+                    longPressSpeedHintHidden = SettingsManager.getLongPressSpeedHintHiddenSync(context),
+                    longPressSpeedHintScale = SettingsManager.getLongPressSpeedHintScaleSync(context),
+                    longPressSpeedHintAlpha = SettingsManager.getLongPressSpeedHintAlphaSync(context),
+                )
+            }
         )
     val offlineSnackbarHostState = remember { SnackbarHostState() }
     val feedbackScope = rememberCoroutineScope()

@@ -51,6 +51,7 @@ private const val SPLASH_WAVE_EQUALIZER_TOP_GAP_DP = 14
 internal fun BrandSplashOverlay(
     introProgress: Animatable<Float, AnimationVector1D>,
     dwellProgress: Animatable<Float, AnimationVector1D>,
+    holdProgress: Animatable<Float, AnimationVector1D>,
     exitProgress: Animatable<Float, AnimationVector1D>,
     isDark: Boolean,
     modifier: Modifier = Modifier,
@@ -127,7 +128,7 @@ internal fun BrandSplashOverlay(
                 }
             }
             Spacer(modifier = Modifier.height(SPLASH_WAVE_EQUALIZER_TOP_GAP_DP.dp))
-            // 音浪条：5 根粉白交替，底边对齐向上伸缩；dwell 与退场期间持续律动。
+            // 音浪条：5 根粉白交替，底边对齐向上伸缩；停留、等待首页与退场期间持续律动。
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(SPLASH_WAVE_EQUALIZER_BAR_GAP_DP.dp),
@@ -135,6 +136,7 @@ internal fun BrandSplashOverlay(
                 val eqAlpha = splashEqualizerAlpha(introProgress.value)
                 val eqElapsedMs = splashWaveElapsedMs(introProgress.value) +
                     dwellProgress.value * splashBrandDwellDurationMs() +
+                    holdProgress.value * splashBrandHoldDurationMs() +
                     exitProgress.value * splashBrandExitDurationMs()
                 for (barIndex in 0 until SPLASH_EQUALIZER_BAR_COUNT) {
                     val barColor = if (barIndex == 1 || barIndex == 3) {

@@ -23,7 +23,33 @@ private data class HomeStartupFeedSnapshot(
     val videos: List<VideoItem>,
 )
 
-/** 仅保留最近一次推荐首屏，用于冷启动网络请求失败时的离线兜底。分页、网络请求身份和临时反馈仍由正式请求维护。 */
+/** 是否在本次推荐流首载时先用磁盘首屏缓存铺满首页（stale-while-revalidate）：仅冷启动首屏空内容时启用，翻页/手动刷新不启用。 */
+/**
+ * 冷启动缓存先展示、后台仍在刷新时的顶部细进度条是否可见：
+ * 只在推荐页、当前页面处于活跃展示且确有未完成的后台刷新时显示。
+ */
+internal fun shouldShowStartupRefreshHint(
+    hintPending: Boolean,
+    category: HomeCategory,
+    pageActive: Boolean,
+): Boolean = hintPending && category == HomeCategory.RECOMMEND && pageActive
+
+internal fun shouldServeStartupRecommendCache(
+    category: HomeCategory,
+    isLoadMore: Boolean,
+    isManualRefresh: Boolean,
+    currentVideosEmpty: Boolean,
+): Boolean = category == HomeCategory.RECOMMEND &&
+    !isLoadMore &&
+    !isManualRefresh &&
+    currentVideosEmpty
+
+/**
+ * 仅保留最近一次推荐首屏（最多 12 张卡片，按账号/推荐来源/卡片列数隔离，24 小时有效）：
+ * 1. 冷启动网络请求在途时先展示缓存首屏，网络返回后静默替换（stale-while-revalidate）；
+ * 2. 网络失败且首页为空时作为离线兜底。
+ * 分页、网络请求身份和临时反馈仍由正式请求维护；展示前会重新套用当前过滤/屏蔽规则。
+ */
 internal object HomeStartupFeedStore {
     private const val TAG = "HomeStartupFeed"
     private const val MAX_CARDS = 12

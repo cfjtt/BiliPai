@@ -815,6 +815,10 @@ private fun ProvideCommentDisplaySettings(
 }
 
 @OptIn(UnstableApi::class) // 解决 UnsafeOptInUsageError，因为 AppNavigation 内部使用了不稳定的 API
+// 开屏动画已停用：所有冷启动统一直接进入首页（首屏缓存 + 顶部细进度条），
+// 系统开屏不再等待首页，品牌音浪/飞出/内容入场动画均不播放。
+private const val BRAND_SPLASH_ENABLED = false
+
 class MainActivity : AppCompatActivity() {
     private var savedHomeFeedId: String? = null
     internal var restoredHomeFeed: HomeActivityFeedSnapshot? = null
@@ -867,14 +871,6 @@ class MainActivity : AppCompatActivity() {
         if (!homeContentReady) {
             homeContentReady = true
             requestSplashRecheck()
-        }
-    }
-    // 首页首屏数据已落稳（首刷完成、无刷新中、稳定窗口已过）：全屏开屏据此选择退场时机，
-    // 避免开屏退场刚好撞上卡片刷新/重排，造成页面在抖动的假象。
-    private var homeFeedSettled by mutableStateOf(false)
-    private val markHomeFeedSettled: () -> Unit = {
-        if (!homeFeedSettled) {
-            homeFeedSettled = true
         }
     }
 
@@ -1020,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
         val runColdStartSplash = shouldRunColdStartSplash(savedInstanceStatePresent = savedInstanceState != null)
         val splashIconVisible = SettingsManager.isSplashIconAnimationEnabledSync(this)
         val userAgreementAcked = UserAgreementStore.isAccepted(this)
-        val splashFlyoutEnabled = runColdStartSplash && shouldEnableSplashFlyoutAnimation(
+        val splashFlyoutEnabled = BRAND_SPLASH_ENABLED && runColdStartSplash && shouldEnableSplashFlyoutAnimation(
             sdkInt = Build.VERSION.SDK_INT,
             agreementAccepted = userAgreementAcked,
             splashIconAnimationEnabled = splashIconVisible
@@ -1044,12 +1040,12 @@ class MainActivity : AppCompatActivity() {
                     PlaybackHandoffCodec.fromIntent(it) != null
             } == true,
         )
-        val holdSplashUntilHomeReady = shouldHoldSplashUntilHomeReady(
+        val holdSplashUntilHomeReady = BRAND_SPLASH_ENABLED && shouldHoldSplashUntilHomeReady(
             coldStart = runColdStartSplash,
             agreementAccepted = userAgreementAcked,
             explicitNavigationEntry = explicitStartupNavigation,
         )
-        splashRevealAppContentAtCreate = runColdStartSplash && userAgreementAcked &&
+        splashRevealAppContentAtCreate = BRAND_SPLASH_ENABLED && runColdStartSplash && userAgreementAcked &&
             !explicitStartupNavigation && splashIconVisible && ValueAnimator.areAnimatorsEnabled()
         val customSplashWallpaperActive = runColdStartSplash && hasCustomSplashWallpaperForLaunch()
         brandSplashActiveAtCreate = splashRevealAppContentAtCreate && !customSplashWallpaperActive
@@ -1434,7 +1430,6 @@ class MainActivity : AppCompatActivity() {
                         LocalVideoMiniPlayerMotion provides miniPlayerMotion,
                         com.android.purebilibili.feature.home.LocalOnHomeFirstCardDrawn provides markHomeFirstCardDrawn,
                         com.android.purebilibili.feature.home.LocalOnHomeContentReady provides markHomeContentReady,
-                        com.android.purebilibili.feature.home.LocalOnHomeFeedSettled provides markHomeFeedSettled,
                         com.android.purebilibili.core.ui.blur.LocalProgressiveBlurRenderer provides
                             com.android.purebilibili.core.ui.blur.rememberWindowProgressiveBlurRenderer(),
                         com.android.purebilibili.feature.settings.LocalSettingsThemeConfiguration provides appThemeSettings,
@@ -2138,6 +2133,7 @@ class MainActivity : AppCompatActivity() {
                     var brandSplashExitStarted by remember { mutableStateOf(false) }
                     val brandSplashIntro = remember { Animatable(0f) }
                     val brandSplashDwell = remember { Animatable(0f) }
+                    val brandSplashHold = remember { Animatable(0f) }
                     val brandSplashExit = remember { Animatable(0f) }
                     LaunchedEffect(showBrandSplashInitially) {
                         if (!showBrandSplashInitially) return@LaunchedEffect
@@ -2149,30 +2145,46 @@ class MainActivity : AppCompatActivity() {
                                 easing = LinearEasing,
                             ),
                         )
-                        // 入场完成后等首页布局就绪、首屏数据落稳且首张真实卡片已绘制（首刷完成、无刷新中、
-                        // 稳定窗口已过），避免开屏退场刚好撞上列表首次绘制/卡片刷新/重排；最长等
-                        // splashHomeSettleTimeoutMs，超时或退后台兜底放行后照常进入退场。
-                        val homeSettled = withTimeoutOrNull(splashHomeSettleTimeoutMs()) {
+                        // 停留与等待首页并行：停留期间音浪继续律动；停留结束后若首页还没就绪，
+                        // 由 hold 动画接着按真实时间推进音浪律动，不再出现静止定格的等待。
+                        val dwellJob = launch {
+                            brandSplashDwell.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(
+                                    durationMillis = splashBrandDwellDurationMs().toInt(),
+                                    easing = LinearEasing,
+                                ),
+                            )
+                        }
+                        val holdJob = launch {
+                            dwellJob.join()
+                            val holdDurationMs = splashBrandHoldDurationMs()
+                            if (holdDurationMs > 0L) {
+                                brandSplashHold.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(
+                                        durationMillis = holdDurationMs.toInt(),
+                                        easing = LinearEasing,
+                                    ),
+                                )
+                            }
+                        }
+                        // 等首页布局就绪且首张真实卡片已绘制（不再等首刷彻底落稳，避免后台补拉拖长开屏）；
+                        // 最长等 splashHomeSettleTimeoutMs，超时或退后台兜底放行后照常进入退场。
+                        val homeReady = withTimeoutOrNull(splashHomeSettleTimeoutMs()) {
                             snapshotFlow {
                                 shouldExitBrandSplashForHome(
                                     homeContentReady = homeContentReady,
-                                    homeFeedSettled = homeFeedSettled,
                                     homeFirstCardDrawn = homeFirstCardDrawn,
                                     holdReleased = splashHoldReleased,
                                 )
                             }.first { it }
                         }
-                        if (homeSettled == null) {
-                            Logger.w(TAG, "Brand splash home-settle wait timed out; exiting brand splash")
+                        if (homeReady == null) {
+                            Logger.w(TAG, "Brand splash home-ready wait timed out; exiting brand splash")
                         }
-                        // 停留阶段：音浪继续律动、让字标与首页数据都落稳，再开始缩放淡出。
-                        brandSplashDwell.animateTo(
-                            targetValue = 1f,
-                            animationSpec = tween(
-                                durationMillis = splashBrandDwellDurationMs().toInt(),
-                                easing = LinearEasing,
-                            ),
-                        )
+                        holdJob.cancel()
+                        dwellJob.join()
                         brandSplashExitStarted = true
                         brandSplashExit.animateTo(
                             targetValue = 1f,
@@ -2300,6 +2312,7 @@ class MainActivity : AppCompatActivity() {
                         BrandSplashOverlay(
                             introProgress = brandSplashIntro,
                             dwellProgress = brandSplashDwell,
+                            holdProgress = brandSplashHold,
                             exitProgress = brandSplashExit,
                             isDark = useDarkTheme,
                             modifier = Modifier.fillMaxSize(),

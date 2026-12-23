@@ -10,10 +10,11 @@ import kotlin.math.sin
  * 1. 系统开屏窗口只做一次极短的整窗淡出（仅 View.alpha），与 Compose 全屏开屏同底色交叉溶解；
  * 2. Compose 全屏开屏层接管：小写粗圆体 "bilipai"（bili 白、pai 品牌粉）整体淡入并逐字波浪跳起，
  *    下方五根粉白音浪条随之淡入并持续律动；
- * 3. 停留 120ms 让字标与音浪落稳；
- * 4. 整层以缓入缓出曲线轻微放大到 1.06 并淡出（fade-through），同时首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
- * 5. 入场后最多再等首页首屏数据落稳 500ms（超时直接退场，由首页骨架屏/缓存接管），
- *    全程约 1.1 秒起、最长约 1.6 秒，首页完全落稳后整层从组合中移除，稳态零开销。
+ * 3. 停留 120ms 让字标与音浪落稳，停留与等待首页并行：等待期间音浪继续律动，不定格；
+ * 4. 首页布局就绪且首张真实卡片已绘制后，整层以缓入缓出曲线轻微放大到 1.06 并淡出（fade-through），
+ *    同时首页在下方从 1.04 倍、下移 12dp 落稳到 1.0 / 0；
+ * 5. 入场后最多再等首页 500ms（超时直接退场，由首页骨架屏/缓存接管），
+ *    全程约 1.1 秒起、最长约 1.5 秒，首页完全落稳后整层从组合中移除，稳态零开销。
  *
  * 性能约束：字母与音浪只改 graphicsLayer 的 alpha / translationY / scaleY，
  * 整层只改 translationY（RenderNode 属性），无渐变重绘、无 RenderEffect 实时模糊、无 3D 或额外图层，
@@ -31,6 +32,13 @@ internal fun splashBrandDwellDurationMs(): Long = 120L
 
 /** 全屏开屏退场（整层缩放淡出）时长。 */
 internal fun splashBrandExitDurationMs(): Long = 420L
+
+/**
+ * 停留结束后的剩余等待预算：等待首页期间音浪继续按该时长律动（与停留无缝衔接），
+ * 首页就绪则提前结束等待并开始退场。
+ */
+internal fun splashBrandHoldDurationMs(): Long =
+    (splashHomeSettleTimeoutMs() - splashBrandDwellDurationMs()).coerceAtLeast(0L)
 
 internal fun splashExitDurationMs(): Long = splashSystemFadeDurationMs()
 

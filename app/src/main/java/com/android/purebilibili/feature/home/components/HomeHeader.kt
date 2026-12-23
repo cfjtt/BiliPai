@@ -1667,7 +1667,8 @@ internal fun HomeHeader(
     isTransitionRunning: Boolean = false,
     forceLowBlurBudget: Boolean = false,
     interactionBudget: HomeInteractionMotionBudget = HomeInteractionMotionBudget.FULL,
-    uiSkinDecoration: HomeUiSkinDecoration? = null
+    uiSkinDecoration: HomeUiSkinDecoration? = null,
+    startupRefreshVisible: Boolean = false,
 ) {
     val topChromePolicy = rememberAppTopChromePolicy()
     val semanticVisualPolicy = rememberAppSemanticVisualPolicy()
@@ -2838,6 +2839,13 @@ internal fun HomeHeader(
                             endActionBadgeMotion = linkedControlMotion(HomeHeaderControl.END_ACTION),
                         )
                     }
+
+                    com.android.purebilibili.feature.home.HomeStartupRefreshLine(
+                        visible = startupRefreshVisible && searchRowMounted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = AppSpacingTokens.Micro / 2),
+                    )
 
                     if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.SEARCH_THEN_TABS) {
                         if (drawTopSearchDivider) {

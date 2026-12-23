@@ -77,13 +77,12 @@ internal fun splashHomeSettleTimeoutMs(): Long = SPLASH_HOME_SETTLE_TIMEOUT_MS
 
 /**
  * 全屏开屏（音浪跳字）何时开始退场：
- * 首页布局就绪、首屏数据落稳且首张真实卡片已绘制完成，或兜底放行（超时/退后台）。
- * 等首张卡片真正画完再退场，把列表首次渲染与封面图解码/布局的开销留在开屏遮挡期间，
- * 避免开屏退场动画与列表出现撞在同一帧造成冷启动掉帧。
+ * 首页布局就绪且首张真实卡片已绘制完成，或兜底放行（超时/退后台）。
+ * 不再等首刷彻底结束：只要首卡真正画完就退场，把列表首次渲染与封面图解码/布局的开销留在开屏遮挡期间，
+ * 避免开屏退场动画与列表出现撞在同一帧造成冷启动掉帧，同时不因后台补拉/刷新中状态把开屏拖长。
  */
 internal fun shouldExitBrandSplashForHome(
     homeContentReady: Boolean,
-    homeFeedSettled: Boolean,
     homeFirstCardDrawn: Boolean,
     holdReleased: Boolean,
-): Boolean = (homeContentReady && homeFeedSettled && homeFirstCardDrawn) || holdReleased
+): Boolean = (homeContentReady && homeFirstCardDrawn) || holdReleased

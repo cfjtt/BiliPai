@@ -162,7 +162,12 @@ class SplashExitAnimationPolicyTest {
         assertFalse(activity.contains("Brand splash exit wait timed out; skipping brand splash"))
         assertTrue(activity.contains("brandSplashIntro.animateTo("))
         assertTrue(activity.contains("shouldExitBrandSplashForHome("))
-        assertTrue(activity.contains("homeFeedSettled = homeFeedSettled"))
+        assertTrue(activity.contains("homeFirstCardDrawn = homeFirstCardDrawn"))
+        // 停留与等待首页并行：不再串行等完首页再播停留
+        assertTrue(activity.contains("val dwellJob = launch"))
+        assertTrue(activity.contains("holdJob.cancel()"))
+        assertTrue(activity.contains("holdProgress = brandSplashHold"))
+        assertFalse(activity.contains("homeFeedSettled = homeFeedSettled"))
     }
 
     @Test

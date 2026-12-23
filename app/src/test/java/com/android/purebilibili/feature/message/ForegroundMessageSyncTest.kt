@@ -49,6 +49,12 @@ class ForegroundMessageSyncTest {
     }
 
     @Test
+    fun pushConnectedSlowsFallbackPollingWithoutDroppingBelowSafetyNet() {
+        assertEquals(15_000L, resolveForegroundMessagePollTimeoutMs(pushConnected = false))
+        assertEquals(60_000L, resolveForegroundMessagePollTimeoutMs(pushConnected = true))
+    }
+
+    @Test
     fun interactionIncreaseTriggersEvenWhenOtherReadMessagesKeepTotalUnchanged() {
         val before = MessageCenterUnread(total = 3, reply = 1, at = 0, like = 0, sysMsg = 0)
         assertTrue(hasNewForegroundInteractions(before, before.copy(reply = 2)))

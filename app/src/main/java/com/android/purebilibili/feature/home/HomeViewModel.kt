@@ -197,6 +197,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.asStateFlow()
 
+    /** 冷启动首屏缓存已展示、后台仍在拉取最新推荐时为 true，驱动顶部细进度条。 */
+    private val _startupRefreshHintVisible = MutableStateFlow(false)
+    val startupRefreshHintVisible = _startupRefreshHintVisible.asStateFlow()
+
     private fun <T> homeStateFlow(selector: (HomeUiState) -> T): StateFlow<T> {
         return HomeStateProjection(uiState, selector)
     }
@@ -352,6 +356,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         undoDismissJob = null
         todayWatchRebuildJob = null
         _isRefreshing.value = false
+        _startupRefreshHintVisible.value = false
         _undoSnapshot = null
         enteredBackgroundAtElapsedMs = null
         _foregroundAutoRefreshDeadlineElapsedMs.value = null
@@ -2190,17 +2195,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(messageUnreadCount = displayed) }
     }
 
-    private suspend fun restoreStartupRecommendFeedFallback(
+    /**
+     * 读取并按当前过滤/屏蔽规则预处理磁盘首屏缓存。
+     * 缓存键包含账号、推荐来源、卡片列数与匿名状态；任一变化都会因键不匹配而失效。
+     */
+    private suspend fun readPreparedStartupRecommendFeed(
         identity: AccountSessionIdentity,
-        failureMessage: String,
-    ): Boolean {
+    ): Pair<HomeStartupFeedKey, kotlinx.collections.immutable.ImmutableList<VideoItem>>? {
         TokenManager.sessionRestored.first { it }
         ensureAccountCurrent(identity)
         val context = getApplication<Application>()
         PluginManager.awaitPluginReady(BuiltinPluginIds.HOME_FEED_ANONYMIZER, awaitContentRules = false)
         val key = withContext(Dispatchers.IO) { VideoRepository.currentHomeStartupFeedKey() }
         val cached = HomeStartupFeedStore.read(context, key)
-        if (cached.isEmpty()) return false
+        if (cached.isEmpty()) return null
 
         JsonPluginManager.initialize(context)
         val feedback = withContext(Dispatchers.IO) { TodayWatchFeedbackStore.getSnapshot(context) }
@@ -2221,8 +2229,53 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (visible.isEmpty() ||
             withContext(Dispatchers.IO) { VideoRepository.currentHomeStartupFeedKey() } != key
-        ) return false
+        ) return null
         ensureAccountCurrent(identity)
+        return key to visible
+    }
+
+    /**
+     * 冷启动首屏缓存（stale-while-revalidate）：网络请求在途时先用上次成功落盘的推荐首屏铺满首页，
+     * 网络返回后由正常流程静默替换为最新内容；仅在首屏仍为空且仍在加载时生效，不覆盖已有结果。
+     */
+    private suspend fun restoreStartupRecommendFeedCache(identity: AccountSessionIdentity) {
+        val (key, visible) = try {
+            readPreparedStartupRecommendFeed(identity) ?: return
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Logger.w("HomeFeed", "restore startup recommend cache failed: ${error.message}")
+            return
+        }
+        var applied = false
+        updateCategoryState(HomeCategory.RECOMMEND) { oldState ->
+            if (oldState.videos.isNotEmpty() || oldState.error != null || !oldState.isLoading) {
+                oldState
+            } else {
+                applied = true
+                oldState.copy(videos = visible, hasMore = false, isLoading = true)
+            }
+        }
+        if (applied) {
+            committedRecommendFeedKey = key
+            _startupRefreshHintVisible.value = true
+            scheduleMissingAvatarsBackfill(HomeCategory.RECOMMEND)
+            Logger.d("HomeFeed", "Serving cached startup recommend feed: ${visible.size} cards")
+        }
+    }
+
+    private suspend fun restoreStartupRecommendFeedFallback(
+        identity: AccountSessionIdentity,
+        failureMessage: String,
+    ): Boolean {
+        val (key, visible) = try {
+            readPreparedStartupRecommendFeed(identity) ?: return false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Logger.w("HomeFeed", "restore startup recommend fallback failed: ${error.message}")
+            return false
+        }
         val content = _uiState.value.homeCategoryContent(HomeCategory.RECOMMEND)
         if (content.videos.isNotEmpty() || !content.isLoading) return false
         committedRecommendFeedKey = key
@@ -2296,6 +2349,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             HomeFeedSourceCursors()
         } else {
             recommendSourceCursors
+        }
+        if (shouldServeStartupRecommendCache(
+                category = currentCategory,
+                isLoadMore = isLoadMore,
+                isManualRefresh = isManualRefresh,
+                currentVideosEmpty = currentCategoryState.videos.isEmpty(),
+            )
+        ) {
+            // 冷启动首屏缓存与网络请求并行：先用磁盘缓存铺满首页，网络返回后静默替换。
+            accountRequests.launch {
+                restoreStartupRecommendFeedCache(identity)
+            }
         }
 
         val response = loadHomeFeedVideos(
@@ -2526,6 +2591,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     rebuildTodayWatchPlan(forceReloadHistory = !isLoadMore && isManualRefresh)
                 }
             }
+        }
+        if (currentCategory == HomeCategory.RECOMMEND && !isLoadMore) {
+            // 首屏缓存的后台刷新已完成（成功或失败），收起顶部细进度条。
+            _startupRefreshHintVisible.value = false
         }
         return refreshNewItemsCount
     }

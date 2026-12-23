@@ -227,7 +227,8 @@ fun ChatScreen(
             if (showSettings) return@repeatOnLifecycle
             while (isActive) {
                 viewModel.refreshMessages()
-                delay(5_000L)
+                // 推送到达时会经 ForegroundMessageSync.snapshot 立即补拉，这里只做低频兜底。
+                delay(15_000L)
             }
         }
     }
@@ -351,6 +352,13 @@ fun ChatScreen(
     val peerName = if (sessionType == 1) uiState.userInfo?.name?.takeIf { it.isNotBlank() } ?: userName else userName
     val face = uiState.userInfo?.face?.takeIf { it.isNotBlank() } ?: userFace
     val foregroundMessageSnapshot by ForegroundMessageSync.snapshot.collectAsStateWithLifecycle()
+    // 实时推送 / 前台同步刷新消息快照后，聊天页立即补拉最新消息，不再依赖 5 秒轮询。
+    LaunchedEffect(foregroundMessageSnapshot, chatWorkActive) {
+        if (!chatWorkActive) return@LaunchedEffect
+        if (foregroundMessageSnapshot?.identity == accountIdentity) {
+            viewModel.refreshMessages()
+        }
+    }
     val accountUnreadTotal = foregroundMessageSnapshot
         ?.takeIf { it.identity == accountIdentity }
         ?.unread

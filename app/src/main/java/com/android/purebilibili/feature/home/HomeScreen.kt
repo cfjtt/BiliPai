@@ -351,6 +351,7 @@ internal fun HomeScreen(
     val pendingMemoryRecovery by viewModel.pendingMemoryRecovery.collectAsStateWithLifecycle()
     val feedNavigation = rememberHomeFeedNavigationCallbacks(onVideoClick, onSpaceClick, onLiveClick)
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val startupRefreshHintVisible by viewModel.startupRefreshHintVisible.collectAsStateWithLifecycle()
     // 首页首屏数据落稳信号：首刷完成（有内容、非加载中、无错误）且稳定窗口内没有再次刷新/替换。
     val onHomeFeedSettled = LocalOnHomeFeedSettled.current
     val homeFeedSettled by remember(viewModel) {
@@ -369,6 +370,11 @@ internal fun HomeScreen(
         if (!isRefreshing) notifySettled()
     }
     val currentCategory by viewModel.currentCategory.collectAsStateWithLifecycle()
+    val showStartupRefreshHint = shouldShowStartupRefreshHint(
+        hintPending = startupRefreshHintVisible,
+        category = currentCategory,
+        pageActive = isTopLevelActive && pageOnScreen,
+    )
     val displayedTabIndexFromState by viewModel.displayedTabIndex.collectAsStateWithLifecycle()
     val displayedTabEntryFromState by viewModel.displayedTabEntry.collectAsStateWithLifecycle()
     val popularSubCategory by viewModel.popularSubCategory.collectAsStateWithLifecycle()
@@ -2343,6 +2349,7 @@ internal fun HomeScreen(
             wrappedOnVideoClick = wrappedOnVideoClick,
             onDismissVideoCallback = onDismissVideoCallback,
             homeChromeBlurEnabled = homeChromeBlurEnabled,
+            startupRefreshVisible = showStartupRefreshHint,
         )
         } // Unified header/feed depth snapshot
         } // VideoPreviewPeekSession scope
@@ -3131,6 +3138,7 @@ private fun BoxScope.HomeChromeOverlayHost(
     wrappedOnVideoClick: (HomeVideoClickRequest) -> Unit,
     onDismissVideoCallback: (VideoItem) -> Unit,
     homeChromeBlurEnabled: Boolean,
+    startupRefreshVisible: Boolean,
 ) {
     val headerDepthDensity = LocalDensity.current
     Box(
@@ -3213,6 +3221,7 @@ private fun BoxScope.HomeChromeOverlayHost(
                     forceLowBlurBudget = forceLowBlurBudget,
                     interactionBudget = homeInteractionMotionBudget,
                     uiSkinDecoration = homeUiSkinDecoration,
+                    startupRefreshVisible = startupRefreshVisible,
                 )
             }
         }
