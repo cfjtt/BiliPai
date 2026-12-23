@@ -3,6 +3,7 @@ package com.android.purebilibili.feature.partition
 
 import com.android.purebilibili.app.StatusBarScrollToTopHandler
 import com.android.purebilibili.feature.home.collectAsHomeFeedState
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.AppInteractionColors
@@ -1933,7 +1934,9 @@ private fun PartitionVideoList(
                         durationStyle = homeDurationStyle,
                         showPublishTime = showHomePublishTime,
                         transparentCardBackground = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .videoEntryPrewarm(video.bvid, video.aid, video.cid),
                         onClick = { onVideoClick(video) },
                     )
                 }

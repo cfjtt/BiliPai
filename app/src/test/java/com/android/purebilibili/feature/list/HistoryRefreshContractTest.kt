@@ -56,15 +56,19 @@ class HistoryRefreshContractTest {
     @Test
     fun bottomHistoryTab_refreshesWhenPagerPageBecomesActive() {
         val source = sourceText("src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
-        val historySection = source.substringAfter("BiliPaiNavEntryContentRole.HISTORY")
+        val historySection = source.substringAfter("fun RenderHistoryEntryContent")
 
         assertTrue(
             historySection.contains("isBottomPagerPageActive"),
             "历史记录底栏页必须感知 pager 激活状态"
         )
         assertTrue(
-            historySection.contains("historyViewModel.loadData("),
-            "历史记录底栏页激活时必须重新拉取列表"
+            historySection.contains("historyViewModel.enterBrowsingSession("),
+            "历史记录底栏页重新进入（新会话）时必须重新拉取列表"
+        )
+        assertTrue(
+            historySection.contains("historyBrowsingSessionKey"),
+            "历史记录底栏页必须按底栏会话键决定是否重新拉取最新排序"
         )
     }
 

@@ -214,6 +214,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var recommendRefreshFillGeneration = 0L
     private var committedFollowPagination: com.android.purebilibili.data.repository.DynamicPaginationState? = null
     private val feedRequests = HomeFeedRequestCoordinator()
+    /** 首次加载收尾瞬间被协调器拒绝的分页请求，待请求槽释放后自动补发一次。 */
+    private val pendingAppendTargets: MutableSet<HomeFeedRequestTarget> =
+        java.util.concurrent.ConcurrentHashMap.newKeySet()
     private var startupVideoPrewarmUsed = false
     private var startupVideoPrewarmTarget: Pair<String, Long>? = null
     private var startupVideoPrewarmJob: Job? = null
@@ -1651,19 +1654,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         popularSubCategory: PopularSubCategory,
         kind: HomeFeedRequestKind,
         load: suspend () -> Unit,
-    ): Boolean = feedRequests.start(
-        target = homeFeedRequestTarget(category, popularSubCategory),
-        kind = kind,
-        launchRequest = { block -> accountRequests.launch { block() } },
-    ) {
-        try {
-            load()
-        } catch (error: CancellationException) {
-            // 此时仍持有该分类的执行权；下一请求在清理完成后才能开始写入加载态。
-            val clearLoading: (CategoryContent) -> CategoryContent = { it.copy(isLoading = false) }
-            if (category == HomeCategory.POPULAR) updatePopularCategoryState(popularSubCategory, clearLoading)
-            else updateCategoryState(category, clearLoading)
-            throw error
+    ): Boolean {
+        val target = homeFeedRequestTarget(category, popularSubCategory)
+        return feedRequests.start(
+            target = target,
+            kind = kind,
+            launchRequest = { block -> accountRequests.launch { block() } },
+            onFinished = if (kind == HomeFeedRequestKind.INITIAL) {
+                {
+                    if (pendingAppendTargets.remove(target)) {
+                        accountRequests.launch {
+                            if (accountRequests.isCurrent() && category == _uiState.value.currentCategory) {
+                                loadMore(category, popularSubCategory)
+                            }
+                        }
+                    }
+                }
+            } else null,
+        ) {
+            try {
+                load()
+            } catch (error: CancellationException) {
+                // 此时仍持有该分类的执行权；下一请求在清理完成后才能开始写入加载态。
+                val clearLoading: (CategoryContent) -> CategoryContent = { it.copy(isLoading = false) }
+                if (category == HomeCategory.POPULAR) updatePopularCategoryState(popularSubCategory, clearLoading)
+                else updateCategoryState(category, clearLoading)
+                throw error
+            }
         }
     }
 
@@ -2107,12 +2124,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        launchFeedRequest(category, popularSubCategory, HomeFeedRequestKind.APPEND) {
+        val target = homeFeedRequestTarget(category, popularSubCategory)
+        val started = launchFeedRequest(category, popularSubCategory, HomeFeedRequestKind.APPEND) {
             com.android.purebilibili.core.util.Logger.d(
                 "HomeFeed",
                 "loadMore 触发 category=$currentCategory current=${categoryState.videos.size}",
             )
             fetchData(isLoadMore = true, category = category, popularSubCategory = popularSubCategory)
+        }
+        if (!started && feedRequests.isInitialActive(target)) {
+            // 首次加载可能已提交列表状态但尚未释放请求槽：此时分页会被协调器拒绝，
+            // 登记后在首次请求完成回调里补发，避免列表停在底部直到页面状态变化才加载。
+            pendingAppendTargets.add(target)
         }
     }
 

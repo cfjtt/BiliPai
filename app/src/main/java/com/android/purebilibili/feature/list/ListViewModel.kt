@@ -272,8 +272,6 @@ class HistoryViewModel(application: Application) : BaseListViewModel(application
     private var startupLoadsActivated = false
     private var browsingSessionStarted = false
     private var browsingSessionKey: Any? = null
-    private var pendingRefreshOnReturn = false
-    private var returnRefreshJob: Job? = null
 
     /** A tab visit survives playback; a standalone history entry uses its ViewModel lifetime. */
     fun enterBrowsingSession(sessionKey: Any? = null) {
@@ -283,29 +281,12 @@ class HistoryViewModel(application: Application) : BaseListViewModel(application
         loadData(showLoading = _uiState.value.items.isEmpty())
     }
 
-    /** 记录从历史页打开了内容，返回历史页且转场结束后自动静默刷新排序与新增记录。 */
-    fun markPendingRefreshOnReturn() {
-        pendingRefreshOnReturn = true
-    }
-
     fun setPageActive(active: Boolean) {
         isPageActive = active
         if (active) {
+            // 从播放页返回只原位更新观看进度，保持打开历史页时的列表顺序；
+            // 服务端最新排序在下次重新进入历史页（新会话）时再加载。
             updateCachedHistoryProgress()
-            if (pendingRefreshOnReturn && !historyClearInProgress) {
-                pendingRefreshOnReturn = false
-                returnRefreshJob?.cancel()
-                returnRefreshJob = accountRequests.launch {
-                    // 等待共享元素返回转场稳定后再拉取新排序，避免转场中途卡片跳位。
-                    delay(420L)
-                    if (isPageActive && !historyClearInProgress) {
-                        refreshHistory(userInitiated = false)
-                    }
-                }
-            }
-        } else {
-            returnRefreshJob?.cancel()
-            returnRefreshJob = null
         }
         if (active && !startupLoadsActivated) {
             startupLoadsActivated = true
@@ -315,9 +296,6 @@ class HistoryViewModel(application: Application) : BaseListViewModel(application
     override fun onAccountChanged() {
         startupLoadsActivated = false
         browsingSessionStarted = false
-        pendingRefreshOnReturn = false
-        returnRefreshJob?.cancel()
-        returnRefreshJob = null
         recapSnapshots.clear()
         historySearchQuery = ""
         historyPagingJob?.cancel()
@@ -586,9 +564,6 @@ class HistoryViewModel(application: Application) : BaseListViewModel(application
 
     fun refreshHistory(userInitiated: Boolean = true) {
         if (historyClearInProgress) return
-        pendingRefreshOnReturn = false
-        returnRefreshJob?.cancel()
-        returnRefreshJob = null
         if (userInitiated) {
             _isRefreshingState.value = true
         }

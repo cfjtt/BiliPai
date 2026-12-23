@@ -4,6 +4,7 @@ import com.android.purebilibili.core.ui.components.VideoStatusBadges
 import com.android.purebilibili.core.ui.components.wallpaperAwareMediaCardBackground
 import com.android.purebilibili.core.ui.AppContentColors
 
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.feature.personal.PersonalMediaCardFrame
 import com.android.purebilibili.feature.personal.rememberPersonalCardVideoTransition
 import coil3.request.crossfade
@@ -237,6 +238,13 @@ internal fun HistoryPersonalCard(
 ) {
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
     val video = item.videoItem
+    // 历史/收藏搜索等入口共用此卡：稳定可见后预热详情、播放地址与首段码流。
+    val entryPrewarmModifier = modifier.videoEntryPrewarm(
+        bvid = video.bvid,
+        aid = video.aid,
+        cid = video.cid,
+        enabled = !batchMode,
+    )
     val context = LocalContext.current
     val sponsorStatusLabel = rememberSponsorFeedBadgeLabel(video.bvid)
     val coverShape = AppShapes.mediaCardShape()
@@ -398,7 +406,7 @@ internal fun HistoryPersonalCard(
             stackedSupportingContentAtBottom = matchRowHeight,
             selected = selected,
             coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
-            modifier = modifier
+            modifier = entryPrewarmModifier
                 .then(contentContainer?.modifier ?: transition.shellModifier)
                 .then(transition.bounds.cardModifier),
             nativeSnapshotModifier = transition.nativeCardSnapshot.modifier,
@@ -456,7 +464,7 @@ internal fun HistoryPersonalCard(
         fillInfoHeight = true,
         coverAspectRatio = HISTORY_CARD_COVER_ASPECT_RATIO,
         horizontalCoverMaxWidthDp = HISTORY_CARD_COVER_MAX_WIDTH_DP,
-        modifier = modifier
+        modifier = entryPrewarmModifier
             .fillMaxWidth()
             .then(contentContainer?.modifier ?: transition.shellModifier)
             .clip(coverShape)

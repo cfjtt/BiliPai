@@ -22,6 +22,7 @@ import com.android.purebilibili.core.ui.*
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.feature.home.components.cards.HomeStyleSingleColumnVideoCard
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.android.purebilibili.R
@@ -138,6 +139,7 @@ internal fun SpaceWebVideosScreen(
                         HomeStyleSingleColumnVideoCard(
                             video = video, sourceRoute = "space_web_videos/$mid",
                             transitionEnabled = false, showPublishTime = true,
+                            modifier = Modifier.videoEntryPrewarm(video.bvid, video.aid, video.cid),
                             onClick = { onVideoClick(video) },
                         )
                     }

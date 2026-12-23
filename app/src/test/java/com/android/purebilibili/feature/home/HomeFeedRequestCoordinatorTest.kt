@@ -141,6 +141,22 @@ class HomeFeedRequestCoordinatorTest {
     }
 
     @Test
+    fun initialCompletionCallbackRunsAfterRequestSlotIsReleased() = runTest {
+        val coordinator = HomeFeedRequestCoordinator()
+        val complete = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val launcher: (suspend () -> Unit) -> Job = { block -> launch { block() } }
+        assertTrue(coordinator.start(recommend, HomeFeedRequestKind.INITIAL, launcher, onFinished = {
+            events += "finished:initialActive=${coordinator.isInitialActive(recommend)}"
+        }) { complete.await() })
+        assertTrue(coordinator.isInitialActive(recommend))
+        complete.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("finished:initialActive=false"), events)
+        assertFalse(coordinator.isInitialActive(recommend))
+    }
+
+    @Test
     fun ordinaryCategoryIdentityIgnoresPopularSelectionWhilePopularSubcategoriesStayIndependent() {
         assertEquals(recommend, homeFeedRequestTarget(HomeCategory.RECOMMEND, PopularSubCategory.RANKING))
         assertFalse(

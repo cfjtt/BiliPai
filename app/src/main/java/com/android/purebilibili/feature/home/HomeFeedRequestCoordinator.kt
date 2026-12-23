@@ -26,6 +26,7 @@ internal class HomeFeedRequestCoordinator {
         target: HomeFeedRequestTarget,
         kind: HomeFeedRequestKind,
         launchRequest: (suspend () -> Unit) -> Job,
+        onFinished: (() -> Unit)? = null,
         load: suspend () -> Unit,
     ): Boolean {
         if (kind == HomeFeedRequestKind.INITIAL) {
@@ -49,9 +50,14 @@ internal class HomeFeedRequestCoordinator {
             if (active[target] === request) active.remove(target)
             if (initial === request) initial = null
             if (interaction === request) interaction = null
+            onFinished?.invoke()
         }
         return true
     }
+
+    /** 首次加载是否仍占用请求槽（含已提交状态、尚未退出完成回调的收尾阶段）。 */
+    fun isInitialActive(target: HomeFeedRequestTarget): Boolean =
+        active[target]?.kind == HomeFeedRequestKind.INITIAL
 
     fun cancelInitial() {
         initial?.job?.cancel()

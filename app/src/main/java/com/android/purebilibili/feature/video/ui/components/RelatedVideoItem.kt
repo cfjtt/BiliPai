@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.video.ui.components
 
 import com.android.purebilibili.feature.plugin.FeedVideoStatusBadges
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.ui.components.rememberContentImageDimFilter
 import com.android.purebilibili.core.ui.transition.NavigationReturnLandingStyle
@@ -352,6 +353,7 @@ fun RelatedVideoItem(
 
     Box(
         modifier = modifier
+            .videoEntryPrewarm(video.bvid, video.aid, video.cid)
             .fillMaxWidth()
             .padding(vertical = 5.dp)
             .onPlaced { coordinates ->

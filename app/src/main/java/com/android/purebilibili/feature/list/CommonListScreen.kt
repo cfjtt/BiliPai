@@ -1360,7 +1360,6 @@ fun CommonListScreen(
                                         onUpClick = onUpClick,
                                         onRecapUpsClick = onRecapUpsClick,
                                         onPlayMemory = { pick ->
-                                            historyViewModel.markPendingRefreshOnReturn()
                                             onVideoClick(pick.bvid, pick.cid, pick.coverUrl, false)
                                         },
                                     )
@@ -1398,7 +1397,6 @@ fun CommonListScreen(
                                 homeDurationStyle = homeSettings.homeDurationStyle,
                                 compactStatsOnCover = homeSettings.compactVideoStatsOnCover,
                                 onVideoClick = { bvid, cid, coverUrl, isVertical ->
-                                    historyViewModel.markPendingRefreshOnReturn()
                                     onVideoClick(bvid, cid, coverUrl, isVertical)
                                 },
                                 onCollectionClick = onCollectionClick,

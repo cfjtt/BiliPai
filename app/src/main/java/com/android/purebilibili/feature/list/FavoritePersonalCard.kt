@@ -8,6 +8,7 @@ import com.android.purebilibili.core.ui.components.VideoStatusBadges
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.feedContentTypography
 import com.android.purebilibili.feature.home.components.cards.resolveVideoCardCoverOverlayTextShadow
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 
 import coil3.request.crossfade
 
@@ -95,6 +96,13 @@ internal fun FavoritePersonalCard(
 ) {
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
     val context = LocalContext.current
+    // 收藏夹详情/收藏搜索共用此卡：稳定可见后预热详情、播放地址与首段码流。
+    val entryPrewarmModifier = modifier.videoEntryPrewarm(
+        bvid = item.bvid,
+        aid = item.aid,
+        cid = item.cid,
+        enabled = !batchMode,
+    )
     val sponsorStatusLabel = rememberSponsorFeedBadgeLabel(item.bvid)
     val cardShape = AppShapes.container(ContainerLevel.Card)
     val transition = rememberPersonalCardVideoTransition(
@@ -180,7 +188,7 @@ internal fun FavoritePersonalCard(
         stacked = stacked,
         horizontalCoverMaxWidthDp = com.android.purebilibili.feature.home.components.cards.WIDE_LIST_COVER_MAX_WIDTH_DP,
         coverModifier = transition.bounds.coverModifier,
-        modifier = modifier
+        modifier = entryPrewarmModifier
             .then(transition.shellModifier)
             .then(transition.bounds.cardModifier),
         nativeSnapshotModifier = transition.nativeCardSnapshot.modifier,

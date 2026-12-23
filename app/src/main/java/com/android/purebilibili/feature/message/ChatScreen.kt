@@ -2,6 +2,7 @@
 package com.android.purebilibili.feature.message
 
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
+import com.android.purebilibili.feature.home.components.cards.videoEntryPrewarm
 import com.android.purebilibili.core.ui.transition.AppTopBarBackCapsule
 import com.android.purebilibili.core.ui.transition.LocalNavBackButtonAutoLabel
 import com.android.purebilibili.core.ui.transition.NavBackButtonLabelSpec
@@ -1475,6 +1476,7 @@ private fun MessageLargeVideoCard(
 
     Column(
         modifier = modifier
+            .videoEntryPrewarm(preview.bvid)
             .onPlaced { cardCoordinates.value = it }
             .videoCardSourceAnchor(
                 preview.bvid,
