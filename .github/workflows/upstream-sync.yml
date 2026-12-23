@@ -1,9 +1,12 @@
 name: Sync Upstream
 
 # 每天自动检测原作者仓库（jay3-yy/BiliPai）是否有新提交：
-# 有更新则合并到 fork 的 workbuddy-fresh 分支（冲突时自动采用 -X ours 保留 fork 的开屏 / 更新源等改动，
-# 并移除上游自带的 workflow），合并后触发 Fork Release APK 重新打包发布，
-# 实现“上游更新 → 自动同步 → 自动打包 → 应用内自动更新”。
+# 有更新则合并到 fork 的 workbuddy-fresh 分支（无冲突时自动合并并移除上游自带的 workflow），
+# 合并后触发 Fork Release APK 重新打包发布，实现“上游更新 → 自动同步 → 自动打包 → 应用内自动更新”。
+#
+# 冲突处理原则：绝不用 -X ours/theirs 静默解决冲突（否则会悄悄丢掉 fork 定制或上游更新），
+# 而是立即中止本次同步（不推送、不打包），把冲突文件写进 GitHub Issue 并让任务失败提醒；
+# 本地按“保留 fork 定制 + 合入上游更新”手动合并推送后，下一次定时同步会自动继续。
 #
 # 说明：GitHub 的定时任务只在默认分支上运行，因此默认分支 main 上保留一份本文件作为定时入口；
 # 它实际检出、合并、推送、发布的对象始终是 workbuddy-fresh 分支。
@@ -23,6 +26,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write
 
 concurrency:
   group: upstream-sync-workbuddy-fresh
@@ -65,13 +69,20 @@ jobs:
           UPSTREAM_SUBJECT=$(git log -1 --pretty=%s "$UPSTREAM_SHA")
           echo "检测到上游新提交：${UPSTREAM_SHA} ${UPSTREAM_SUBJECT}"
           if ! git merge --no-edit "$UPSTREAM_SHA"; then
-            echo "::warning::上游合并存在冲突，自动改用 -X ours 保留 fork 侧改动"
+            CONFLICT_FILES="$(git diff --name-only --diff-filter=U | sort -u)"
             git merge --abort || true
-            if ! git merge --no-edit -X ours "$UPSTREAM_SHA"; then
-              git merge --abort || true
-              echo "::error::自动合并失败，请手动同步上游 ${UPSTREAM_SHA} 后再继续"
-              exit 1
-            fi
+            {
+              echo "conflict=true"
+              echo "upstream_sha=${UPSTREAM_SHA}"
+              echo "conflict_files<<__CONFLICT_EOF__"
+              echo "$CONFLICT_FILES"
+              echo "__CONFLICT_EOF__"
+            } >> "$GITHUB_OUTPUT"
+            echo "::error::上游合并存在冲突，已中止本次同步（未推送、未打包），需手动合并并保留 fork 定制："
+            while IFS= read -r f; do
+              [ -n "$f" ] && echo "::error file=$f::与上游存在合并冲突，需要手动处理"
+            done <<< "$CONFLICT_FILES"
+            exit 0
           fi
 
           # 合并上游后清理上游自带的 workflow，只保留 fork 自己的两个工作流
@@ -93,6 +104,38 @@ jobs:
           git push origin "HEAD:${TARGET_BRANCH}"
           echo "updated=true" >> "$GITHUB_OUTPUT"
           echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Report upstream merge conflict
+        if: steps.sync.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.sync.outputs.upstream_sha }}
+          CONFLICT_FILES: ${{ steps.sync.outputs.conflict_files }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${UPSTREAM_SHA:0:7}"
+          TITLE="上游同步冲突：需要手动合并 ${SHORT_SHA}"
+          BODY=$(cat <<EOF
+          自动同步上游提交 \`${UPSTREAM_SHA}\` 时发生合并冲突，本次已中止同步：**没有推送合并结果，也没有触发 APK 打包**，远端分支保持原样。
+
+          冲突文件：
+          \`\`\`
+          ${CONFLICT_FILES}
+          \`\`\`
+
+          处理方式：
+          1. 在本地拉取上游该提交并合并到 \`${TARGET_BRANCH}\`，冲突处同时保留 fork 定制与上游更新（不要用 \`-X ours/theirs\` 整边覆盖）；
+          2. 运行相关单测并推送 \`${TARGET_BRANCH}\`；
+          3. 下一次定时同步会自动识别上游已包含并继续后续发布流程。
+          EOF
+          )
+          EXISTING=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "上游同步冲突 in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${GITHUB_REPOSITORY}" --body "$BODY"
+          else
+            gh issue create --repo "${GITHUB_REPOSITORY}" --title "$TITLE" --body "$BODY"
+          fi
+          exit 1
 
       - name: Trigger fork release build
         if: steps.sync.outputs.updated == 'true'
