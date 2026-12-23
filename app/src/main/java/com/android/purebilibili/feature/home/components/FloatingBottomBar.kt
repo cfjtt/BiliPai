@@ -246,12 +246,14 @@ fun PlainMiuixFloatingBottomBar(
     modifier: Modifier = Modifier,
     colors: FloatingBottomBarColors = FloatingBottomBarDefaults.colors(),
     indicatorContainerColor: Color = colors.indicatorColor.copy(alpha = 0.14f),
+    shellShape: androidx.compose.ui.graphics.Shape = resolveSharedBottomBarCapsuleShape(),
     shellOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val safeCount = tabsCount.coerceAtLeast(1)
     val maxIndex = safeCount - 1
     val shape = remember { resolveSharedBottomBarCapsuleShape() }
+    val shell = shellShape
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
@@ -271,16 +273,16 @@ fun PlainMiuixFloatingBottomBar(
                 translationX = rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
             }
             .dropShadow(
-                shape = shape,
+                shape = shell,
                 shadow = Shadow(radius = 10.dp, color = Color.Black, alpha = 0.16f),
             )
-            .background(colors.containerColor, shape),
+            .background(colors.containerColor, shell),
     ) {
         if (shellOverlay != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(shape),
+                    .clip(shell),
                 content = shellOverlay,
             )
         }
@@ -683,6 +685,7 @@ fun FloatingBottomBar(
     pagerTargetPositionProvider: (() -> Float)? = null,
     isPagerNavigatingProvider: (() -> Boolean)? = null,
     enabled: Boolean = true,
+    shellShape: androidx.compose.ui.graphics.Shape = resolveSharedBottomBarCapsuleShape(),
     shellOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -711,7 +714,7 @@ fun FloatingBottomBar(
     val horizontalPadding = contentHorizontalPadding.coerceAtLeast(0.dp)
     val verticalPadding = contentVerticalPadding.coerceIn(0.dp, shellHeight.coerceAtLeast(0.dp) / 2)
     val horizontalPaddingLatest = rememberUpdatedState(horizontalPadding)
-    val pillShape = remember { resolveSharedBottomBarCapsuleShape() }
+    val pillShape = shellShape
     val isBlurMode = mode == FloatingBottomBarMode.Blur
     val adaptiveReadabilityEnabled = isLiquidGlassMode &&
         liquidGlassTuning.readabilityMode == LiquidGlassReadabilityMode.ADAPTIVE

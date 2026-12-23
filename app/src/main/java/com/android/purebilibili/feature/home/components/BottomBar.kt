@@ -508,6 +508,15 @@ internal data class AndroidNativeIndicatorSpec(
 internal fun resolveSharedBottomBarCapsuleShape(): androidx.compose.ui.graphics.Shape =
     AppShapes.SelectionIndicator
 
+/** 贴底悬浮底栏外壳：顶部保留胶囊圆角，底部直角紧贴屏幕底边。 */
+internal fun resolveSharedBottomBarDockedCapsuleShape(): androidx.compose.ui.graphics.Shape =
+    androidx.compose.foundation.shape.RoundedCornerShape(
+        topStartPercent = 50,
+        topEndPercent = 50,
+        bottomEndPercent = 0,
+        bottomStartPercent = 0,
+    )
+
 /** 浮动 dock 内容水平内边距：对齐系统桌面浮动底栏的 12dp 基准，玻璃与原生路径共用。 */
 internal fun resolveBiliPaiFloatingBottomBarContentPadding(): Dp = AppSpacingTokens.Medium
 
@@ -4775,6 +4784,7 @@ private fun BiliPaiFloatingBottomBarChrome(
                                 onReselected = floatingOnReselected,
                                 tabsCount = totalItems,
                                 modifier = dockModifier,
+                                shellShape = resolveSharedBottomBarDockedCapsuleShape(),
                                 colors = floatingColors,
                                 indicatorContainerColor = themedIndicatorContainerColor
                                     ?: floatingColors.indicatorColor.copy(alpha = 0.14f),
@@ -4800,6 +4810,7 @@ private fun BiliPaiFloatingBottomBarChrome(
                                     backdrop = miuixBackdrop,
                                     tabsCount = totalItems,
                                     modifier = dockModifier,
+                                    shellShape = resolveSharedBottomBarDockedCapsuleShape(),
                                     mode = floatingMode,
                                     contentHorizontalPadding = contentHorizontalPadding,
                                     colors = floatingColors,
@@ -4970,7 +4981,7 @@ private fun BiliPaiFloatingBottomBarChrome(
                             hasKeyword = true
                         )?.let { searchExpansionOverride = it }
                     },
-                    shape = resolveSharedBottomBarCapsuleShape(),
+                    shape = resolveSharedBottomBarDockedCapsuleShape(),
                     miuixBackdrop = miuixBackdrop,
                     containerColor = if (usePlainMiuixFloatingBar) {
                         biliPaiContainerColor.copy(alpha = 1f)
@@ -5001,12 +5012,8 @@ private fun BiliPaiFloatingBottomBarChrome(
             // 合并底栏已分配导航行宽度；只在独立底栏中通过约束取得窗口宽度。
             Box(Modifier.fillMaxWidth()) { chromeContent(embeddedDockWidth) }
         } else {
-            BoxWithConstraints(
-                Modifier.fillMaxWidth().padding(
-                    bottom = AppSpacingTokens.ExtraLarge +
-                        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding(),
-                ),
-            ) {
+            // 悬浮底栏贴住屏幕底边：不再叠加系统导航条/额外留白抬高。
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
                 chromeContent(maxWidth)
             }
         }

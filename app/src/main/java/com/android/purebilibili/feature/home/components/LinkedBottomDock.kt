@@ -340,18 +340,16 @@ internal fun LinkedBottomDock(
         val nowPlayingSlot = playbackPresence.content
 
         val nativeMiuixNavigation = com.android.purebilibili.core.ui.isMiuixNonGlassEnabled() && !hasUiSkinDecoration
-        val shape = resolveSharedBottomBarCapsuleShape()
+        // 贴底悬浮底栏：顶部胶囊圆角、底部直角，与屏幕底边紧贴。
+        val shape = resolveSharedBottomBarDockedCapsuleShape()
         val contentColor = AppContentColors.primaryText()
         // Only glass accents use the exact picked color; native and neutral actions retain their roles.
         val accentColor = AppContentColors.selectionAccent(glassEnabled)
         val navigationColor = com.android.purebilibili.core.ui.AppInteractionColors.nativeNavigation(
             com.android.purebilibili.core.ui.AppNavigationColorRole.BAR,
         )?.selectedContent ?: accentColor
-        val navBarBottomPadding = WindowInsets.navigationBarsIgnoringVisibility
-            .asPaddingValues()
-            .calculateBottomPadding()
-        // 未开启系统底部导航条时保证最小 20dp 底部抬高间距，避免悬浮底栏贴边过低。
-        val effectiveDockBottomPadding = maxOf(navBarBottomPadding + 8.dp, 20.dp)
+        // 悬浮底栏贴住屏幕底边：不再叠加系统导航条/额外留白抬高，底部与手机底框紧贴。
+        val effectiveDockBottomPadding = 0.dp
         BoxWithConstraints(
             // 仅底栏自己的输入态避让键盘。顶部搜索或其他页面收键盘时，
             // 首页底栏保持原落点，不能跟随尚未归零的 IME inset 上下跳动。
