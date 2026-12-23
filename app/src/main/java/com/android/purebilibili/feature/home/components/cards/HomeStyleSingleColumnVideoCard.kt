@@ -86,6 +86,8 @@ import com.android.purebilibili.core.util.HapticType
 import com.android.purebilibili.core.util.rememberHapticFeedback
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.feature.home.resolveHomeCoverRequestSpec
+import com.android.purebilibili.feature.home.rememberOfficial43CoverState
+import com.android.purebilibili.feature.home.withOfficial43CoverState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import kotlinx.coroutines.launch
@@ -183,9 +185,11 @@ internal fun HomeStyleSingleColumnVideoCard(
             strategy = coverDisplayStrategy,
         )
     }
-    val stationaryCoverSource = remember(video.pic, video.pic43, coverRequestSpec) {
+    val official43State = rememberOfficial43CoverState(video, coverRequestSpec)
+    val coverVideo = video.withOfficial43CoverState(official43State)
+    val stationaryCoverSource = remember(coverVideo.pic, coverVideo.pic43, coverRequestSpec) {
         com.android.purebilibili.feature.home.resolveHomeCoverImageSource(
-            video = video,
+            video = coverVideo,
             useLowQualityCover = useLowQualityCover,
             requestSpec = coverRequestSpec,
         )

@@ -202,8 +202,9 @@ internal fun VideoPlayerOutputStage(
     )
 
     // 退出竖屏全屏保留 PlayerView，由 AndroidView.update 接回共享播放器。
-    // HDR/杜比视界在平板同窗全屏或伴随分栏下必须使用 SurfaceView，切全屏时按宿主状态重建
-    // PlayerView 以创建全新 fullscreen SurfaceControl，避免停留在旧分栏位置。
+    // 同窗全屏（平板/伴随分栏或手机竖屏单视频全屏）下使用 SurfaceView 时，切全屏按宿主状态重建
+    // PlayerView 以创建全新 SurfaceControl，避免停留在旧视口位置或退出裁切。
+    val isPortraitWindow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
     val isInWindowFullscreenHost = fullscreenMotion != null ||
         LocalAppWindowAdaptiveInfo.current.displayContext.usesInWindowFullscreen
     // 手机竖屏窗口内单视频全屏：窗口不旋转、内联与全屏复用同一宿主，
@@ -218,6 +219,7 @@ internal fun VideoPlayerOutputStage(
         companionFillsWindow = LocalCompanionVideoFillsWindow.current,
         isFullscreen = params.isFullscreen,
         isPortraitWindowFullscreen = isPortraitWindowFullscreenHost,
+        isPortraitWindow = isPortraitWindow,
     )
     var lastSurfaceViewFullscreenKey by remember { mutableStateOf(surfaceViewFullscreenKey) }
     var awaitingSurfaceRebuildFirstFrame by remember { mutableStateOf(false) }

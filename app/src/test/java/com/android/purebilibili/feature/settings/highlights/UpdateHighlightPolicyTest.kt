@@ -12,6 +12,120 @@ import kotlin.test.assertTrue
 
 class UpdateHighlightPolicyTest {
     @Test
+    fun upgradeFrom692ShowsSupportFirstAndFeatureHighlightsFor0151() {
+        val upgraded = prepareUpdateHighlights(
+            history = UpdateHighlightHistory(
+                lastVersionCode = 692,
+                pendingIds = emptySet(),
+            ),
+            currentVersionCode = 693,
+            isExistingInstall = true,
+        )
+        val entries = latestReleaseHighlights(693)
+        assertEquals(6, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.introducedVersionCode == 693 })
+        assertEquals(UpdateHighlightAction.OPEN_DONATE, entries.first().action)
+        assertTrue(entries.drop(1).none { it.action == UpdateHighlightAction.OPEN_DONATE })
+        assertTrue(entries.any { it.id.startsWith("glass_contour_material_") })
+        assertTrue(entries.any { it.id.startsWith("official_cover43_home_") })
+        assertTrue(entries.any { it.id.startsWith("free_drag_page_policy_") })
+        assertTrue(entries.any { it.id.startsWith("player_mute_live_sheet_") })
+        assertTrue(entries.any { it.id.startsWith("portrait_fs_sponsor_badge_") })
+        assertEquals(entries, resolveAutomaticReleaseHighlights(693, upgraded.pendingIds, AppThemeSettings()))
+    }
+
+    @Test
+    fun upgradeFrom691ShowsSupportFirstAndFeatureHighlightsFor0150() {
+        val upgraded = prepareUpdateHighlights(
+            history = UpdateHighlightHistory(
+                lastVersionCode = 691,
+                pendingIds = emptySet(),
+            ),
+            currentVersionCode = 692,
+            isExistingInstall = true,
+        )
+        val entries = latestReleaseHighlights(692)
+        assertEquals(6, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.introducedVersionCode == 692 })
+        assertEquals(UpdateHighlightAction.OPEN_DONATE, entries.first().action)
+        assertTrue(entries.drop(1).none { it.action == UpdateHighlightAction.OPEN_DONATE })
+        assertTrue(entries.any { it.id.startsWith("official_vibration_track_") })
+        assertTrue(entries.any { it.id.startsWith("free_drag_return_morph_") })
+        assertTrue(entries.any { it.id.startsWith("settings_consolidate_exit_") })
+        assertTrue(entries.any { it.id.startsWith("player_gesture_elevation_") })
+        assertTrue(entries.any { it.id.startsWith("home_missing_token_notice_") })
+        assertEquals(entries, resolveAutomaticReleaseHighlights(692, upgraded.pendingIds, AppThemeSettings()))
+    }
+
+    @Test
+    fun upgradeFrom689ShowsSupportFirstAndFeatureHighlightsFor0149() {
+        val upgraded = prepareUpdateHighlights(
+            history = UpdateHighlightHistory(
+                lastVersionCode = 689,
+                pendingIds = emptySet(),
+            ),
+            currentVersionCode = 690,
+            isExistingInstall = true,
+        )
+        val entries = latestReleaseHighlights(690)
+        assertEquals(6, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.introducedVersionCode == 690 })
+        assertEquals(UpdateHighlightAction.OPEN_DONATE, entries.first().action)
+        assertTrue(entries.drop(1).none { it.action == UpdateHighlightAction.OPEN_DONATE })
+        assertTrue(entries.any { it.id.startsWith("collection_swipe_switch_") })
+        assertTrue(entries.any { it.id.startsWith("dark_wallpaper_sliders_") })
+        assertTrue(entries.any { it.id.startsWith("live_area_block_") })
+        assertTrue(entries.any { it.id.startsWith("pinch_zoom_crossfade_") })
+        assertTrue(entries.any { it.id.startsWith("network_backdrop_perf_") })
+        assertEquals(entries, resolveAutomaticReleaseHighlights(690, upgraded.pendingIds, AppThemeSettings()))
+    }
+
+    @Test
+    fun upgradeFrom687ShowsSupportFirstAndFeatureHighlightsFor0147() {
+        val upgraded = prepareUpdateHighlights(
+            history = UpdateHighlightHistory(
+                lastVersionCode = 687,
+                pendingIds = emptySet(),
+            ),
+            currentVersionCode = 688,
+            isExistingInstall = true,
+        )
+        val entries = latestReleaseHighlights(688)
+        assertEquals(6, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.introducedVersionCode == 688 })
+        assertEquals(UpdateHighlightAction.OPEN_DONATE, entries.first().action)
+        assertTrue(entries.drop(1).none { it.action == UpdateHighlightAction.OPEN_DONATE })
+        assertTrue(entries.any { it.id.startsWith("ai_settings_assistant_") })
+        assertTrue(entries.any { it.id.startsWith("dual_engine_filter_") })
+        assertEquals(entries, resolveAutomaticReleaseHighlights(688, upgraded.pendingIds, AppThemeSettings()))
+    }
+
+    @Test
+    fun upgradeFrom686ShowsSupportFirstAndFeatureHighlightsFor0146() {
+        val upgraded = prepareUpdateHighlights(
+            history = UpdateHighlightHistory(
+                lastVersionCode = 686,
+                pendingIds = emptySet(),
+            ),
+            currentVersionCode = 687,
+            isExistingInstall = true,
+        )
+        val entries = latestReleaseHighlights(687)
+        assertEquals(6, entries.size)
+        assertEquals(entries.size, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.introducedVersionCode == 687 })
+        assertEquals(UpdateHighlightAction.OPEN_DONATE, entries.first().action)
+        assertTrue(entries.drop(1).none { it.action == UpdateHighlightAction.OPEN_DONATE })
+        assertTrue(entries.any { it.id.startsWith("bpx_p1_slots_") })
+        assertTrue(entries.any { it.id.startsWith("annual_report_banner_") })
+        assertEquals(entries, resolveAutomaticReleaseHighlights(687, upgraded.pendingIds, AppThemeSettings()))
+    }
+
+    @Test
     fun upgradeFrom685ShowsSupportFirstAndFeatureHighlightsFor0145() {
         val upgraded = prepareUpdateHighlights(
             history = UpdateHighlightHistory(

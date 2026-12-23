@@ -266,14 +266,15 @@ internal fun HistoryPersonalCard(
     val coverStrategy = LocalHomeCoverDisplayStrategy.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
+    val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(video)
     val stationaryCoverUrl = remember(
-        video.pic,
+        coverBaseUrl,
         configuration.screenWidthDp,
         density.density,
         coverStrategy,
         stacked,
     ) {
-        val normalized = FormatUtils.fixImageUrl(video.pic)
+        val normalized = FormatUtils.fixImageUrl(coverBaseUrl)
         if (normalized.isBlank()) {
             normalized
         } else {

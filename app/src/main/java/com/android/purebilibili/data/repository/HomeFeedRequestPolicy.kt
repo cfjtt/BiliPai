@@ -312,15 +312,18 @@ internal fun buildSignedHomePhoneFeedParams(
     /** 请求场景：5=首次进入，6=下拉刷新，8=上滑加载更多。 */
     flush: Int = HOME_FEED_FLUSH_DEFAULT,
     timestampSec: Long = AppSignUtils.getTimestamp(),
+    wideMobileCovers: Boolean = true,
 ): Map<String, String> {
     require(accessToken.isNotBlank()) { localizedString(R.string.w17_no_app_token, "缺少移动端登录凭证") }
     require(platform == TokenManager.ACCESS_TOKEN_PLATFORM_TV ||
         platform == TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID) { localizedString(R.string.w17_home_mob_unauth, "当前授权不支持手机端推荐") }
     val android = platform == TokenManager.ACCESS_TOKEN_PLATFORM_ANDROID
+    // column=1 服务端只给单列 16:9 大封面，4:3 档要 column≥2 才是 small_cover_v2 的 4:3 封面。
+    val minColumn = mobileFeedCoverColumn(wideMobileCovers)
     val params = buildOfficialAndroidFeedParams(
         idx = idx,
         accessToken = accessToken,
-        columns = columns,
+        columns = columns.coerceAtLeast(minColumn),
         flush = flush,
         timestampSec = timestampSec,
         loginEvent = 0,
