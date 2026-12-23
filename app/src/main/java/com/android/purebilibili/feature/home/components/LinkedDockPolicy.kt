@@ -127,6 +127,26 @@ internal data class LinkedDockGeometry(
     val height: Int,
 )
 
+/**
+ * 贴边悬浮底栏：导航行直接占满容器宽度（不再按内容首选宽度/左右外边距收窄），
+ * 仅当搜索圆钮独立在底栏外时为其预留圆钮宽度与间距。
+ */
+internal fun resolveLinkedDockFullWidthNavigation(
+    maximumWidth: Int,
+    button: Int,
+    gap: Int,
+    searchEnabled: Boolean,
+    searchInsideDock: Boolean = false,
+): Int {
+    val safeMaximumWidth = maximumWidth.coerceAtLeast(0)
+    val reservedSearchWidth = if (searchEnabled && !searchInsideDock) {
+        button.coerceAtLeast(0) + gap.coerceAtLeast(0)
+    } else {
+        0
+    }
+    return (safeMaximumWidth - reservedSearchWidth).coerceAtLeast(0)
+}
+
 internal fun resolveLinkedDockNavigationX(
     maximumWidth: Int,
     navigationWidth: Int,

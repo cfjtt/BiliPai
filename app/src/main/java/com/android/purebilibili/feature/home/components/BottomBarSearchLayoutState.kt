@@ -47,7 +47,8 @@ internal fun rememberBiliPaiBottomBarSearchLayoutState(
     /** 联想开关开启时 FULL_DOCK 也要分配展开宽度，避免输入框被压成圆形。 */
     forceExpandedSearchWidth: Boolean = false,
     hasUiSkinDecoration: Boolean,
-    fillAllocatedDockWidth: Boolean = false,
+    /** 悬浮底栏直接铺满容器宽度（含独立态与合并底栏已分配的导航宽度）。 */
+    fillContainerWidth: Boolean = false,
     nativeMiuixNavigation: Boolean = false,
     /** 玻璃入口显式开启；原生路径保持原有默认参数与动画。 */
     glassMotionEnabled: Boolean = false,
@@ -57,8 +58,8 @@ internal fun rememberBiliPaiBottomBarSearchLayoutState(
         hasUiSkinDecoration = hasUiSkinDecoration,
         nativeMiuixNavigation = nativeMiuixNavigation,
     )
-    // 合并底栏已经预留搜索占位并分配导航宽度；内层不再计算一遍独立底栏的首选宽度。
-    val targetSearchLayout = if (fillAllocatedDockWidth && !searchEnabled) {
+    // 悬浮底栏贴边铺满：直接使用容器宽度，不再按内容首选宽度与外边距收窄。
+    val targetSearchLayout = if (fillContainerWidth && !searchEnabled) {
         BiliPaiBottomBarSearchLayout(
             dockWidth = containerWidth,
             searchWidth = AppSpacingTokens.None,

@@ -2717,11 +2717,6 @@ private fun MaterialBottomBar(
                 glassEnabled = false,
                 liquidGlassTuning = liquidGlassTuning,
                 iconStyle = SharedFloatingBottomBarIconStyle.MATERIAL,
-                navigationItemCount = bottomBarVisibleItems.size +
-                    (if (isTablet && onToggleSidebar != null) 1 else 0) +
-                    (if (searchInsideDock) 1 else 0),
-                navigationLabelMode = normalizedLabelMode,
-                navigationMinEdgePadding = androidNativeTuning.outerHorizontalPaddingDp.dp,
                 nowPlayingContent = nowPlayingContent,
                 dockPhase = linkedDockPhase,
                 onDockPhaseChange = onLinkedDockPhaseChange,
@@ -4174,11 +4169,6 @@ private fun BiliPaiFloatingBottomBar(
             glassEnabled = glassEnabled && !forceLowBlurBudget,
             liquidGlassTuning = liquidGlassTuning,
             iconStyle = iconStyle,
-            navigationItemCount = visibleItems.size +
-                (if (isTablet && onToggleSidebar != null) 1 else 0) +
-                (if (searchInsideDock) 1 else 0),
-            navigationLabelMode = labelMode,
-            navigationMinEdgePadding = tuning.outerHorizontalPaddingDp.dp,
             hasUiSkinDecoration = uiSkinDecoration != null,
             uiSkinDecoration = uiSkinDecoration,
             visibleItems = visibleItems,
@@ -4562,7 +4552,7 @@ private fun BiliPaiFloatingBottomBarChrome(
                 searchLayoutMode = bottomBarSearchLayoutMode,
                 forceExpandedSearchWidth = inlineSuggestionSearch,
                 hasUiSkinDecoration = uiSkinDecoration != null,
-                fillAllocatedDockWidth = embeddedDockWidth != null,
+                fillContainerWidth = true,
                 nativeMiuixNavigation = useNativeMiuixNavigation,
                 glassMotionEnabled = effectiveGlassEnabled,
             )

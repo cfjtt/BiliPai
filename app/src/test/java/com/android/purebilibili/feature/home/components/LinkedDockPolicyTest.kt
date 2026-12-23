@@ -33,6 +33,52 @@ class LinkedDockPolicyTest {
     }
 
     @Test
+    fun fullWidthDockSpansContainerAndOnlyReservesDetachedSearchButton() {
+        // 悬浮底栏贴边铺满：搜索内置于底栏（或未开启搜索）时导航行占满整个容器宽度。
+        assertEquals(
+            1080,
+            resolveLinkedDockFullWidthNavigation(
+                maximumWidth = 1080,
+                button = 168,
+                gap = 24,
+                searchEnabled = true,
+                searchInsideDock = true,
+            ),
+        )
+        assertEquals(
+            1080,
+            resolveLinkedDockFullWidthNavigation(
+                maximumWidth = 1080,
+                button = 168,
+                gap = 24,
+                searchEnabled = false,
+                searchInsideDock = false,
+            ),
+        )
+        // 搜索圆钮独立在底栏外时，仅为其预留圆钮宽度与间距，剩余宽度仍贴左边缘铺满。
+        assertEquals(
+            888,
+            resolveLinkedDockFullWidthNavigation(
+                maximumWidth = 1080,
+                button = 168,
+                gap = 24,
+                searchEnabled = true,
+                searchInsideDock = false,
+            ),
+        )
+        assertEquals(
+            0,
+            resolveLinkedDockFullWidthNavigation(
+                maximumWidth = 100,
+                button = 168,
+                gap = 24,
+                searchEnabled = true,
+                searchInsideDock = false,
+            ),
+        )
+    }
+
+    @Test
     fun expandedDockKeepsSearchBesideActualNavigationWidth() {
         assertEquals(
             196,

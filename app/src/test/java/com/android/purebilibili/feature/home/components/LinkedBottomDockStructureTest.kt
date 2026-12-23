@@ -25,6 +25,19 @@ class LinkedBottomDockStructureTest {
     }
 
     @Test
+    fun floatingDockSpansFullWidthToScreenEdges() {
+        val dock = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/home/components/LinkedBottomDock.kt"
+        )
+        assertTrue(dock.contains("resolveLinkedDockFullWidthNavigation("))
+        assertFalse(dock.contains(".padding(start = 12.dp, top = 8.dp, end = 12.dp"))
+        val bottomBar = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt"
+        )
+        assertTrue(bottomBar.contains("fillContainerWidth = true"))
+    }
+
+    @Test
     fun searchVisualReadsAlphaAndScaleInDraw() {
         val source = loadSource(
             "app/src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt"

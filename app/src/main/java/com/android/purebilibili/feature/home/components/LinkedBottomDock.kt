@@ -79,9 +79,6 @@ internal fun LinkedBottomDock(
     glassEnabled: Boolean,
     liquidGlassTuning: LiquidGlassTuning,
     iconStyle: SharedFloatingBottomBarIconStyle,
-    navigationItemCount: Int,
-    navigationLabelMode: Int,
-    navigationMinEdgePadding: androidx.compose.ui.unit.Dp,
     nowPlayingContent: LinkedDockNowPlayingSlot?,
     dockPhase: LinkedDockPhase? = null,
     onDockPhaseChange: ((LinkedDockPhase) -> Unit)? = null,
@@ -359,7 +356,8 @@ internal fun LinkedBottomDock(
                     if (shouldLinkedDockAvoidIme(phase, isTopLevelDestination)) WindowInsets.ime
                     else WindowInsets(0, 0, 0, 0),
                 )
-                .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = effectiveDockBottomPadding),
+                // 贴边悬浮底栏：左右不再留 12dp 外边距，底栏直接铺满屏幕左右边框。
+                .padding(top = 8.dp, bottom = effectiveDockBottomPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
             val density = LocalDensity.current
@@ -404,20 +402,14 @@ internal fun LinkedBottomDock(
             val navRowY = containerHeight - barHeight
             val controlRowY = navRowY + (barHeight - controlHeight) / 2
 
-            val preferredNavigationWidth = with(density) {
-                resolveBiliPaiFloatingBottomBarWidth(
-                    containerWidth = maximumWidth.toDp(),
-                    itemCount = navigationItemCount,
-                    minEdgePadding = navigationMinEdgePadding,
-                    labelMode = navigationLabelMode,
-                    cornerRadius = with(density) { barHeight.toDp() / 2 },
-                ).roundToPx()
-            }
-            val reservedSearchWidth = if (searchEnabled && !effectiveSearchInsideDock) button + gap else 0
-            val expandedNavigationWidth = preferredNavigationWidth.coerceAtMost(
-                (maximumWidth - reservedSearchWidth).coerceAtLeast(0)
+            // 贴边悬浮底栏：导航行宽度直接取满可用宽度，只有搜索圆钮独立在底栏外时为其预留位置。
+            val navWidth = resolveLinkedDockFullWidthNavigation(
+                maximumWidth = maximumWidth,
+                button = button,
+                gap = gap,
+                searchEnabled = searchEnabled,
+                searchInsideDock = effectiveSearchInsideDock,
             )
-            val navWidth = expandedNavigationWidth.coerceAtMost(maximumWidth)
             val allocatedNavigationWidth = with(density) { navWidth.toDp() }
             val navigationX = resolveLinkedDockNavigationX(
                 maximumWidth = maximumWidth,
