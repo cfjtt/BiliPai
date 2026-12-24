@@ -1298,7 +1298,6 @@ internal fun LiveHomeContent(
                         val model = remember(item, showFirstFrame) {
                             item.toLiveRoomCardUiModel(showFirstFrame)
                         }
-                        val cardBounds = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                         LiveRoomCard(
                             model = model,
                             enableSharedCoverTransition = true,
@@ -1306,7 +1305,6 @@ internal fun LiveHomeContent(
                             onLongPress = { bounds ->
                                 onLongPressCard(model, bounds)
                             },
-                            onBoundsChanged = { cardBounds.value = it },
                             onFeedback = { source -> onFeedback(model, source) },
                         )
                     }

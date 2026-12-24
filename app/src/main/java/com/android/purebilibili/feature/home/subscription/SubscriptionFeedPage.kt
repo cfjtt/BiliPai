@@ -2218,8 +2218,8 @@ private fun SubscriptionArticleScreen(
     val imageIndexMap = remember(imageUrls) {
         imageUrls.withIndex().associate { it.value to it.index }
     }
-    val imageSourceRects = remember(item.sourceId, item.id, item.link) {
-        mutableMapOf<Int, androidx.compose.ui.geometry.Rect>()
+    val imageSourceCoords = remember(item.sourceId, item.id, item.link) {
+        mutableMapOf<Int, androidx.compose.ui.layout.LayoutCoordinates>()
     }
     val layoutDirection = LocalLayoutDirection.current
     val articleTopBar: @Composable () -> Unit = {
@@ -2605,7 +2605,7 @@ private fun SubscriptionArticleScreen(
                                             textScale = textScale,
                                             imageUrls = imageUrls,
                                             imageIndexMap = imageIndexMap,
-                                            imageSourceRects = imageSourceRects,
+                                            imageSourceCoords = imageSourceCoords,
                                             onOpenUrl = onReadingLinkClick,
                                             onOpenImages = onOpenImages,
                                         )
@@ -2820,7 +2820,7 @@ internal fun FeedReadingBlock(
     block: FeedBlock,
     textScale: Float,
     imageUrls: List<String>,
-    imageSourceRects: MutableMap<Int, androidx.compose.ui.geometry.Rect>,
+    imageSourceCoords: MutableMap<Int, androidx.compose.ui.layout.LayoutCoordinates>,
     modifier: Modifier = Modifier,
     imageIndexMap: Map<String, Int> = emptyMap(),
     onOpenUrl: (String) -> Unit,
@@ -2891,9 +2891,14 @@ internal fun FeedReadingBlock(
                 url = block.url,
                 alt = block.alt,
                 pageIndex = imageIndex,
-                galleryRects = imageSourceRects,
+                galleryCoords = imageSourceCoords,
                 onClick = { rect ->
-                    onOpenImages(imageUrls, imageIndex, rect, imageSourceRects.toMap())
+                    val resolvedGallery = buildMap(imageSourceCoords.size) {
+                        imageSourceCoords.forEach { (idx, coords) ->
+                            if (coords.isAttached) put(idx, coords.boundsInWindow())
+                        }
+                    }
+                    onOpenImages(imageUrls, imageIndex, rect, resolvedGallery)
                 },
             )
             val caption = block.caption.ifBlank { "" }
@@ -3062,13 +3067,13 @@ private fun FeedArticleImage(
     url: String,
     alt: String,
     pageIndex: Int,
-    galleryRects: MutableMap<Int, androidx.compose.ui.geometry.Rect>,
+    galleryCoords: MutableMap<Int, androidx.compose.ui.layout.LayoutCoordinates>,
     modifier: Modifier = Modifier,
     onClick: (androidx.compose.ui.geometry.Rect?) -> Unit,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     val sourceRect = rememberImagePreviewSourceRect()
-    val sourceHidden = isImagePreviewSourceHidden(sourceRect.value)
+    val sourceHidden = isImagePreviewSourceHidden { sourceRect.value }
     if (failed) {
         Box(
             modifier = modifier
@@ -3091,8 +3096,8 @@ private fun FeedArticleImage(
                 .clip(MaterialTheme.shapes.medium)
                 .alpha(if (sourceHidden) 0f else 1f)
                 .imagePreviewSourceBounds(sourceRect)
-                .onGloballyPositioned { coordinates ->
-                    galleryRects[pageIndex] = coordinates.boundsInWindow()
+                .onPlaced { coordinates ->
+                    galleryCoords[pageIndex] = coordinates
                 }
                 .clickable(
                     interactionSource = null,
