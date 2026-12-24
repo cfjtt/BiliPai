@@ -711,6 +711,28 @@ class HomeRefreshPolicyTest {
     }
 
     @Test
+    fun followUpRefreshBatchSkipsPreviouslySeenVideos() {
+        val current = listOf(VideoItem(bvid = "N1"), VideoItem(bvid = "N2"), VideoItem(bvid = "O1"))
+        val merged = mergeHomeRefreshFollowUpVideos(
+            currentVideos = current,
+            newPrefixCount = 2,
+            followUpVideos = listOf(
+                VideoItem(bvid = "N3"),
+                VideoItem(bvid = "OLD1"),
+                VideoItem(bvid = "N4"),
+                VideoItem(bvid = "OLD2"),
+            ),
+            keySelector = HomeFeedMergePolicy::keyOf,
+            maxTotalNewCount = 20,
+            excludedKeys = setOf("bvid:OLD1", "bvid:OLD2"),
+        )
+
+        assertEquals(listOf("N1", "N2", "N3", "N4", "O1"), merged.videos.map { it.bvid })
+        assertEquals(listOf("N3", "N4"), merged.addedVideos.map { it.bvid })
+        assertEquals(4, merged.totalNewCount)
+    }
+
+    @Test
     fun shouldConsumePendingForegroundAutoRefresh_respectsWindowVisibilityReturnAndLoadingState() {
         assertTrue(
             shouldConsumePendingForegroundAutoRefresh(

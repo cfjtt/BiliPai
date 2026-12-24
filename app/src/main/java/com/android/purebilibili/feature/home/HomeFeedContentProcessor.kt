@@ -49,13 +49,14 @@ internal fun mergeHomeRefreshFollowUpVideos(
     followUpVideos: List<VideoItem>,
     keySelector: (VideoItem) -> String,
     maxTotalNewCount: Int,
+    excludedKeys: Set<String> = emptySet(),
 ): HomeRefreshFollowUpMerge {
     val prefixCount = newPrefixCount.coerceIn(0, currentVideos.size)
     val evenTarget = (maxTotalNewCount - (maxTotalNewCount % 2)).coerceAtLeast(0)
     val existingKeys = currentVideos.mapTo(HashSet(), keySelector)
     val candidates = followUpVideos
         .distinctBy(keySelector)
-        .filterNot { keySelector(it) in existingKeys }
+        .filterNot { keySelector(it) in existingKeys || keySelector(it) in excludedKeys }
     var addedCount = minOf(candidates.size, (evenTarget - prefixCount).coerceAtLeast(0))
     if (addedCount > 0 && (prefixCount + addedCount) % 2 != 0) addedCount -= 1
     if (addedCount <= 0) {
@@ -100,16 +101,28 @@ internal suspend fun prepareHomeFeedMerge(
     val eligibleResponse = if (removedKeys.isEmpty()) responseVideos else {
         responseVideos.filterNot { keySelector(it) in removedKeys }
     }
-    val retainedVideos = if (isIncrementalRefresh) filterRetainedVideos(currentVideos) else currentVideos
-    val incoming = selectHomeFeedIncomingVideos(
-        eligibleResponse, retainedVideos, isLoadMore || preserveLoadedPages, isIncrementalRefresh,
-    )
+    val retainedRaw = if (isIncrementalRefresh) filterRetainedVideos(currentVideos) else currentVideos
+    // 下拉刷新直接采用服务端返回的新一批列表（仅批内去重、保持偶数）；旧内容里与这批重复的卡片
+    // 移到新内容区，不再从新内容里剔除，避免一批 10 条被旧列表吃掉 8 条、只剩 2 条新视频。
+    val incoming = if (isIncrementalRefresh) {
+        trimIncrementalRefreshVideosToEvenCount(eligibleResponse.distinctBy(keySelector))
+    } else {
+        selectHomeFeedIncomingVideos(
+            eligibleResponse, retainedRaw, isLoadMore || preserveLoadedPages, false,
+        )
+    }
+    val incomingKeys = if (isIncrementalRefresh) incoming.mapTo(HashSet(), keySelector) else emptySet()
+    val retainedVideos = if (isIncrementalRefresh) {
+        retainedRaw.filterNot { keySelector(it) in incomingKeys }
+    } else {
+        retainedRaw
+    }
     var addedCount = 0
     val merged = when {
         isLoadMore -> appendDistinctByKey(currentVideos, incoming, keySelector)
         isIncrementalRefresh -> {
-            val prepended = prependDistinctByKey(retainedVideos, incoming, keySelector)
-            addedCount = (prepended.size - retainedVideos.size).coerceAtLeast(0)
+            addedCount = incoming.size
+            val prepended = incoming + retainedVideos
             val keptOldCount = resolveHomeRefreshKeptOldItemCount(retainedVideos.size)
             if (keptOldCount < retainedVideos.size) prepended.take(addedCount + keptOldCount)
             else prepended

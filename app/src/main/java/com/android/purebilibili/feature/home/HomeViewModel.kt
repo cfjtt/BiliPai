@@ -95,8 +95,10 @@ private const val HOME_REFRESH_UNDO_TIMEOUT_MS = 5_000L
 private const val HOME_STARTUP_VIDEO_PREWARM_TIMEOUT_MS = 5_000L
 /** fetchData 等待冷启动预加载落地的上限；超时后走原有异步读取路径，不拖慢网络请求。 */
 private const val STARTUP_CACHE_WAIT_TIMEOUT_MS = 300L
-/** 手机端推荐单次只返回约 10 张卡；下拉刷新后最多再后台补 2 批，避免无限请求。 */
+/** 手机端推荐单次只返回约 10 张卡；下拉刷新后最多再后台补 2 批新刷新批次，避免无限请求。 */
 private const val MAX_RECOMMEND_REFRESH_FILL_BATCHES = 2
+/** 记住最近展示过的推荐视频键数量，防止旧视频在刷新补页时被当成新视频重复插入。 */
+private const val MAX_SEEN_RECOMMEND_KEYS = 1000
 
 internal fun isHomeStartupVideoCandidate(video: VideoItem): Boolean =
     video.episodeId <= 0L && video.bvid.startsWith("BV", ignoreCase = true)
@@ -227,6 +229,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var committedRecommendFeedKey: HomeStartupFeedKey? = null
     private var recommendRefreshFillJob: Job? = null
     private var recommendRefreshFillGeneration = 0L
+    /** 已展示过的推荐视频键（跨刷新/跨启动保留），用于避免旧视频在刷新补页时被当成新视频重新排到最前。 */
+    private val seenRecommendKeys = LinkedHashSet<String>()
+    private var seenRecommendKey: HomeStartupFeedKey? = null
+    private var seenRecommendHistoryLoadedForKey: HomeStartupFeedKey? = null
+    private var seenRecommendPersistJob: Job? = null
     private var committedFollowPagination: com.android.purebilibili.data.repository.DynamicPaginationState? = null
     private val feedRequests = HomeFeedRequestCoordinator()
     /** 首次加载收尾瞬间被协调器拒绝的分页请求，待请求槽释放后自动补发一次。 */
@@ -366,9 +373,70 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         recommendRefreshFillJob = null
     }
 
+    private fun resetSeenRecommendHistory() {
+        seenRecommendPersistJob?.cancel()
+        seenRecommendPersistJob = null
+        seenRecommendKeys.clear()
+        seenRecommendKey = null
+        seenRecommendHistoryLoadedForKey = null
+    }
+
+    /** 按当前账号/来源/封面列数懒加载已展示记录；同一键只读一次。 */
+    private suspend fun ensureSeenRecommendHistoryLoaded(key: HomeStartupFeedKey?) {
+        val resolvedKey = key ?: return
+        if (seenRecommendHistoryLoadedForKey == resolvedKey) return
+        if (seenRecommendKey != resolvedKey) {
+            seenRecommendKeys.clear()
+            seenRecommendKey = resolvedKey
+        }
+        val saved = withContext(Dispatchers.IO) {
+            HomeSeenFeedStore.read(getApplication(), resolvedKey)
+        }
+        if (seenRecommendKey == resolvedKey) {
+            // 旧记录在前、本次新增在后，超出上限时先淘汰最旧的键。
+            val merged = LinkedHashSet<String>(saved.size + seenRecommendKeys.size)
+            merged.addAll(saved)
+            merged.addAll(seenRecommendKeys)
+            seenRecommendKeys.clear()
+            seenRecommendKeys.addAll(merged)
+            trimSeenRecommendKeys()
+            seenRecommendHistoryLoadedForKey = resolvedKey
+        }
+    }
+
+    private fun trimSeenRecommendKeys() {
+        while (seenRecommendKeys.size > MAX_SEEN_RECOMMEND_KEYS) {
+            val iterator = seenRecommendKeys.iterator()
+            if (!iterator.hasNext()) break
+            iterator.next()
+            iterator.remove()
+        }
+    }
+
+    private fun recordSeenRecommendVideos(videos: List<VideoItem>) {
+        if (videos.isEmpty()) return
+        var changed = false
+        for (video in videos) {
+            if (seenRecommendKeys.add(HomeFeedMergePolicy.keyOf(video))) changed = true
+        }
+        if (changed) trimSeenRecommendKeys()
+    }
+
+    private fun schedulePersistSeenRecommendKeys() {
+        val key = seenRecommendKey ?: return
+        val snapshot = seenRecommendKeys.toList()
+        seenRecommendPersistJob?.cancel()
+        seenRecommendPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            HomeSeenFeedStore.save(getApplication(), key, snapshot) {
+                VideoRepository.currentHomeStartupFeedKey() == key
+            }
+        }
+    }
+
     private fun resetForAccountChange() {
         feedRequests.cancelInitial()
         cancelRecommendRefreshFill(invalidate = true)
+        resetSeenRecommendHistory()
         userInfoRefreshJob = null
         messageUnreadRefreshJob = null
         undoDismissJob = null
@@ -1613,6 +1681,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val category = HomeCategory.RECOMMEND
         val subCategory = _uiState.value.popularSubCategory
         cancelRecommendRefreshFill(invalidate = true)
+        resetSeenRecommendHistory()
         feedRequests.cancelAndJoin(homeFeedRequestTarget(category, subCategory))
         _pendingMemoryRecovery.update { snapshot -> snapshot?.takeUnless { it.category == category.name } }
         _undoSnapshot = null
@@ -1939,6 +2008,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         break
                     }
                     val recommendContent = stateBefore.homeCategoryContent(HomeCategory.RECOMMEND)
+                    // 后台补页只直接取新的刷新批次（flush=下拉刷新, idx=0），不再沿旧游标翻页：
+                    // 旧游标翻出来的多是之前刷新过的视频；新批次同样按已展示记录过滤，
+                    // 只把真正没出现过的视频补到新内容区，补不到就停，不会把旧视频重新排到最前。
                     val response = loadHomeFeedVideos(
                         category = HomeCategory.RECOMMEND,
                         popularSubCategory = subCategory,
@@ -1947,11 +2019,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         recommendSourceCursors = recommendSourceCursors,
                         columns = feedGridColumns,
                         refreshCount = homeRefreshCount,
-                        isLoadMore = true,
-                        isManualRefresh = false,
+                        isLoadMore = false,
+                        isManualRefresh = true,
                     ).getOrNull() ?: break
                     ensureAccountCurrent(identity)
                     if (response.videos.isEmpty()) break
+                    ensureSeenRecommendHistoryLoaded(committedRecommendFeedKey)
                     val prepared = withContext(Dispatchers.Default) {
                         prepareHomeFeedVideos(
                             videos = response.videos,
@@ -1976,6 +2049,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     var merged: HomeRefreshFollowUpMerge
                     do {
                         base = _uiState.value.homeCategoryContent(HomeCategory.RECOMMEND).videos
+                        val excludedKeys = seenRecommendKeys.toSet()
                         merged = withContext(Dispatchers.Default) {
                             mergeHomeRefreshFollowUpVideos(
                                 currentVideos = base,
@@ -1983,6 +2057,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 followUpVideos = prepared.filteredVideos,
                                 keySelector = HomeFeedMergePolicy::keyOf,
                                 maxTotalNewCount = evenTarget,
+                                excludedKeys = excludedKeys,
                             )
                         }
                         ensureAccountCurrent(identity)
@@ -2020,6 +2095,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     if (!applied) break
+                    recordSeenRecommendVideos(merged.addedVideos)
+                    schedulePersistSeenRecommendKeys()
                     newCount = merged.totalNewCount
                     batches++
                     onNewCards?.invoke(
@@ -2331,7 +2408,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         HomeStartupFeedPreload.markConsumed()
     }
 
-    private fun applyRawStartupRecommendCache(key: HomeStartupFeedKey, cached: List<VideoItem>) {
+    private suspend fun applyRawStartupRecommendCache(key: HomeStartupFeedKey, cached: List<VideoItem>) {
         var applied = false
         updateCategoryState(HomeCategory.RECOMMEND) { oldState ->
             if (oldState.videos.isNotEmpty() || oldState.error != null || !oldState.isLoading) {
@@ -2346,6 +2423,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             committedRecommendFeedKey = key
             _startupRefreshHintVisible.value = true
             scheduleMissingAvatarsBackfill(HomeCategory.RECOMMEND)
+            ensureSeenRecommendHistoryLoaded(key)
+            recordSeenRecommendVideos(cached)
+            schedulePersistSeenRecommendKeys()
             Logger.d("HomeFeed", "Applied preloaded startup recommend feed: ${cached.size} cards")
         }
     }
@@ -2395,6 +2475,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             committedRecommendFeedKey = key
             _startupRefreshHintVisible.value = true
             scheduleMissingAvatarsBackfill(HomeCategory.RECOMMEND)
+            ensureSeenRecommendHistoryLoaded(key)
+            recordSeenRecommendVideos(visible)
+            schedulePersistSeenRecommendKeys()
             Logger.d("HomeFeed", "Serving cached startup recommend feed: ${visible.size} cards")
         }
     }
@@ -2414,6 +2497,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val content = _uiState.value.homeCategoryContent(HomeCategory.RECOMMEND)
         if (content.videos.isNotEmpty() || !content.isLoading) return false
         committedRecommendFeedKey = key
+        ensureSeenRecommendHistoryLoaded(key)
+        recordSeenRecommendVideos(visible)
+        schedulePersistSeenRecommendKeys()
         updateCategoryState(HomeCategory.RECOMMEND) { oldState ->
             applyHomeFeedLoadFailure(
                 current = oldState.copy(videos = visible, hasMore = false),
@@ -2580,6 +2666,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val filteredVideos = prepared.filteredVideos
             
             val startupKey = response.getOrNull()?.startupFeedKey
+            if (currentCategory == HomeCategory.RECOMMEND) {
+                ensureSeenRecommendHistoryLoaded(startupKey)
+            }
 
             // The list may change while CPU work is suspended (dismiss/feedback/account).
             // Rebase on the latest immutable list before committing; never restore a removed card.
@@ -2684,6 +2773,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (useIncrementalRecommendRefresh && isManualRefresh) {
                     refreshNewItemsCount = addedCount
                 }
+                if (currentCategory == HomeCategory.RECOMMEND) {
+                    committedRecommendRefreshIdx = refreshIdx
+                    committedRecommendSourceCursors = recommendSourceCursors
+                    committedRecommendFeedKey = startupKey
+                    recordSeenRecommendVideos(merge.videos)
+                    schedulePersistSeenRecommendKeys()
+                }
                 if (coldStartIncrementalRefresh) {
                     scheduleRecommendRefreshFill(
                         generation = recommendRefreshFillGeneration,
@@ -2694,11 +2790,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         subCategory = popularSubCategory,
                         onNewCards = null,
                     )
-                }
-                if (currentCategory == HomeCategory.RECOMMEND) {
-                    committedRecommendRefreshIdx = refreshIdx
-                    committedRecommendSourceCursors = recommendSourceCursors
-                    committedRecommendFeedKey = startupKey
                 }
                 if (!isLoadMore && startupKey != null && incomingVideos.isNotEmpty()) {
                     // 同一分类由请求所有者串行提交，旧批次不会覆盖刚刷新的快照。

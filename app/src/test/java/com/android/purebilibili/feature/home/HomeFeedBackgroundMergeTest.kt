@@ -77,13 +77,14 @@ class HomeFeedBackgroundMergeTest {
     }
 
     @Test
-    fun incrementalRefreshPreservesEvenBatchAndAddedCount() = runTest {
+    fun incrementalRefreshKeepsWholeFreshBatchAndMovesDuplicatesOutOfOldContent() = runTest {
         val result = prepareHomeFeedMerge(
             videos("A", "B"), videos("B", "C", "D", "E"),
             isLoadMore = false, isIncrementalRefresh = true, keySelector = { it.bvid },
         )
-        assertEquals(listOf("C", "D", "A", "B"), result.videos.map { it.bvid })
-        assertEquals(2, result.addedCount)
+        // 新批次完整保留在顶部（B 从旧内容移到新内容区），旧内容不再重复出现 B。
+        assertEquals(listOf("B", "C", "D", "E", "A"), result.videos.map { it.bvid })
+        assertEquals(4, result.addedCount)
     }
 
     @Test
