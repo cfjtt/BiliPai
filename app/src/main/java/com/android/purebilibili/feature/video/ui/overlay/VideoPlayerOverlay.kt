@@ -1491,6 +1491,9 @@ private fun VideoPlayerOverlayContent(
                         if (!showVideoSettings) bottomActionOverflow = overflow
                     }) else null,
                     videoshotData = videoshotData,
+                    videoAspectRatio = player?.videoSize?.let { vs ->
+                        if (vs.width > 0 && vs.height > 0) vs.width.toFloat() / vs.height.toFloat() else null
+                    },
                     viewPoints = viewPoints,
                     sponsorMarkers = sponsorMarkers,
                     pbpRidgeSamples = pbpRidgeSamples,
