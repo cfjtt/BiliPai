@@ -110,10 +110,10 @@ jobs:
             exit 1
           fi
           BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
-          # 使用 1000000 量级并加 1000 偏移：CI 包 versionCode 为 693001xxx（约 6.93 亿），
-          # 远高于本地调试包常用的 693000xxx，避免设备上已装本地调试包时
-          # GitHub Release 包因 versionCode 偏小而无法覆盖安装。
-          VERSION_CODE=$((BASE_CODE * 1000000 + 1000 + BUILD_NUMBER))
+          # 使用 1000000 量级并加 10000 偏移：CI 包 versionCode 为 693010xxx（约 6.93 亿）。
+          # 约定：本地调试包只用 693000xxx 段（低于 693001000），CI 包固定从 693010000 起，
+          # 避免设备上已装本地调试包时 GitHub Release 包因 versionCode 偏小而无法覆盖安装。
+          VERSION_CODE=$((BASE_CODE * 1000000 + 10000 + BUILD_NUMBER))
           if [ "$VERSION_CODE" -gt 2100000000 ]; then
             echo "Computed versionCode exceeds Android supported range: $VERSION_CODE"
             exit 1
