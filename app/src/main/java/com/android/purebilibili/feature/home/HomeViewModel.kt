@@ -1954,9 +1954,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         break
                     }
                     val recommendContent = stateBefore.homeCategoryContent(HomeCategory.RECOMMEND)
-                    // 后台补页只直接取新的刷新批次（flush=下拉刷新, idx=0），不再沿旧游标翻页：
-                    // 旧游标翻出来的多是之前刷新过的视频；新批次同样按已展示记录过滤，
-                    // 只把真正没出现过的视频补到新内容区，补不到就停，不会把旧视频重新排到最前。
+                    // 后台补页沿刷新游标（列表最新一张卡的 idx）继续向前取下一批新内容，
+                    // 只把不在当前列表里的视频补到新内容区末尾，补不到就停。
                     val response = loadHomeFeedVideos(
                         category = HomeCategory.RECOMMEND,
                         popularSubCategory = subCategory,

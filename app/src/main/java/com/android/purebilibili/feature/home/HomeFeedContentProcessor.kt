@@ -49,14 +49,13 @@ internal fun mergeHomeRefreshFollowUpVideos(
     followUpVideos: List<VideoItem>,
     keySelector: (VideoItem) -> String,
     maxTotalNewCount: Int,
-    excludedKeys: Set<String> = emptySet(),
 ): HomeRefreshFollowUpMerge {
     val prefixCount = newPrefixCount.coerceIn(0, currentVideos.size)
     val evenTarget = (maxTotalNewCount - (maxTotalNewCount % 2)).coerceAtLeast(0)
     val existingKeys = currentVideos.mapTo(HashSet(), keySelector)
     val candidates = followUpVideos
         .distinctBy(keySelector)
-        .filterNot { keySelector(it) in existingKeys || keySelector(it) in excludedKeys }
+        .filterNot { keySelector(it) in existingKeys }
     var addedCount = minOf(candidates.size, (evenTarget - prefixCount).coerceAtLeast(0))
     if (addedCount > 0 && (prefixCount + addedCount) % 2 != 0) addedCount -= 1
     if (addedCount <= 0) {
