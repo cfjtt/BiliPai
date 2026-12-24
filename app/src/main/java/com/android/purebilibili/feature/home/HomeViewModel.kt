@@ -381,8 +381,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         seenRecommendHistoryLoadedForKey = null
     }
 
-    /** 按当前账号/来源/封面列数懒加载已展示记录；同一键只读一次。 */
+    /** 按当前账号/来源/封面列数懒加载已展示记录；同一键只读一次。仅在保留旧内容（启用后台补页）时使用。 */
     private suspend fun ensureSeenRecommendHistoryLoaded(key: HomeStartupFeedKey?) {
+        if (!keepRecommendOldContent) return
         val resolvedKey = key ?: return
         if (seenRecommendHistoryLoadedForKey == resolvedKey) return
         if (seenRecommendKey != resolvedKey) {
@@ -414,7 +415,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun recordSeenRecommendVideos(videos: List<VideoItem>) {
-        if (videos.isEmpty()) return
+        if (!keepRecommendOldContent || videos.isEmpty()) return
         var changed = false
         for (video in videos) {
             if (seenRecommendKeys.add(HomeFeedMergePolicy.keyOf(video))) changed = true
@@ -423,6 +424,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun schedulePersistSeenRecommendKeys() {
+        if (!keepRecommendOldContent) return
         val key = seenRecommendKey ?: return
         val snapshot = seenRecommendKeys.toList()
         seenRecommendPersistJob?.cancel()
@@ -543,6 +545,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             com.android.purebilibili.core.store.ContentDisplayPreferences.keepRecommend(getApplication()).collect { keep ->
                 keepRecommendOldContent = keep
+                if (!keep) {
+                    // 不保留旧内容时走官方式的整屏替换，不需要后台补页与已展示记录。
+                    cancelRecommendRefreshFill(invalidate = true)
+                    resetSeenRecommendHistory()
+                }
             }
         }
         viewModelScope.launch {
