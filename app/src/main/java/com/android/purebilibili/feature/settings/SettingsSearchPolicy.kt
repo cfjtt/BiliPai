@@ -85,8 +85,16 @@ private fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
             "文字粗细", "参与随机的壁纸", "图标", "皮肤", "动态取色", "自定义颜色", "主题色",
             "动态颜色", "语言", "应用字体", "本地字体", "导入字体", "自定义字体", "ttf", "otf",
             "界面缩放", "自定义壁纸", "相册壁纸", "material", "android", "安卓", "原生",
-            "透明底栏", "磨砂玻璃", "毛玻璃", "液态玻璃", "改图标颜色", "夜间纯黑", "护眼黑", "改字体", "风格配方",
+            "透明底栏", "磨砂玻璃", "毛玻璃", "液态玻璃", "改图标颜色", "夜间纯黑", "护眼黑", "改字体", "风格配方", "主题皮肤", "装扮",
         ),
+    ),
+    SettingsSearchEntry(
+        settingId = "appearance.theme_skins",
+        target = SettingsSearchTarget.APPEARANCE,
+        title = "主题皮肤",
+        subtitle = "在线皮肤库、本地皮肤包与剪贴板 JSON 导入",
+        section = settingsDestinationCopy(SettingsSearchTarget.INTERFACE_THEME).title,
+        aliases = listOf("主题皮肤", "皮肤", "装扮", "在线皮肤库", "导入皮肤", "剪贴板导入", "Skins", "Theme Skins", "佈景"),
     ),
     SettingsSearchEntry(
         settingId = "legacy.002",

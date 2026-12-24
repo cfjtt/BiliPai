@@ -3869,11 +3869,18 @@ internal fun IllustratedSkinBottomBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (showIcon) {
+                            val iconTopPadding = if (!showText) {
+                                0.dp
+                            } else if (iconPath != null) {
+                                resolveBottomBarSkinDockIconTopPadding()
+                            } else {
+                                8.dp
+                            }
                             BottomBarReminderBadgeAnchor(
                                 badgeText = badge,
                                 modifier = Modifier
                                     .align(if (showText) Alignment.TopCenter else Alignment.Center)
-                                    .padding(top = if (showText) resolveBottomBarSkinDockIconTopPadding() else 0.dp),
+                                    .padding(top = iconTopPadding),
                             ) {
                                 if (iconPath != null) {
                                     BottomBarSkinIcon(
@@ -3889,7 +3896,7 @@ internal fun IllustratedSkinBottomBar(
                                         ),
                                         contentDescription = if (showText) null else label,
                                         tint = contentColor,
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
                             }
@@ -6318,7 +6325,7 @@ internal fun resolveHomeNavigationBarIcon(
 ): ImageVector = resolveMiuixBottomNavigationIcon(item, selected)
 
 @Composable
-private fun resolveSharedBottomBarIcon(
+internal fun resolveSharedBottomBarIcon(
     item: BottomNavItem,
     selected: Boolean,
     iconStyle: SharedFloatingBottomBarIconStyle
