@@ -249,6 +249,15 @@ android {
             signingConfig = signingConfigs.findByName("officialRelease") ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
+        create("devLocal") {
+            // 仅用于本地真机验证：与 CI 发布包(dev)不同 applicationId，可与发布包共存，
+            // 本地包 versionCode 再高也不会挡住 GitHub Release 包的安装与自动更新。
+            // 本地打包命令：./gradlew :app:assembleDevLocal
+            initWith(getByName("dev"))
+            applicationIdSuffix = ".dev.local"
+            versionNameSuffix = "-dev-local"
+            resValue("string", "app_name", "小破站 Local")
+        }
         create("smooth") {
             // Smooth 用于本地快速验证正式版运行语义：保留非 debug 行为，但跳过 R8/资源压缩。
             initWith(getByName("release"))
@@ -419,7 +428,7 @@ ksp {
 }
 
 // 每个 KSP 任务仅准备自己的目录；其他构建类型的生成文件不参与本任务的输出检查。
-val prepareKspGeneratedDirsByTaskName = listOf("debug", "release", "dev", "smooth")
+val prepareKspGeneratedDirsByTaskName = listOf("debug", "release", "dev", "devLocal", "smooth")
     .flatMap { buildType ->
         listOf("", "UnitTest", "AndroidTest").map { suffix -> "$buildType$suffix" }
     }
