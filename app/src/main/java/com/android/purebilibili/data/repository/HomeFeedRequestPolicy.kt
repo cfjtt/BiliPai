@@ -66,6 +66,11 @@ internal data class HomeFeedSourceCursors(
         return HomeFeedSourceCursors(updated)
     }
 
+    fun withCursors(updated: Map<HomeFeedSource, Int>): HomeFeedSourceCursors {
+        if (updated.isEmpty()) return this
+        return HomeFeedSourceCursors(cursors + updated.filterValues { it > 0 })
+    }
+
     fun toStorageMap(): Map<String, Int> = cursors.mapKeys { it.key.name }
 
     companion object {
@@ -100,6 +105,8 @@ internal data class HomeFeedPage(
     val startupFeedKey: HomeStartupFeedKey? = null,
     val succeededSources: Set<HomeFeedSource> = sources,
     val nextSourceCursors: Map<HomeFeedSource, Int> = emptyMap(),
+    /** 本次响应里各来源最新（列表最上面）一张卡的游标，下拉刷新用它向服务端取下一批全新内容。 */
+    val refreshSourceCursors: Map<HomeFeedSource, Int> = emptyMap(),
 )
 
 /** 旧登录可能只拿到 tv/android token，缺少 android_hd 时 HD 推荐会退回手机端条数。 */
@@ -132,6 +139,17 @@ internal fun resolveNextHomeFeedCursor(source: HomeFeedSource, videos: List<Vide
     return lastIdx.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt()
 }
 
+/**
+ * 手机端下拉刷新游标：当前列表最新（最上面）一张卡的 idx。
+ * 服务端收到 flush=6 且 idx=该游标时返回 (idx, idx+10] 的下一批 10 条新卡；
+ * 传 0 则按“当前时间”返回 [now, now-9]，隔几秒刷新只前移几格，会大量重复上一轮看过的视频。
+ */
+internal fun resolveNewestHomeFeedCursor(source: HomeFeedSource, videos: List<VideoItem>): Int? {
+    if (source != HomeFeedSource.MOBILE) return null
+    val firstIdx = videos.firstOrNull()?.id ?: return null
+    return firstIdx.takeIf { it > 0L && it <= Int.MAX_VALUE }?.toInt()
+}
+
 /** 首次进入 / 冷启动。 */
 internal const val HOME_FEED_FLUSH_DEFAULT = 5
 /** 下拉刷新。 */
@@ -140,12 +158,20 @@ internal const val HOME_FEED_FLUSH_PULL_DOWN = 6
 internal const val HOME_FEED_FLUSH_PULL_UP = 8
 
 /**
- * 手机端推荐的 idx 是“上一批最后一张卡的 idx”游标：上滑加载更多沿用它取下一页；
- * 下拉刷新必须重置为 0 重新取一批，否则服务端会按继续翻页返回旧内容
- * （表现为只刷出少量新视频，或旧视频被重新排到前面）。
+ * 手机端推荐的 idx 是时间戳游标（响应里每张卡的 idx）：
+ * - 下拉刷新（flush=6）必须传“当前列表最新一张卡的 idx”（[newestRefreshIdx]），服务端返回
+ *   (idx, idx+10] 的下一批全新卡片；没有历史游标时才回退到 0。
+ * - 上滑加载更多（flush=8）沿用列表最旧一张卡的 idx，返回更旧的下一页；
+ * - 首次加载（flush=5）传 0。
  */
-internal fun resolveMobileFeedRequestIdx(idx: Int, flush: Int): Int =
-    if (flush == HOME_FEED_FLUSH_PULL_DOWN) 0 else idx
+internal fun resolveMobileFeedRequestIdx(
+    idx: Int,
+    flush: Int,
+    newestRefreshIdx: Int? = null,
+): Int = when (flush) {
+    HOME_FEED_FLUSH_PULL_DOWN -> newestRefreshIdx?.takeIf { it > 0 } ?: 0
+    else -> idx
+}
 
 /**
  * App 推荐接口的 column 参数同时决定服务端下发的封面资产：
@@ -464,6 +490,10 @@ internal fun mergeOrderedHomeFeedResults(
             succeededSources = succeededSources,
             nextSourceCursors = orderedResults.mapNotNull { (source, result) ->
                 result.getOrNull()?.let { videos -> resolveNextHomeFeedCursor(source, videos) }
+                    ?.let { cursor -> source to cursor }
+            }.toMap(),
+            refreshSourceCursors = orderedResults.mapNotNull { (source, result) ->
+                result.getOrNull()?.let { videos -> resolveNewestHomeFeedCursor(source, videos) }
                     ?.let { cursor -> source to cursor }
             }.toMap(),
         )

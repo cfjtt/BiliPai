@@ -635,21 +635,40 @@ class HomeFeedRequestPolicyTest {
         ).getOrThrow()
 
         assertEquals(1797308805, page.nextSourceCursors[HomeFeedSource.MOBILE])
+        assertEquals(1797308814, page.refreshSourceCursors[HomeFeedSource.MOBILE])
         val next = HomeFeedSourceCursors().advance(page.succeededSources, page.nextSourceCursors)
         assertEquals(1797308805, next.indexFor(HomeFeedSource.MOBILE))
         assertNull(resolveNextHomeFeedCursor(HomeFeedSource.WEB, mobile))
+        assertNull(resolveNewestHomeFeedCursor(HomeFeedSource.WEB, mobile))
     }
 
     @Test
-    fun mobileFeedPullDownRefreshResetsIdxToZeroWhileLoadMoreKeepsCursor() {
-        // 下拉刷新：不能沿用列表末尾游标，否则服务端按继续翻页返回旧内容。
+    fun mobileFeedPullDownRefreshUsesNewestCardIdxWhileLoadMoreKeepsOldestCursor() {
+        // 下拉刷新：传当前列表最新（最上面）一张卡的 idx，服务端据此返回 (idx, idx+10] 的下一批全新卡片。
+        assertEquals(
+            1797308814,
+            resolveMobileFeedRequestIdx(
+                idx = 1797308805,
+                flush = HOME_FEED_FLUSH_PULL_DOWN,
+                newestRefreshIdx = 1797308814,
+            ),
+        )
+        // 没有历史游标时才回退到 0（例如冷启动后尚未拿到任何一批）。
         assertEquals(
             0,
-            resolveMobileFeedRequestIdx(idx = 1797308805, flush = HOME_FEED_FLUSH_PULL_DOWN),
+            resolveMobileFeedRequestIdx(
+                idx = 1797308805,
+                flush = HOME_FEED_FLUSH_PULL_DOWN,
+                newestRefreshIdx = null,
+            ),
         )
         assertEquals(
             0,
-            resolveMobileFeedRequestIdx(idx = 3, flush = HOME_FEED_FLUSH_PULL_DOWN),
+            resolveMobileFeedRequestIdx(
+                idx = 3,
+                flush = HOME_FEED_FLUSH_PULL_DOWN,
+                newestRefreshIdx = 0,
+            ),
         )
         // 上滑加载更多与首次加载保持原有游标语义。
         assertEquals(
@@ -659,6 +678,23 @@ class HomeFeedRequestPolicyTest {
         assertEquals(
             2,
             resolveMobileFeedRequestIdx(idx = 2, flush = HOME_FEED_FLUSH_DEFAULT),
+        )
+    }
+
+    @Test
+    fun refreshSourceCursorsAdvanceOnlyWithProvidedValues() {
+        val initial = HomeFeedSourceCursors()
+        assertEquals(
+            1797308814,
+            initial.withCursors(mapOf(HomeFeedSource.MOBILE to 1797308814))
+                .indexFor(HomeFeedSource.MOBILE),
+        )
+        // 空值或 0 不会覆盖已有游标。
+        val kept = HomeFeedSourceCursors(mapOf(HomeFeedSource.MOBILE to 1797308814))
+        assertEquals(1797308814, kept.withCursors(emptyMap()).indexFor(HomeFeedSource.MOBILE))
+        assertEquals(
+            1797308814,
+            kept.withCursors(mapOf(HomeFeedSource.MOBILE to 0)).indexFor(HomeFeedSource.MOBILE),
         )
     }
 

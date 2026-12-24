@@ -49,6 +49,7 @@ internal data class HomeFeedMemorySnapshot(
     val tabsCollapsed: Boolean = false,
     val recommendationFeedKey: HomeStartupFeedKey? = null,
     val recommendSourceCursors: Map<String, Int> = emptyMap(),
+    val recommendRefreshSourceCursors: Map<String, Int> = emptyMap(),
 )
 
 internal fun supportsHomeFeedMemoryRecovery(category: HomeCategory): Boolean =

@@ -13,6 +13,7 @@ internal data class HomeFeedVideoResponse(
     val startupFeedKey: HomeStartupFeedKey? = null,
     val succeededSources: Set<HomeFeedSource> = emptySet(),
     val nextSourceCursors: Map<HomeFeedSource, Int> = emptyMap(),
+    val refreshSourceCursors: Map<HomeFeedSource, Int> = emptyMap(),
 )
 
 /** 仅选择视频信息流接口，不持有页面状态、请求协程或账号缓存。 */
@@ -22,6 +23,7 @@ internal suspend fun loadHomeFeedVideos(
     pageToFetch: Int,
     recommendRequestIndex: Int,
     recommendSourceCursors: HomeFeedSourceCursors = HomeFeedSourceCursors(),
+    recommendRefreshSourceCursors: HomeFeedSourceCursors = HomeFeedSourceCursors(),
     columns: Int = com.android.purebilibili.data.repository.DEFAULT_HOME_FEED_COLUMNS,
     refreshCount: Int = com.android.purebilibili.core.store.DEFAULT_HOME_REFRESH_COUNT,
     isLoadMore: Boolean,
@@ -36,10 +38,12 @@ internal suspend fun loadHomeFeedVideos(
             flush = resolveHomeFeedFlush(isLoadMore, isManualRefresh),
             hdFeedIndex = pageToFetch - 1,
             sourceCursors = if (isInitialLoad) HomeFeedSourceCursors() else recommendSourceCursors,
+            refreshSourceCursors = if (isInitialLoad) null else recommendRefreshSourceCursors,
             allowPreload = isInitialLoad,
         ).map {
             HomeFeedVideoResponse(
-                it.videos, it.notice, it.startupFeedKey, it.succeededSources, it.nextSourceCursors
+                it.videos, it.notice, it.startupFeedKey, it.succeededSources,
+                it.nextSourceCursors, it.refreshSourceCursors,
             )
         }
     }

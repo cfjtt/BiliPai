@@ -226,6 +226,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var committedRecommendRefreshIdx = 0
     private var recommendSourceCursors = HomeFeedSourceCursors()
     private var committedRecommendSourceCursors = HomeFeedSourceCursors()
+    /** 各来源最新（列表最上面）一张卡的游标，下拉刷新用它向服务端取下一批全新内容。 */
+    private var recommendRefreshSourceCursors = HomeFeedSourceCursors()
+    private var committedRecommendRefreshSourceCursors = HomeFeedSourceCursors()
     private var committedRecommendFeedKey: HomeStartupFeedKey? = null
     private var recommendRefreshFillJob: Job? = null
     private var recommendRefreshFillGeneration = 0L
@@ -452,6 +455,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         committedRecommendRefreshIdx = 0
         recommendSourceCursors = HomeFeedSourceCursors()
         committedRecommendSourceCursors = HomeFeedSourceCursors()
+        recommendRefreshSourceCursors = HomeFeedSourceCursors()
+        committedRecommendRefreshSourceCursors = HomeFeedSourceCursors()
         committedRecommendFeedKey = null
         committedFollowPagination = null
         startupCacheRawShownKey = null
@@ -1131,6 +1136,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             tabsCollapsed = tabsCollapsed,
             recommendationFeedKey = committedRecommendFeedKey.takeIf { category == HomeCategory.RECOMMEND },
             recommendSourceCursors = committedRecommendSourceCursors.toStorageMap().takeIf { category == HomeCategory.RECOMMEND }.orEmpty(),
+            recommendRefreshSourceCursors = committedRecommendRefreshSourceCursors.toStorageMap().takeIf { category == HomeCategory.RECOMMEND }.orEmpty(),
         )
     }
 
@@ -1192,6 +1198,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val restoredCursors = HomeFeedSourceCursors.fromStorageMap(snapshot.recommendSourceCursors)
             recommendSourceCursors = restoredCursors
             committedRecommendSourceCursors = restoredCursors
+            val restoredRefreshCursors = HomeFeedSourceCursors.fromStorageMap(snapshot.recommendRefreshSourceCursors)
+            recommendRefreshSourceCursors = restoredRefreshCursors
+            committedRecommendRefreshSourceCursors = restoredRefreshCursors
             committedRecommendFeedKey = snapshot.recommendationFeedKey
         }
         val content = CategoryContent(videos = videos, pageIndex = snapshot.pageIndex, hasMore = snapshot.hasMore)
@@ -1697,6 +1706,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         committedRecommendRefreshIdx = 0
         recommendSourceCursors = HomeFeedSourceCursors()
         committedRecommendSourceCursors = HomeFeedSourceCursors()
+        recommendRefreshSourceCursors = HomeFeedSourceCursors()
+        committedRecommendRefreshSourceCursors = HomeFeedSourceCursors()
         committedRecommendFeedKey = null
         _uiState.update { state ->
             state.updateHomeCategoryContent(category) { CategoryContent() }.copy(
@@ -2024,6 +2035,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         pageToFetch = recommendContent.pageIndex + 1,
                         recommendRequestIndex = refreshIdx,
                         recommendSourceCursors = recommendSourceCursors,
+                        recommendRefreshSourceCursors = recommendRefreshSourceCursors,
                         columns = feedGridColumns,
                         refreshCount = homeRefreshCount,
                         isLoadMore = false,
@@ -2051,6 +2063,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         )
                         recommendSourceCursors = updatedCursors
                         committedRecommendSourceCursors = updatedCursors
+                        val updatedRefreshCursors = recommendRefreshSourceCursors.withCursors(
+                            response.refreshSourceCursors
+                        )
+                        recommendRefreshSourceCursors = updatedRefreshCursors
+                        committedRecommendRefreshSourceCursors = updatedRefreshCursors
                     }
                     var base: kotlinx.collections.immutable.ImmutableList<VideoItem>
                     var merged: HomeRefreshFollowUpMerge
@@ -2604,6 +2621,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             pageToFetch = pageToFetch,
             recommendRequestIndex = recommendRequestIndex,
             recommendSourceCursors = requestSourceCursors,
+            recommendRefreshSourceCursors = recommendRefreshSourceCursors,
             columns = feedGridColumns,
             refreshCount = homeRefreshCount,
             isLoadMore = isLoadMore,
@@ -2665,6 +2683,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     recommendSourceCursors = requestSourceCursors.advance(
                         succeededSources,
                         response.getOrNull()?.nextSourceCursors.orEmpty(),
+                    )
+                    recommendRefreshSourceCursors = recommendRefreshSourceCursors.withCursors(
+                        response.getOrNull()?.refreshSourceCursors.orEmpty()
                     )
                 }
             }
@@ -2783,6 +2804,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (currentCategory == HomeCategory.RECOMMEND) {
                     committedRecommendRefreshIdx = refreshIdx
                     committedRecommendSourceCursors = recommendSourceCursors
+                    committedRecommendRefreshSourceCursors = recommendRefreshSourceCursors
                     committedRecommendFeedKey = startupKey
                     recordSeenRecommendVideos(merge.videos)
                     schedulePersistSeenRecommendKeys()

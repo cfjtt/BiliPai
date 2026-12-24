@@ -785,6 +785,7 @@ object VideoRepository {
         flush: Int = HOME_FEED_FLUSH_DEFAULT,
         hdFeedIndex: Int = idx,
         sourceCursors: HomeFeedSourceCursors? = null,
+        refreshSourceCursors: HomeFeedSourceCursors? = null,
         allowPreload: Boolean = idx == 0 && (sourceCursors == null || sourceCursors.cursors.isEmpty()),
     ): Result<HomeFeedPage> = withContext(Dispatchers.IO) {
         TokenManager.sessionRestored.first { it }
@@ -827,6 +828,7 @@ object VideoRepository {
                 orderedSources = session.feedSources.toHomeFeedSources(),
                 hdFeedIndex = hdFeedIndex,
                 sourceCursors = sourceCursors,
+                refreshSourceCursors = refreshSourceCursors,
             )
             currentCoroutineContext().ensureActive()
             session = currentRequestSession()
@@ -848,6 +850,7 @@ object VideoRepository {
         orderedSources: List<HomeFeedSource>,
         hdFeedIndex: Int = idx,
         sourceCursors: HomeFeedSourceCursors? = null,
+        refreshSourceCursors: HomeFeedSourceCursors? = null,
         preloading: Boolean = false,
     ): Result<HomeFeedPage> {
         val wideMobileCovers = mobileCoverColumn == 1
@@ -874,13 +877,19 @@ object VideoRepository {
                         HomeFeedPage(it, setOf(HomeFeedSource.DESKTOP))
                     }
                     HomeFeedSource.MOBILE -> {
+                        val mobileNewestRefreshIdx = refreshSourceCursors?.cursors?.get(HomeFeedSource.MOBILE)
                         val mobileIndex = resolveMobileFeedRequestIdx(
                             idx = sourceCursors?.indexFor(HomeFeedSource.MOBILE) ?: hdFeedIndex,
                             flush = flush,
+                            newestRefreshIdx = mobileNewestRefreshIdx,
                         )
                         if (preloading) triggerPlaybackBuvidActivationAsync()
                         val mobileResult = fetchMobileFeed(
-                            idx = resolveMobileFeedRequestIdx(idx = sourceIdx, flush = flush),
+                            idx = resolveMobileFeedRequestIdx(
+                                idx = sourceIdx,
+                                flush = flush,
+                                newestRefreshIdx = mobileNewestRefreshIdx,
+                            ),
                             flush = flush,
                             hdFeedIndex = mobileIndex,
                             mobileCoverColumn = mobileCoverColumn,
@@ -895,6 +904,9 @@ object VideoRepository {
                                     sources = setOf(HomeFeedSource.MOBILE),
                                     notice = tokenNotice,
                                     nextSourceCursors = resolveNextHomeFeedCursor(HomeFeedSource.MOBILE, videos)
+                                        ?.let { mapOf(HomeFeedSource.MOBILE to it) }
+                                        .orEmpty(),
+                                    refreshSourceCursors = resolveNewestHomeFeedCursor(HomeFeedSource.MOBILE, videos)
                                         ?.let { mapOf(HomeFeedSource.MOBILE to it) }
                                         .orEmpty(),
                                 )
@@ -924,12 +936,18 @@ object VideoRepository {
                     HomeFeedSource.MOBILE -> {
                         // 设备激活改为后台触发，不能拖住推荐流请求（网页与桌面端同样并行）。
                         if (preloading) triggerPlaybackBuvidActivationAsync()
+                        val mobileNewestRefreshIdx = refreshSourceCursors?.cursors?.get(HomeFeedSource.MOBILE)
                         fetchMobileFeed(
-                            idx = resolveMobileFeedRequestIdx(idx = sourceIdx, flush = flush),
+                            idx = resolveMobileFeedRequestIdx(
+                                idx = sourceIdx,
+                                flush = flush,
+                                newestRefreshIdx = mobileNewestRefreshIdx,
+                            ),
                             flush = flush,
                             hdFeedIndex = resolveMobileFeedRequestIdx(
                                 idx = sourceCursors?.indexFor(source) ?: hdFeedIndex,
                                 flush = flush,
+                                newestRefreshIdx = mobileNewestRefreshIdx,
                             ),
                             mobileCoverColumn = mobileCoverColumn,
                             allowAnonymous = true,
