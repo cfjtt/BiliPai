@@ -737,10 +737,6 @@ fun FloatingBottomBar(
             colors.containerColor
         }
 
-    val tabsBackdropSource = if (isLiquidGlassMode && materialBackdrop != null) {
-        rememberChromeBackdropSource(drawContentToScreen = false)
-    } else null
-    val tabsBackdrop = tabsBackdropSource?.backdrop
     val density = LocalDensity.current
     val shellLensDp = resolveCompactDockLensDp(shellHeight.value)
     val pressBloomDp = resolveCompactDockPressBloomDp(shellHeight.value) * DOCK_SHELL_ELASTIC_GAIN
@@ -1555,6 +1551,15 @@ fun FloatingBottomBar(
             derivedStateOf { latestOpticalProgress.value() > 0.001f }
         }.value
     } else false
+    // 静止态指示器无折射、无高光且无内阴影，按需录制隐藏采样层，避免常规滚动期间每帧多录一层离屏纹理。
+    val tabsBackdropSource = if (isLiquidGlassMode && materialBackdrop != null) {
+        rememberChromeBackdropSource(
+            drawContentToScreen = false,
+            recordingEnabled = com.android.purebilibili.core.ui.blur.LocalChromeBackdropRecordingAllowed.current &&
+                indicatorOpticalActive,
+        )
+    } else null
+    val tabsBackdrop = tabsBackdropSource?.backdrop
     // 稳住 staticCompositionLocalOf 的函数引用，避免状态切换触发整棵标签子树强制重组。
     val latestSelectionTapFeedback = rememberUpdatedState(selectionTapFeedback)
     val stableSelectionTapFeedback: (Int) -> Unit = remember {
@@ -1695,7 +1700,7 @@ fun FloatingBottomBar(
             )
         }
 
-        if (isLiquidGlassMode && materialBackdrop != null) {
+        if (isLiquidGlassMode && materialBackdrop != null && indicatorOpticalActive) {
             FloatingBottomBarGlassCaptureLayer(
                 colors = colors,
                 visualIndicatorPositionProvider = stableVisualIndicatorPosition,
@@ -1762,6 +1767,7 @@ fun FloatingBottomBar(
                 colors = colors,
                 liquidGlassTuning = liquidGlassTuning,
                 indicatorIdleSurfaceColorOverride = indicatorIdleSurfaceColorOverride,
+                indicatorOpticalActive = indicatorOpticalActive,
                 combinedBackdrop = combinedBackdrop,
                 tabsBackdropReady = tabsBackdropSource?.isReady == true,
                 dampedDragAnimation = dampedDragAnimation,
@@ -2189,6 +2195,7 @@ private fun BoxScope.FloatingBottomBarIndicatorAndHitLayer(
     colors: FloatingBottomBarColors,
     liquidGlassTuning: LiquidGlassTuning,
     indicatorIdleSurfaceColorOverride: Color?,
+    indicatorOpticalActive: Boolean,
     combinedBackdrop: Backdrop?,
     tabsBackdropReady: Boolean,
     dampedDragAnimation: DampedDragAnimation,
@@ -2277,8 +2284,8 @@ private fun BoxScope.FloatingBottomBarIndicatorAndHitLayer(
         indicatorWidthModifier
     }
 
-    // Keep the capsule and its direct label together until the optical copy has pixels.
-    if (isLiquidGlassMode && combinedBackdrop != null && tabsBackdropReady) {
+    // Keep the capsule and its direct label together until the optical copy is active and has pixels.
+    if (isLiquidGlassMode && indicatorOpticalActive && combinedBackdrop != null && tabsBackdropReady) {
         Box(
             Modifier
                 .padding(horizontal = horizontalPadding)
@@ -2372,7 +2379,7 @@ private fun BoxScope.FloatingBottomBarIndicatorAndHitLayer(
                 .clip(indicatorShape)
                 .background(
                     indicatorIdleSurfaceColorOverride ?: if (isLiquidGlassMode) {
-                        colors.contentColor.copy(alpha = 0.1f)
+                        if (isInDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
                     } else colors.indicatorColor.copy(alpha = 0.14f),
                     indicatorShape,
                 )

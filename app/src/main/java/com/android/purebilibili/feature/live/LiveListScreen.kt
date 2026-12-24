@@ -916,9 +916,13 @@ internal fun LiveListScreen(
             liveContent { contentTopPaddingState?.value ?: AppSpacingTokens.None }
         }
     } else {
-        // 独立直播页的顶栏按钮、搜索胶囊与直播子 tab 共用同一份采样源；
-        // 顶栏收起/显示跟随「导航布局-顶部标签-首页顶栏显示」设置。
-        val searchBackdrop = liveBackdropSource
+        // 独立直播页的搜索胶囊只采样列表兄弟层，不能把顶栏录入自己的玻璃背景。
+        val config = com.android.purebilibili.core.ui.LocalAppThemeConfig.current
+        val searchBackdrop = if (config.liquidGlassEnabled) {
+            com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource(
+                progressiveTopBlur = config.progressiveTopBlurEnabled && !config.headerBlurEnabled,
+            )
+        } else null
         val liveHeaderNestedScrollConnection = remember(
             liveHeaderCollapseEnabled,
             homeHeaderCollapseMode,

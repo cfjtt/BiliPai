@@ -39,7 +39,8 @@ import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource
 import com.android.purebilibili.feature.home.components.refreshOverlayGlassEnabled
 import com.android.purebilibili.core.ui.blur.LocalChromeBackdropRecordingAllowed
-import com.android.purebilibili.core.ui.blur.rememberPagerChromeBackdropRecordingAllowed
+import com.android.purebilibili.core.ui.blur.rememberPagerBackdropExposed
+import com.android.purebilibili.core.ui.blur.LocalProgressiveBackdropExposed
 import com.android.purebilibili.core.ui.common.HOME_PAGER_HORIZONTAL_LOCK_SLOP_MULTIPLIER
 import com.android.purebilibili.core.ui.common.verticalPriorityHorizontalPagerSwipe
 import androidx.compose.foundation.pager.rememberPagerState
@@ -1693,6 +1694,7 @@ internal fun HomeScreen(
                                 pagerState.settledPage == page && !pagerState.isScrollInProgress
                             }
                         }
+                        val pageExposed = rememberPagerBackdropExposed(pagerState, page)
                         CompositionLocalProvider(
                             com.android.purebilibili.core.ui.components.LocalScrollBarAllowed provides (
                                 com.android.purebilibili.core.ui.components.LocalScrollBarAllowed.current &&
@@ -1703,8 +1705,10 @@ internal fun HomeScreen(
                                 com.android.purebilibili.core.ui.LocalVisualWorkAllowed.current &&
                                     pageWork.runActiveWork
                             ),
+                            LocalProgressiveBackdropExposed provides
+                                (LocalProgressiveBackdropExposed.current && pageExposed),
                             LocalChromeBackdropRecordingAllowed provides
-                                rememberPagerChromeBackdropRecordingAllowed(pagerState, page),
+                                (LocalChromeBackdropRecordingAllowed.current && pageExposed),
                         ) {
                         when (val entry = resolveHomeTopTabEntryOrNull(topTabEntries, page)) {
                             HomeTopTabEntry.Partition -> {
@@ -4241,20 +4245,24 @@ private fun rememberHomeChromeBackdropAndRefreshState(
     val mountHomeChromeBackdrop = shouldCaptureHomeChromeBackdrop ||
         sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop || refreshUndoNeedsBackdrop
     val homeChromeRecordingAllowed = LocalChromeBackdropRecordingAllowed.current
-    val recordHomeChromeBackdrop = mountHomeChromeBackdrop && homeChromeRecordingAllowed && (
-        headerNeedsBackdrop || (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop ||
+    val progressiveHeader = progressiveTopBlurEnabled && !isHeaderBlurEnabled
+    val recordHeader = headerNeedsBackdrop && com.android.purebilibili.core.ui.blur.chromeBackdropAllowed(progressiveHeader)
+    val recordOverlays = homeChromeRecordingAllowed && (
+        (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop ||
             sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop || refreshUndoNeedsBackdrop
         )
+    val recordHomeChromeBackdrop = mountHomeChromeBackdrop && (recordHeader || recordOverlays)
     val rasterizeHomeChromeBackdrop by remember(
         isLiquidGlassEnabled, cardTransitionEnabled, systemReduceMotion,
-        recordHomeChromeBackdrop, videoCardTransitionBackgroundState,
+        recordHomeChromeBackdrop, homeChromeRecordingAllowed, videoCardTransitionBackgroundState,
     ) {
         derivedStateOf {
             com.android.purebilibili.core.ui.transition.shouldRasterizeVideoCardChromeBackdrop(
                 liquidGlassEnabled = isLiquidGlassEnabled,
                 cardTransitionEnabled = cardTransitionEnabled,
                 reduceMotion = systemReduceMotion,
-                recordingAllowed = recordHomeChromeBackdrop,
+                // 仅为保持顶栏连续而开放采样时，不额外启用全屏离屏纹理。
+                recordingAllowed = recordHomeChromeBackdrop && homeChromeRecordingAllowed,
                 exposure = videoCardTransitionBackgroundState.exposureProvider(),
             )
         }
@@ -4262,6 +4270,7 @@ private fun rememberHomeChromeBackdropAndRefreshState(
     val homeMiuixBackdropSource = if (mountHomeChromeBackdrop) {
         rememberChromeBackdropSource(
             isolateContentDrawing = true,
+            progressiveTopBlur = progressiveHeader,
             recordingEnabled = recordHomeChromeBackdrop,
             rasterizeContent = rasterizeHomeChromeBackdrop,
         )
@@ -4277,7 +4286,7 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         homeFeedUpdatesAllowed && recordHomeChromeBackdrop,
     )
     val readyHomeMiuixBackdrop = homeMiuixBackdropSource?.takeIf {
-        chromeContentReady && it.isReady
+        chromeContentReady && it.canDrawTopChrome
     }?.backdrop
     val shouldCaptureHomeHaze = shouldCaptureHomeChromeBackdrop &&
         com.android.purebilibili.feature.home.components.shouldUseOfficialMd3HomeTopToolbar(
