@@ -171,7 +171,7 @@ private fun DynamicLiveRoomCard(
         ) {
             if (!coverUrl.isNullOrBlank()) {
                 val context = LocalContext.current
-                val liveCoverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+                val liveCoverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
                 val liveCoverRequestUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
                     if (coverUrl.startsWith("http://")) coverUrl.replaceFirst("http://", "https://") else coverUrl,
                     liveCoverAspectRatio,

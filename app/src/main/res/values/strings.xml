@@ -1117,7 +1117,7 @@
     <string name="home_settings_card_ratio_current">等比完整显示，比例不同时留边</string>
     <string name="home_settings_card_ratio_official">等比铺满封面框，比例不同时居中裁切</string>
     <string name="home_settings_card_ratio_bilipai">介于 16:9 与 4:3 之间，居中铺满</string>
-    <string name="home_settings_card_ratio_global_scope">。应用于全局视频卡片。</string>
+    <string name="home_settings_card_ratio_global_scope">。4:3 仅用于首页等网格卡片，相关推荐与横向列表保持宽屏比例。</string>
     <string name="home_settings_cover_strategy_title">视频封面展示策略</string>
     <string name="home_settings_cover_strategy_global_scope">。应用于全局视频卡片，并自动匹配对应的封面请求参数。</string>
     <string name="home_settings_cover_strategy_auto_label">跟随比例</string>

@@ -668,7 +668,7 @@ private fun UpPreviewVideoCard(
             .clip(AppShapes.container(ContainerLevel.Field))
             .clickable(onClick = onClick)
     ) {
-        val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+        val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
         Box(
             modifier = Modifier
                 .fillMaxWidth()

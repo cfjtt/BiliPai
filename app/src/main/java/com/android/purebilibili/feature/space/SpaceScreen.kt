@@ -5142,7 +5142,7 @@ private fun SpaceHomeVideoCard(
     progressState: VideoProgressDisplayState,
     badgeLabel: String? = null,
     isLocateHighlight: Boolean = false,
-    coverAspectRatio: Float = com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+    coverAspectRatio: Float = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
     onClick: () -> Unit,
     sharedTransitionKey: String? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -5178,7 +5178,7 @@ private fun SpaceHomeVideoCard(
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
         video.pic,
-        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
     )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
@@ -5448,7 +5448,7 @@ private fun SpaceAggregateMediaCard(
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
         item.cover,
-        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
+        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
     )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
@@ -5870,7 +5870,7 @@ private fun SpaceArchiveListItemRow(
     )
 
     HorizontalVideoCardFrame(
-        coverAspectRatio = SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO,
+        coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
         horizontalCoverMaxWidthDp = SPACE_SINGLE_COLUMN_COVER_MAX_WIDTH_DP,
         modifier = modifier
             .fillMaxWidth()
@@ -5947,10 +5947,10 @@ private fun SpaceArchiveListItemRow(
                 model = stationaryCoverRequest,
                 contentDescription = null,
                 contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
-                    SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO
+                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
                 ),
                 backdrop = com.android.purebilibili.feature.home.homeCoverBackdrop(
-                    SPACE_SINGLE_COLUMN_COVER_ASPECT_RATIO
+                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize()
             )

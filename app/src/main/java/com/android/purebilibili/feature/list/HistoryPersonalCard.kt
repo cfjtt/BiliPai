@@ -84,7 +84,7 @@ import com.android.purebilibili.core.util.CardPositionManager
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.data.model.response.HistoryBusiness
 import com.android.purebilibili.data.model.response.HistoryItem
-import com.android.purebilibili.core.ui.videoCardCoverAspectRatio
+import com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio
 import com.android.purebilibili.feature.home.HomeCoverRequestSpec
 import com.android.purebilibili.feature.home.components.cards.HomeCardCoverImage
 import com.android.purebilibili.feature.home.components.cards.resolveVideoCardCoverOverlayTextShadow
@@ -171,7 +171,7 @@ internal fun HistoryPersonalCardSkeleton(
         color = rememberContentSkeletonBlockColor(rememberContentSkeletonPulseState(animated = animationGate.active))
     }
     val blockShape = AppShapes.container(ContainerLevel.Card)
-    val coverAspectRatio = videoCardCoverAspectRatio()
+    val coverAspectRatio = nonGridVideoCardCoverAspectRatio()
 
     HorizontalVideoCardFrame(
         stacked = stacked,
@@ -269,7 +269,7 @@ internal fun HistoryPersonalCard(
     val coverStrategy = LocalHomeCoverDisplayStrategy.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val coverAspectRatio = videoCardCoverAspectRatio()
+    val coverAspectRatio = nonGridVideoCardCoverAspectRatio()
     val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(
         video = video,
         coverAspectRatio = coverAspectRatio,
@@ -443,8 +443,12 @@ internal fun HistoryPersonalCard(
                 HomeCardCoverImage(
                     model = stationaryCoverRequest,
                     contentDescription = null,
-                    contentScale = homeCoverContentScale(coverAspectRatio),
-                    backdrop = homeCoverBackdrop(coverAspectRatio),
+                    contentScale = homeCoverContentScale(
+                        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                    ),
+                    backdrop = homeCoverBackdrop(
+                        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                    ),
                     modifier = Modifier.fillMaxSize(),
                     dimInDarkTheme = true,
                 )
@@ -498,8 +502,12 @@ internal fun HistoryPersonalCard(
                 dimInDarkTheme = true,
                 model = stationaryCoverRequest,
                 contentDescription = video.title,
-                contentScale = homeCoverContentScale(coverAspectRatio),
-                backdrop = homeCoverBackdrop(coverAspectRatio),
+                contentScale = homeCoverContentScale(
+                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                ),
+                backdrop = homeCoverBackdrop(
+                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                ),
                 modifier = Modifier.fillMaxSize(),
             )
         },

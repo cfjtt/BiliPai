@@ -4230,7 +4230,7 @@ private fun LandscapeVideoItem(
             .padding(4.dp)
     ) {
         // 封面
-        val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+        val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
         Box(
             modifier = Modifier
                 .aspectRatio(coverAspectRatio)
@@ -4297,7 +4297,7 @@ private fun LandscapeEpisodeItem(
         // 1. 封面 (如果有 arc 信息)
         if (episode.arc != null && requireNotNull(episode.arc).pic.isNotEmpty()) {
             val checkedEpisodeArc = requireNotNull(episode.arc)
-            val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+            val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
             Box(
                 modifier = Modifier
                     .aspectRatio(coverAspectRatio)

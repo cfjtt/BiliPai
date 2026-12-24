@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.android.purebilibili.core.ui.videoCardCoverAspectRatio
+import com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.data.repository.FourByThreeCoverCache
@@ -70,7 +70,7 @@ internal fun rememberPersonalCardCoverUrl(
     video: VideoItem,
     coverAspectRatio: Float? = null,
 ): String {
-    val aspectRatio = coverAspectRatio ?: videoCardCoverAspectRatio()
+    val aspectRatio = coverAspectRatio ?: nonGridVideoCardCoverAspectRatio()
     val preferOfficial43 = isOfficialFourByThreeCoverRatio(aspectRatio)
     val requestSpec = remember(aspectRatio) {
         HomeCoverRequestSpec(widthPx = 0, heightPx = 0, preferOfficial43 = preferOfficial43)

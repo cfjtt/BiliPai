@@ -2201,7 +2201,7 @@ private fun WatchLaterVideoCard(
             adaptiveInfo = transitionAdaptiveInfo,
         )
     }
-    val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+    val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
     val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(
         video = item,
         coverAspectRatio = coverAspectRatio,
@@ -2376,7 +2376,7 @@ private fun WatchLaterVideoCard(
                 model = stationaryCoverRequest,
                 contentDescription = item.title,
                 contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
-                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
+                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),
             )
