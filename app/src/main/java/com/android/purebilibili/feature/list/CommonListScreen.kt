@@ -152,6 +152,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -486,8 +487,10 @@ fun CommonListScreen(
     val historyDeleteSession by historyViewModel?.deleteSession?.collectAsStateWithLifecycle()
         ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<HistoryDeleteSession?>(null) }
     val historyEntryVisible = top.yukonga.miuix.kmp.nav.core.LocalNavEntryContentVisible.current
-    LaunchedEffect(historyViewModel, historyEntryVisible, historyDeleteSession != null) {
-        if (historyViewModel != null && !historyEntryVisible && historyDeleteSession != null) {
+    val historyVisualWorkActive = com.android.purebilibili.core.ui.rememberVisualWorkActive()
+    val historySurfaceActive = historyEntryVisible && historyVisualWorkActive
+    LaunchedEffect(historyViewModel, historySurfaceActive, historyDeleteSession != null) {
+        if (historyViewModel != null && !historySurfaceActive && historyDeleteSession != null) {
             historyViewModel.finalizeActiveDeleteSessionImmediately()
         }
     }
@@ -1274,39 +1277,122 @@ fun CommonListScreen(
                         }
                     )
                 } else if (favoriteViewModel != null) {
-                    // PiliPlus 结构：收藏视频 Tab 以收藏夹卡片列表呈现，点击进入收藏夹详情
-                    FavoriteFolderCardList(
-                        folders = filterFavoriteFoldersByQuery(foldersState, searchQuery),
-                        subscribedFoldersCount = subscribedFoldersState.size,
-                        searchQuery = searchQuery,
+                    val filteredFolders = filterFavoriteFoldersByQuery(foldersState, searchQuery)
+                    val listAdaptiveInfo = com.android.purebilibili.core.util.LocalAppWindowAdaptiveInfo.current
+                    val useFavoriteSplit = resolveUseFavoriteSplitMasterDetail(
+                        widthDp = windowSizeClass.widthDp.value.toInt(),
+                        heightSizeClass = windowSizeClass.heightSizeClass,
+                        isTabletop = listAdaptiveInfo.posture == com.android.purebilibili.core.util.AppFoldPosture.Tabletop,
+                        hasFolders = filteredFolders.isNotEmpty(),
+                        isSelectionMode = isFavoriteFolderSelectionMode,
+                        hasSearchQuery = searchQuery.isNotBlank(),
+                    )
+                    val activeFolderIndex = selectedFolderIndex.coerceIn(0, foldersState.lastIndex.coerceAtLeast(0))
+                    val activeFolder = foldersState.getOrNull(activeFolderIndex)
+                    val activeFolderMediaId = activeFolder?.let(::resolveFavoriteFolderMediaId)
+                    LaunchedEffect(useFavoriteSplit, activeFolderIndex, selectedFolderIndex, foldersState.size) {
+                        if (useFavoriteSplit && activeFolderIndex in foldersState.indices) {
+                            if (activeFolderIndex != selectedFolderIndex) {
+                                favoriteViewModel.switchFolder(activeFolderIndex)
+                            }
+                            favoriteViewModel.loadFolder(activeFolderIndex)
+                        }
+                    }
+                    FavoriteFolderMasterDetailLayout(
+                        useSplitLayout = useFavoriteSplit,
+                        activeFolder = activeFolder,
                         padding = PaddingValues(top = headerHeightDp, bottom = commonListBottomPadding),
-                        transitionEnabled = homeSettings.cardTransitionEnabled,
-                        listState = favoriteFolderListState,
-                        selectionMode = isFavoriteFolderSelectionMode,
-                        selectedMediaIds = selectedFavoriteFolderIds,
-                        selectionEnabled = !isFavoriteManaging,
-                        onToggleSelection = { folder ->
-                            val id = resolveFavoriteFolderMediaId(folder)
-                            selectedFavoriteFolderIds = if (id in selectedFavoriteFolderIds) {
-                                selectedFavoriteFolderIds - id
-                            } else selectedFavoriteFolderIds + id
-                        },
-                        onStartSelection = { folder ->
-                            isFavoriteFolderSelectionMode = true
-                            selectedFavoriteFolderIds = selectedFavoriteFolderIds + resolveFavoriteFolderMediaId(folder)
-                        },
-                        onFolderClick = { folder ->
+                        onOpenFullFolderDetail = { folder ->
                             val target = favoriteFolderDetailKey(folder)
                             onFavoriteFolderClick?.invoke(target.id, target.mid, target.title, target.ownerName)
                         },
-                        onSubscribedClick = {
-                            favoriteBrowseSection = FavoriteBrowseSection.SUBSCRIBED
-                            isFavoriteBatchMode = false
-                            selectedFavoriteResourceIds = emptySet()
-                            searchQuery = ""
+                        listContent = {
+                            FavoriteFolderCardList(
+                                folders = filteredFolders,
+                                subscribedFoldersCount = subscribedFoldersState.size,
+                                searchQuery = searchQuery,
+                                padding = PaddingValues(top = headerHeightDp, bottom = commonListBottomPadding),
+                                transitionEnabled = homeSettings.cardTransitionEnabled,
+                                listState = favoriteFolderListState,
+                                selectionMode = isFavoriteFolderSelectionMode,
+                                selectedMediaIds = selectedFavoriteFolderIds,
+                                selectionEnabled = !isFavoriteManaging,
+                                activeFolderMediaId = activeFolderMediaId,
+                                compactPane = useFavoriteSplit,
+                                onToggleSelection = { folder ->
+                                    val id = resolveFavoriteFolderMediaId(folder)
+                                    selectedFavoriteFolderIds = if (id in selectedFavoriteFolderIds) {
+                                        selectedFavoriteFolderIds - id
+                                    } else selectedFavoriteFolderIds + id
+                                },
+                                onStartSelection = { folder ->
+                                    isFavoriteFolderSelectionMode = true
+                                    selectedFavoriteFolderIds = selectedFavoriteFolderIds + resolveFavoriteFolderMediaId(folder)
+                                },
+                                onFolderClick = { folder ->
+                                    val clickedIndex = foldersState.indexOfFirst {
+                                        resolveFavoriteFolderMediaId(it) == resolveFavoriteFolderMediaId(folder)
+                                    }
+                                    if (useFavoriteSplit && clickedIndex >= 0 && clickedIndex != activeFolderIndex) {
+                                        favoriteViewModel.switchFolder(clickedIndex)
+                                        favoriteViewModel.loadFolder(clickedIndex)
+                                    } else {
+                                        val target = favoriteFolderDetailKey(folder)
+                                        onFavoriteFolderClick?.invoke(target.id, target.mid, target.title, target.ownerName)
+                                    }
+                                },
+                                onSubscribedClick = {
+                                    favoriteBrowseSection = FavoriteBrowseSection.SUBSCRIBED
+                                    isFavoriteBatchMode = false
+                                    selectedFavoriteResourceIds = emptySet()
+                                    searchQuery = ""
+                                },
+                                onCoverPrefetch = { candidates ->
+                                    favoriteViewModel.ensureFavoriteFolderCovers(candidates)
+                                },
+                            )
                         },
-                        onCoverPrefetch = { candidates ->
-                            favoriteViewModel.ensureFavoriteFolderCovers(candidates)
+                        detailContent = { detailColumns, detailPaneWidthDp, detailPadding ->
+                            key(activeFolderMediaId) {
+                                val splitDetailGridState =
+                                    androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState()
+                                CommonListContent(
+                                    allowAutomaticLoadMore = isCurrentPage,
+                                    items = selectedFolderUiState.items,
+                                    isLoading = selectedFolderUiState.isLoading,
+                                    error = selectedFolderUiState.error,
+                                    loadMoreError = selectedFolderUiState.loadMoreError,
+                                    searchQuery = "",
+                                    columns = detailColumns,
+                                    containerWidthDp = detailPaneWidthDp,
+                                    singleColumnCardStyle = homeSettings.singleColumnCardStyle,
+                                    isFavoritePersonalList = true,
+                                    spacing = spacing.medium,
+                                    padding = detailPadding,
+                                    scrollUnderHeader = false,
+                                    cardAnimationEnabled = homeSettings.cardAnimationEnabled,
+                                    cardTransitionEnabled = homeSettings.cardTransitionEnabled,
+                                    cardMotionTier = cardMotionTier,
+                                    showOnlineCount = showOnlineCount,
+                                    videoCardAppearance = videoCardAppearance,
+                                    onVideoClick = { bvid, cid, coverUrl, isVertical ->
+                                        onVideoClick(bvid, cid, coverUrl, isVertical)
+                                    },
+                                    onCollectionClick = onCollectionClick,
+                                    onRetry = { favoriteViewModel.loadFolder(activeFolderIndex) },
+                                    onRetryLoadMore = {
+                                        favoriteViewModel.loadMoreForFolder(activeFolderIndex, retry = true)
+                                    },
+                                    onLoadMore = { favoriteViewModel.loadMoreForFolder(activeFolderIndex) },
+                                    onUnfavorite = if (selectedFolderUiState.canRemoveItems) {
+                                        { favoriteViewModel.removeVideo(it) }
+                                    } else {
+                                        null
+                                    },
+                                    onUpClick = onUpClick,
+                                    gridState = splitDetailGridState,
+                                )
+                            }
                         },
                     )
                 } else {
@@ -3402,6 +3488,7 @@ internal fun CommonListContent(
     onPinchColumnsChange: (Int) -> Unit = {},
     onPinchColumnsEnd: (Int) -> Unit = {},
     gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState? = null,
+    containerWidthDp: Int? = null,
     headerContent: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -3426,10 +3513,12 @@ internal fun CommonListContent(
     val gridHorizontalSpacingDp = cardLayout.itemSpacingDp
     val gridVerticalSpacingDp = cardLayout.verticalItemSpacingDp
     val listDensity = LocalDensity.current
-    val listConfiguration = LocalConfiguration.current
+    val effectiveContainerWidthDp = (
+        containerWidthDp ?: LocalWindowSizeClass.current.widthDp.value.toInt()
+    ).coerceAtLeast(1)
     val commonListCoverRequestSpec = remember(
         homeFeedCardStyle,
-        listConfiguration.screenWidthDp,
+        effectiveContainerWidthDp,
         listDensity.density,
         columns,
         gridOuterPaddingDp,
@@ -3439,11 +3528,11 @@ internal fun CommonListContent(
         val safeColumns = columns.coerceAtLeast(1)
         val viewportWidthDp = if (safeColumns == 1 && !isHistoryPersonalList) {
             minOf(
-                listConfiguration.screenWidthDp.toFloat(),
+                effectiveContainerWidthDp.toFloat(),
                 resolveCommonListSingleColumnMaxWidth().value,
             )
         } else {
-            listConfiguration.screenWidthDp.toFloat()
+            effectiveContainerWidthDp.toFloat()
         }
         val cardWidthDp = ((viewportWidthDp - gridOuterPaddingDp * 2 - gridHorizontalSpacingDp * (safeColumns - 1)) / safeColumns)
             .coerceAtLeast(0f)

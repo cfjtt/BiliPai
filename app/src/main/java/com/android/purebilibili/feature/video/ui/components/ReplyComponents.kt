@@ -2289,7 +2289,7 @@ fun ReplyItemView(
                             }
 
                             if (item.member.levelInfo.currentLevel > 0) {
-                                LevelTag(
+                                UserLevelBadge(
                                     level = item.member.levelInfo.currentLevel,
                                     isSeniorMember = item.member.isSeniorMember == 1
                                 )
@@ -3480,15 +3480,6 @@ fun EmojiText(
         color = color,
         emoteMap = emoteMap,
         onTimestampClick = null
-    )
-}
-
-//  评论等级标签（BiliPai pixel badge with text fallback）
-@Composable
-fun LevelTag(level: Int, isSeniorMember: Boolean = false) {
-    UserLevelBadge(
-        level = level,
-        isSeniorMember = isSeniorMember
     )
 }
 

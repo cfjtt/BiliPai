@@ -101,7 +101,32 @@ private fun PersonalRecapUpsContent(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+            Column(
+                Modifier
+                    .widthIn(max = com.android.purebilibili.core.ui.AppContentWidthTokens.SingleColumnFeedMaxWidth)
+                    .fillMaxSize()
+            ) {
+                PersonalRecapWindowSelector(
+                    window = state.window,
+                    onWindowChange = onWindowChange,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PersonalRecapUpSortOrder.entries.forEach { order ->
+                        AppFilterChip(
+                            selected = state.sortOrder == order,
+                            onClick = { onSortOrderChange(order) },
+                            label = { AppText(stringResource(order.labelRes)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
                 // 时间范围与排序分别保留滚动位置，切换口径时不复用旧排名的锚点。
                 scrollStates.SaveableStateProvider("${state.window.name}:${state.sortOrder.name}") {
                     AppLazyColumn(
