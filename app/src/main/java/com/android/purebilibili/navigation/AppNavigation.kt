@@ -1612,8 +1612,8 @@ fun AppNavigation(
         // 页面只捕获下面的 State 容器，导航事件触发时才读取最新实现。
         // 不把当前路由、返回会话和认证状态展开到每个页面的点击 lambda 捕获中；
         // 导航状态变化不会仅因事件回调换实例就使保留页面失去跳过重组的机会。
-        val latestPushNavigation3Key = rememberUpdatedState(::pushNavigation3KeyImpl)
-        val latestPushNavigation3WithSource = rememberUpdatedState(::pushNavigation3KeyWithSourceImpl)
+        val latestPushNavigation3Key = rememberLatestNavigationCallback(::pushNavigation3KeyImpl)
+        val latestPushNavigation3WithSource = rememberLatestNavigationCallback(::pushNavigation3KeyWithSourceImpl)
         fun createSystemNowPlayingReturnHost(): SystemNowPlayingReturnHost? {
             if (hostActivity !is com.android.purebilibili.MainActivity) return null
             val motion = miniPlayerMotion ?: return null
@@ -1766,7 +1766,7 @@ fun AppNavigation(
             )
             return true
         }
-        val latestNavigateWithRecordedCardSource = rememberUpdatedState(::navigateWithRecordedCardSource)
+        val latestNavigateWithRecordedCardSource = rememberLatestNavigationCallback(::navigateWithRecordedCardSource)
         fun pushNavigation3Key(key: BiliPaiNavKey, beforeNavigation: (() -> Unit)? = null) {
             val push: (VideoCardSourceAnchor?) -> Unit = { sharedSource ->
                 latestPushNavigation3WithSource.value(key, beforeNavigation, sharedSource, key.isPlaybackWindowKey())
@@ -1856,7 +1856,7 @@ fun AppNavigation(
             )
             if (beforeNavigation != null || preferBottomPager || !latestNavigateWithRecordedCardSource.value(key, openInApp)) openInApp(null)
         }
-        val latestPushNavigation3Target = rememberUpdatedState(::pushNavigation3TargetImpl)
+        val latestPushNavigation3Target = rememberLatestNavigationCallback(::pushNavigation3TargetImpl)
         fun pushNavigation3Target(key: BiliPaiNavKey, beforeNavigation: (() -> Unit)? = null) {
             latestPushNavigation3Target.value(key, beforeNavigation)
         }
@@ -1924,7 +1924,7 @@ fun AppNavigation(
                 },
             )
         }
-        val latestOpenHomeTopAction = rememberUpdatedState(::openHomeTopActionImpl)
+        val latestOpenHomeTopAction = rememberLatestNavigationCallback(::openHomeTopActionImpl)
         fun openFavoritePgc(channel: BangumiChannel) {
             pushNavigation3Key(
                 BiliPaiNavKey.FavoritePgc(cinema = channel == BangumiChannel.CINEMA),
@@ -2364,7 +2364,7 @@ fun AppNavigation(
                 onNavigationCommitted = onNavigationCommitted,
             )
         }
-        val latestNavigateToVideo = rememberUpdatedState(::navigateToVideoInNavigation3Impl)
+        val latestNavigateToVideo = rememberLatestNavigationCallback(::navigateToVideoInNavigation3Impl)
         fun navigateToVideoInNavigation3(
             bvid: String,
             cid: Long = 0L,
@@ -2429,7 +2429,7 @@ fun AppNavigation(
                 null -> Unit
             }
         }
-        val latestNavigateToHomeVideo = rememberUpdatedState(::navigateToHomeVideoInNavigation3Impl)
+        val latestNavigateToHomeVideo = rememberLatestNavigationCallback(::navigateToHomeVideoInNavigation3Impl)
         fun navigateToHomeVideoInNavigation3(
             request: HomeVideoClickRequest,
             onNavigationCommitted: (() -> Unit)? = null,
@@ -2862,7 +2862,7 @@ fun AppNavigation(
                 openBilibiliLinkInNavigation3(rawLink)
             }
         }
-        val latestOpenDynamicContentLink = rememberUpdatedState(::openDynamicContentLinkInNavigation3Impl)
+        val latestOpenDynamicContentLink = rememberLatestNavigationCallback(::openDynamicContentLinkInNavigation3Impl)
         fun openDynamicContentLinkInNavigation3(rawLink: String) {
             latestOpenDynamicContentLink.value(rawLink)
         }
