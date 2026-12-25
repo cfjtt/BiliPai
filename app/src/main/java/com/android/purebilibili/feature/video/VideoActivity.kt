@@ -251,7 +251,13 @@ open class VideoActivity : FragmentActivity() {
         lifecycleScope.launch {
             applyPreferredDisplayMode(SettingsManager.getScreenDisplayModeId(this@VideoActivity).first())
         }
-        enableEdgeToEdge()
+        val initialDarkTheme = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val initialSystemBarStyle = com.android.purebilibili.core.ui.resolveEdgeToEdgeSystemBarStyle(initialDarkTheme)
+        enableEdgeToEdge(
+            statusBarStyle = initialSystemBarStyle,
+            navigationBarStyle = initialSystemBarStyle,
+        )
         AppWindowSystemUiController.configureEdgeToEdgeHost(this)
         com.android.purebilibili.core.ui.adaptive.installExternalDropTarget(this) { droppedLink ->
             val forward = Intent(this, com.android.purebilibili.MainActivity::class.java)
@@ -426,6 +432,15 @@ open class VideoActivity : FragmentActivity() {
             val commentHideSearchKeywords = commentDisplaySettings.commentHideSearchKeywords
             val liquidGlassEnabled = appThemeConfig.liquidGlassEnabled
             val uiEntranceAnimationEnabled = appThemeConfig.uiEntranceAnimationEnabled
+            val edgeToEdgeSystemBarStyle = com.android.purebilibili.core.ui.resolveEdgeToEdgeSystemBarStyle(
+                themePreference.useDarkTheme
+            )
+            LaunchedEffect(themePreference.useDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = edgeToEdgeSystemBarStyle,
+                    navigationBarStyle = edgeToEdgeSystemBarStyle,
+                )
+            }
             com.android.purebilibili.core.theme.ThemeSwitchSnapshotHost(
                 preferredStyle = themeSettings.themeSwitchTransitionStyle,
                 animationsEnabled = uiEntranceAnimationEnabled,
