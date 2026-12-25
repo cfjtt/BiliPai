@@ -791,16 +791,21 @@ object LiveRepository {
             "fnval" to "912",
             "disable_rcmd" to "0",
             "https_url_req" to "1",
+            "is_refresh" to if (page == 1) "1" else "0",
+            "login_event" to "0",
             "mobi_app" to "android",
+            "module_select" to if (moduleSelect) "1" else "0",
             "network" to "wifi",
+            "ad_extra" to "",
+            "out_ad_name" to "",
             "page" to page.toString(),
             "platform" to "android",
+            "qn" to "0",
             "scale" to "2",
             "statistics" to """{"appId":1,"platform":3,"version":"8.43.0","abtest":""}""",
             "ts" to AppSignUtils.getTimestamp().toString(),
         )
         if (token != null) params["relation_page"] = "1"
-        if (moduleSelect) params["module_select"] = "1"
         // 按当前凭证平台选 appkey/签名（HD/TV 凭证不能配 Android appkey），未登录走官方 Android 匿名参数。
         return signOfficialAppParamsEncoded(params, token, platform)
     }

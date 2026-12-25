@@ -306,6 +306,7 @@ import com.android.purebilibili.navigation3.hasReturningDetailDestination
 import com.android.purebilibili.navigation3.resolveReturnSessionReconciliationAction
 import com.android.purebilibili.navigation3.legacyRouteToBiliPaiNavKey
 import com.android.purebilibili.navigation3.popBiliPaiNavKey
+import com.android.purebilibili.navigation3.popAudioModeToNowPlayingBackStack
 import com.android.purebilibili.navigation3.popBiliPaiNavKeyToRoot
 import com.android.purebilibili.navigation3.pushBiliPaiNavKey
 import com.android.purebilibili.navigation3.continueArticleReading
@@ -5361,6 +5362,13 @@ fun AppNavigation(
                         com.android.purebilibili.feature.video.screen.AudioModeScreen(
                             viewModel = viewModel,
                             onBack = { performSystemBackAction() },
+                            onMinimizeToBar = {
+                                miniPlayerManager?.exitMiniMode(animate = false)
+                                isBottomBarVisible = true
+                                replaceNavigation3BackStack(
+                                    popAudioModeToNowPlayingBackStack(navigation3BackStack)
+                                )
+                            },
                             onVideoModeClick = { currentBvid, currentCid ->
                                 replaceNavigation3BackStack(
                                     popBiliPaiNavKey(navigation3BackStack)
@@ -6429,6 +6437,7 @@ fun AppNavigation(
                     !entryDialogsBlocked && currentNavigation3Key != BiliPaiNavKey.ProcessMemory,
                 onOpenProcessMemoryDetails = { pushNavigation3Key(BiliPaiNavKey.ProcessMemory) },
             )
+            com.android.purebilibili.feature.video.ui.components.SleepTimerFinishedDialogHost(miniPlayerManager = miniPlayerManager)
         } // End of Main Box
         }
             } // Same-window glass menus
