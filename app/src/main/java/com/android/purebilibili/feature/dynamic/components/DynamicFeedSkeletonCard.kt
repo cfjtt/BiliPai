@@ -124,7 +124,7 @@ internal fun DynamicFeedSkeletonCard(
         )
 
         Spacer(modifier = Modifier.height(AppSpacingTokens.Medium))
-        // 封面块（16:10，与动态视频大卡片一致）
+        // 封面块（16:9，与动态视频大卡片一致）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
