@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.RowScope
 import com.android.purebilibili.core.ui.components.AppChromeOverflowHost
 import com.android.purebilibili.core.ui.components.AppChromeOverflowSlot
@@ -43,12 +44,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,6 +121,27 @@ val LocalImmersiveTopChromeActive = compositionLocalOf { false }
 
 /** 当前顶栏是否实际处于渐进羽化模糊/渐进淡出渲染态（区别于均匀 Haze 或纯色顶栏）。 */
 val LocalProgressiveTopChromeActive = compositionLocalOf { false }
+
+/**
+ * 顶栏已由外层容器在状态栏区域裁掉绘制：状态栏保持完全透明，不画任何遮罩或底色，
+ * 页面内容可直接滚到状态栏图标后面。顶栏控件与页面不再重复裁剪。
+ */
+val LocalTopBarStatusBarClipHandled = compositionLocalOf { false }
+
+/** 仅裁掉状态栏高度的绘制，不改变顶栏布局与测量，也不额外裁剪底部/两侧溢出。 */
+internal fun Modifier.clipTopBarStatusBarArea(statusBarHeightPx: Float): Modifier {
+    if (statusBarHeightPx <= 0f) return this
+    return drawWithContent {
+        clipRect(
+            left = -size.width,
+            top = statusBarHeightPx,
+            right = size.width * 2f,
+            bottom = size.height * 2f,
+        ) {
+            this@drawWithContent.drawContent()
+        }
+    }
+}
 
 fun resolveGlobalWallpaperProtectiveColor(
     baseColor: Color,
@@ -265,6 +290,20 @@ fun AdaptiveScaffold(
                 iconBackdropSource?.takeIf { it.canDrawTopChrome }?.backdrop,
         ) { topBar() }
     }
+    // 统一状态栏透明：脚手架顶栏槽位不绘制状态栏区域，底色/模糊/渐变/遮罩都不会盖住状态栏，
+    // 页面内容可滚到状态栏图标后面。
+    val statusBarHeightPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val clippedTopBar: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clipTopBarStatusBarArea(statusBarHeightPx),
+        ) {
+            CompositionLocalProvider(LocalTopBarStatusBarClipHandled provides true) {
+                decoratedTopBar()
+            }
+        }
+    }
     val recordedContent: @Composable (PaddingValues) -> Unit = { padding ->
         val hazeSourceModifier = if (scaffoldHaze != null &&
             com.android.purebilibili.core.ui.blur.LocalChromeBackdropRecordingAllowed.current
@@ -296,7 +335,7 @@ fun AdaptiveScaffold(
         AdaptiveScaffoldRenderer.MIUIX_SCAFFOLD_WITH_POPUP_HOST -> {
         MiuixScaffold(
             modifier = modifier,
-            topBar = decoratedTopBar,
+            topBar = clippedTopBar,
             bottomBar = bottomBar,
             floatingActionButton = floatingActionButton,
             snackbarHost = snackbarHost,
@@ -309,7 +348,7 @@ fun AdaptiveScaffold(
         AdaptiveScaffoldRenderer.MATERIAL3_SCAFFOLD -> {
         Scaffold(
             modifier = modifier,
-            topBar = decoratedTopBar,
+            topBar = clippedTopBar,
             bottomBar = bottomBar,
             floatingActionButton = floatingActionButton,
             snackbarHost = snackbarHost,
@@ -405,7 +444,14 @@ fun AdaptiveTopAppBar(
         hasGlassActionSurface = hasGlassActionSurface,
         isNativeMiuix = rememberIsNativeMiuixEnabled(),
     ).dp
-    AppChromeOverflowHost(modifier = modifier.then(hazeModifier).then(scrollHairlineModifier)) {
+    val topBarClipHandled = LocalTopBarStatusBarClipHandled.current
+    val statusBarHeightPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val statusBarClipModifier = if (topBarClipHandled) {
+        Modifier
+    } else {
+        Modifier.clipTopBarStatusBarArea(statusBarHeightPx)
+    }
+    AppChromeOverflowHost(modifier = statusBarClipModifier.then(modifier).then(hazeModifier).then(scrollHairlineModifier)) {
         NativeAdaptiveTopAppBar(
             title = title,
             subtitle = subtitle,

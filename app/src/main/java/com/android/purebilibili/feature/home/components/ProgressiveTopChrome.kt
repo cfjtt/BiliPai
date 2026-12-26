@@ -2,15 +2,20 @@ package com.android.purebilibili.feature.home.components
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.ui.performance.isLowBlurBudgetForced
@@ -285,8 +290,29 @@ internal fun BiliPaiImmersiveTopBar(
     val backing = if (fallback == TopChromeFallback.WALLPAPER) {
         Modifier.sharedGlobalWallpaperBackground(surfaceColor.copy(alpha = 0f))
     } else Modifier
+    val topBarClipHandled = com.android.purebilibili.core.ui.LocalTopBarStatusBarClipHandled.current
+    val statusBarHeightPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    // 非脚手架顶栏槽位（如搜索落地页、侧栏）也统一裁掉状态栏区域，状态栏保持完全透明。
+    val statusBarClipModifier = if (topBarClipHandled) {
+        Modifier
+    } else {
+        Modifier.drawWithContent {
+            if (statusBarHeightPx > 0f) {
+                clipRect(
+                    left = -size.width,
+                    top = statusBarHeightPx,
+                    right = size.width * 2f,
+                    bottom = size.height * 2f,
+                ) {
+                    this@drawWithContent.drawContent()
+                }
+            } else {
+                this@drawWithContent.drawContent()
+            }
+        }
+    }
     androidx.compose.foundation.layout.Box(
-        modifier = outerModifier.then(backing).background(fallbackColor).then(modifier),
+        modifier = statusBarClipModifier.then(outerModifier).then(backing).background(fallbackColor).then(modifier),
     ) {
         // 两种特效共用相同绘制边界：先绘制模糊，再叠加渐隐，不增加第二个测量层。
         // 不改变玻璃开关关闭时的原生布局，也不改变任一特效的独立开关。
@@ -325,6 +351,7 @@ internal fun BiliPaiImmersiveTopBar(
                 ((active || headerBlurActive) || solidFadeActive || effectiveLiquidGlass),
             com.android.purebilibili.core.ui.LocalProgressiveTopChromeActive provides
                 (active || solidFadeActive),
+            com.android.purebilibili.core.ui.LocalTopBarStatusBarClipHandled provides true,
             content = content,
         )
     }
