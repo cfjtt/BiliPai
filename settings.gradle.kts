@@ -61,7 +61,7 @@ dependencyResolutionManagement {
             forRepository {
                 ivy {
                     name = "SharedViewKit"
-                    url = uri("file:///tmp/sharedview-libs/")
+                    url = uri("https://gitee.com/itgsa_sharedviewkit/SharedViewDemo/raw/8a353abbd49ca922ae70253236efab81c68f1c3c/app/libs/")
                     patternLayout { artifact("[module]-[revision].[ext]") }
                     metadataSources { artifact() }
                 }

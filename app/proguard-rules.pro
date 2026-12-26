@@ -15,6 +15,11 @@
 # 避免为单个卡片路径全局关闭类合并。
 -keep,allowshrinking,allowobfuscation class com.android.purebilibili.feature.home.components.cards.VideoCardKt
 -keep,allowshrinking,allowobfuscation class androidx.compose.foundation.text.HeightInLinesModifierKt
+# AppNavigationKt 内含捕获参数极多的内容 lambda，R8 优化后 Android 17 校验失败
+# （VerifyError: type Float unexpected as arg to if-eqz）。保留其成员不被优化。
+-keep,allowshrinking,allowobfuscation class com.android.purebilibili.navigation.AppNavigationKt {
+    *;
+}
 
 # 调度器的 API 34 分支与缺失 API 回退必须留在独立方法边界内。
 # 仅保护访问器和命名空间入口；同文件内的任务查询、错误说明等辅助方法可继续优化。

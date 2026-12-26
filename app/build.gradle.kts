@@ -371,6 +371,15 @@ base {
     archivesName.set("BiliPai-$biliApkVersionName")
 }
 androidComponents {
+    onVariants(selector().withBuildType("devLocal")) { variant ->
+        // 与 CI 的 BASE*1000000+10000+BUILD 量级对齐并略高，避免本地包内更新检查
+        // 把 versionCode 更高的旧 Release 误判为“新版本”。
+        val localVersionCode = (android.defaultConfig.versionCode ?: 1) * 1_000_000 + 50_000
+        variant.outputs.forEach { output ->
+            output.versionCode.set(localVersionCode)
+        }
+    }
+
     onVariants(selector().withBuildType("release")) { variant ->
         // 缩小正式 APK 下载体积，原生库由系统在安装时解压。
         variant.packaging.jniLibs.useLegacyPackaging.set(true)
