@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -371,6 +372,7 @@ internal fun HistoryPersonalCard(
             val resolvedDeleteLabel = deleteActionLabelRes?.let { stringResource(it) }
                 ?: if (deleteActionLabel == "删除记录") stringResource(R.string.w9u_delete_record) else deleteActionLabel
             Box(
+                modifier = Modifier.width(15.dp).height(29.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 AppWindowActionMenu(
@@ -400,7 +402,7 @@ internal fun HistoryPersonalCard(
                             ),
                         ),
                     ),
-                    modifier = Modifier.size(29.dp),
+                    modifier = Modifier.fillMaxSize(),
                     // 菜单源使用紧凑锚点；可见字形由外层
                     // 严格叠放在锚点右下角，绕开 IconButton 内容居中/裁切的内部布局。
                     anchorModifier = Modifier.fillMaxSize(),
@@ -412,8 +414,8 @@ internal fun HistoryPersonalCard(
                     contentDescription = stringResource(R.string.w9u_history_actions_cd),
                     tint = AppContentColors.secondaryText(),
                     modifier = Modifier
-                        // 字形与作者/时间行竖直居中，并略微左移缩小与时间的间距。
-                        .offset(x = (-4).dp)
+                        // 字形与作者/时间行竖直居中，右侧留白与搜索发现列表一致。
+                        .offset(x = 2.dp)
                         .size(17.dp),
                 )
             }
