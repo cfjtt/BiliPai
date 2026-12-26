@@ -559,45 +559,9 @@ internal fun VideoDetailScreenStateHolder(
     }.collectAsStateWithLifecycle(initialValue = true)
     // 默认由封面承接卡片开合，只有实时画面转场才需要可合成的 SDR 视频。
     val isPlayerSurfaceReady = true
-    val liveSurfaceTransitionPreference by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getLiveSurfaceCardTransitionEnabled(context)
-    }.collectAsStateWithLifecycle(
-        initialValue = remember {
-            com.android.purebilibili.core.store.SettingsManager.getInitialLiveSurfaceCardTransitionEnabled()
-        },
-    )
-    val sharedContainerActive =
-        com.android.purebilibili.navigation3.LocalNavigationSharedContainerSources.current != null
-    val liveSurfaceCardTransitionEnabled = resolveNavigationLiveSurfaceTextureEnabled(
-        cardTransitionEnabled = transitionEnabled,
-        sharedContainerActive = sharedContainerActive,
-        liveSurfaceCardTransitionEnabled = liveSurfaceTransitionPreference,
-    )
     val videoTransitionAdaptiveInfo = LocalVideoTransitionAdaptiveInfo.current
-    var hasEnteredFoldedPosture by remember(bvid) {
-        mutableStateOf(!shouldUseVideoDetailSharedElementMorph(videoTransitionAdaptiveInfo.foldPosture))
-    }
-    SideEffect {
-        if (!shouldUseVideoDetailSharedElementMorph(videoTransitionAdaptiveInfo.foldPosture) &&
-            !hasEnteredFoldedPosture
-        ) {
-            hasEnteredFoldedPosture = true
-        }
-    }
-    val allowLivePlayerSharedElement = remember(
-        transitionEnabled,
-        liveSurfaceCardTransitionEnabled,
-        videoTransitionAdaptiveInfo.foldPosture,
-        hasEnteredFoldedPosture,
-    ) {
-        shouldAttachVideoDetailSharedElementAfterPosture(
-            foldPosture = videoTransitionAdaptiveInfo.foldPosture,
-            hasEnteredFoldedPosture = hasEnteredFoldedPosture,
-        ) && resolveAllowLivePlayerSharedElementForMorph(
-            cardTransitionEnabled = transitionEnabled,
-            liveSurfaceCardTransitionEnabled = liveSurfaceCardTransitionEnabled,
-        )
-    }
+    val (liveSurfaceCardTransitionEnabled, allowLivePlayerSharedElement) =
+        rememberDetailSurfaceTransition(bvid, transitionEnabled)
     val motionSpec = remember(transitionEnterDurationMillis) {
         resolveVideoDetailMotionSpec(transitionEnterDurationMillis)
     }
@@ -3199,9 +3163,6 @@ internal fun VideoDetailScreenStateHolder(
                     Box(modifier = Modifier
                         .fillMaxSize()
                         .then(wholeCardReturn.modifier)
-                        .commentThreadNavigationBlur {
-                            if (subReplyVisible) subReplyCoveredBlurProgress else 0f
-                        }
                         .onGloballyPositioned(largeScreenGeometry::recordRoot)) {
                     val continuousPlayerSlot = rememberVideoDetailTabletPlayerContent(
                         continuousPlayerContent = continuousPlayerContent,
@@ -4204,7 +4165,7 @@ private fun VideoDetailCommentInitEffect(
             aid = info.aid,
             upMid = info.owner.mid,
             preferredSortMode = preferredCommentSortMode,
-            expectedReplyCount = info.stat.reply,
+            expectedReplyCount = info.stat.knownReplyCount,
         )
         if (openCommentRootRpidFromRoute > 0L || openCommentTargetRpidFromRoute > 0L) {
             onSelectCommentTab()
