@@ -806,7 +806,8 @@ fun DownloadListScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // 卡片间距与首页一致：横向 4dp、纵向 6dp。
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .then(if (columns == 1) Modifier.responsiveContentWidth(com.android.purebilibili.core.util.resolveSingleColumnFeedMaxWidth()) else Modifier)
                     .fillMaxSize(),
@@ -822,7 +823,7 @@ fun DownloadListScreen(
                             0.dp
                         }
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val entryKeys = displayEntries.map { it.key }
                 if (selectionMode) {
@@ -1232,7 +1233,7 @@ fun DownloadListScreen(
                                     indices = row,
                                     itemKeys = entryKeys,
                                     columns = columns,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = videoListItemModifier().fillMaxWidth(),
                                     content = renderEntry,
                                 )

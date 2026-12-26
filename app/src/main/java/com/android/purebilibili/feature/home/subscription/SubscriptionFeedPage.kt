@@ -1004,8 +1004,9 @@ private fun SubscriptionFeedGrid(
                 onGestureEnd = onPinchEnd,
             ),
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalItemSpacing = 8.dp,
+        // 卡片间距与首页一致：横向 4dp、纵向 6dp。
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalItemSpacing = 6.dp,
     ) {
         item(span = StaggeredGridItemSpan.FullLine, key = "subscription_filter_header", contentType = "subscription_filter_header") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

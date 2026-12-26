@@ -814,8 +814,9 @@ private fun FavoriteCategoryGrid(
                 top = topPadding,
                 bottom = bottomPadding + AppSpacingTokens.Medium,
             ),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
-            verticalItemSpacing = AppSpacingTokens.Medium,
+            // 卡片间距与首页一致：横向 4dp、纵向 6dp。
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalItemSpacing = 6.dp,
         ) {
             val itemKeys = items.map { "${it.section}_${it.id}" }
             val alignedRows = if (alignRows) {
@@ -900,7 +901,7 @@ private fun FavoriteCategoryGrid(
                                 indices = row,
                                 itemKeys = itemKeys,
                                 columns = columns,
-                                horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 content = renderCard,
                             )

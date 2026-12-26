@@ -3451,12 +3451,9 @@ internal fun CommonListContent(
         com.android.purebilibili.feature.home.resolveHomeFeedCoverAspectRatio(homeFeedCardStyle)
     // 历史记录/收藏列表的左右边距跟随首页卡片风格（默认 2dp），不再额外放大。
     val gridOuterPaddingDp = cardLayout.outerPaddingDp
-    // 历史记录卡片为整行实底卡，12dp 间距偏大；收紧为 6dp，收藏等其他个人列表保持原间距。
-    val gridItemSpacingDp = when {
-        isHistoryPersonalList -> 6
-        isPersonalList -> 12
-        else -> cardLayout.itemSpacingDp
-    }
+    // 历史/收藏/稍后再看等双列网格与首页一致：横向 4dp、纵向 6dp。
+    val gridHorizontalSpacingDp = cardLayout.itemSpacingDp
+    val gridVerticalSpacingDp = cardLayout.verticalItemSpacingDp
     val listDensity = LocalDensity.current
     val listConfiguration = LocalConfiguration.current
     val commonListCoverRequestSpec = remember(
@@ -3465,7 +3462,7 @@ internal fun CommonListContent(
         listDensity.density,
         columns,
         gridOuterPaddingDp,
-        gridItemSpacingDp,
+        gridHorizontalSpacingDp,
         isHistoryPersonalList,
     ) {
         val safeColumns = columns.coerceAtLeast(1)
@@ -3477,7 +3474,7 @@ internal fun CommonListContent(
         } else {
             listConfiguration.screenWidthDp.toFloat()
         }
-        val cardWidthDp = ((viewportWidthDp - gridOuterPaddingDp * 2 - gridItemSpacingDp * (safeColumns - 1)) / safeColumns)
+        val cardWidthDp = ((viewportWidthDp - gridOuterPaddingDp * 2 - gridHorizontalSpacingDp * (safeColumns - 1)) / safeColumns)
             .coerceAtLeast(0f)
         com.android.purebilibili.feature.home.resolveHomeCoverRequestSpec(
             cardWidthDp = cardWidthDp,
@@ -3582,7 +3579,7 @@ internal fun CommonListContent(
                 row.key to row.indices.map { favoriteDragResources[renderKeys[it]] }
             }
         }
-        val gridSpacingPx = with(LocalDensity.current) { gridItemSpacingDp.dp.roundToPx().toFloat() }
+        val gridSpacingPx = with(LocalDensity.current) { gridHorizontalSpacingDp.dp.roundToPx().toFloat() }
         LaunchedEffect(
             searchPaginationFallbackEnabled,
             allowAutomaticLoadMore,
@@ -3708,8 +3705,8 @@ internal fun CommonListContent(
                 columns = StaggeredGridCells.Fixed(columns),
                 state = resolvedGridState,
                 contentPadding = gridContentPadding,
-                horizontalArrangement = Arrangement.spacedBy(gridItemSpacingDp.dp),
-                verticalItemSpacing = gridItemSpacingDp.dp,
+                horizontalArrangement = Arrangement.spacedBy(gridHorizontalSpacingDp.dp),
+                verticalItemSpacing = gridVerticalSpacingDp.dp,
                 modifier = viewportModifier
                     .homeFeedPinchZoom(
                         enabled = pinchEnabled,
@@ -4087,7 +4084,7 @@ internal fun CommonListContent(
                                     indices = row.indices,
                                     itemKeys = renderKeys,
                                     columns = columns,
-                                    horizontalArrangement = Arrangement.spacedBy(gridItemSpacingDp.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(gridHorizontalSpacingDp.dp),
                                     modifier = asyncStaggeredItemMotion(
                                         listMotionPhase,
                                         enabled = cardAnimationEnabled,

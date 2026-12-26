@@ -406,7 +406,7 @@ fun CategoryScreen(
                         state = gridState,
                         contentPadding = PaddingValues(horizontal = cardLayout.outerPaddingDp.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(cardLayout.itemSpacingDp.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(cardLayout.verticalItemSpacingDp.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .responsiveContentWidth(maxWidth = 1000.dp)

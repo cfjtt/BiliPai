@@ -3997,11 +3997,12 @@ private fun ProfileFavoriteFolderList(ownerMid: Long, folders: List<FavFolder>, 
                 }
             }
         } else {
-            val cellWidth = (maxWidth - 10.dp * (columns - 1)) / columns
+            // 双列卡片间距与首页一致：横向 4dp、纵向 6dp。
+            val cellWidth = (maxWidth - 4.dp * (columns - 1)) / columns
             FlowRow(
                 maxItemsInEachRow = columns,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 folders.forEach { folder ->
                     Box(modifier = Modifier.width(cellWidth)) {
@@ -4096,12 +4097,13 @@ private fun ProfileVideoList(
                     Modifier.responsiveContentWidth(com.android.purebilibili.core.util.resolveSingleColumnFeedMaxWidth())
                 } else Modifier.fillMaxWidth(),
             ) {
-                val cardWidth = (maxWidth - 10.dp * (columns - 1)) / columns
+                // 双列卡片间距与首页一致：横向 4dp、纵向 6dp。
+                val cardWidth = (maxWidth - 4.dp * (columns - 1)) / columns
                 LookaheadScope {
                 FlowRow(
                     maxItemsInEachRow = columns,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     videos.forEach { video ->
                         key(video.bvid, video.aid) {
@@ -6561,12 +6563,13 @@ private fun ProfileFavoriteFolderShortcutGrid(
     }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        // 双列快捷入口间距与首页一致：横向 4dp、纵向 6dp。
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         shortcuts.chunked(2).forEach { rowShortcuts ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 rowShortcuts.forEach { shortcut ->
                     ProfileFavoriteFolderShortcutChip(

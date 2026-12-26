@@ -1784,8 +1784,9 @@ fun WatchLaterScreen(
                                             top = padding.calculateTopPadding() + AppSpacingTokens.Small,
                                             bottom = bottomContentPadding,
                                         ),
-                                        horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
-                                        verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
+                                        // 卡片间距与首页一致：横向 4dp、纵向 6dp。
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                         userScrollEnabled = false,
                                         modifier = Modifier
                                             .then(if (skeletonColumns == 1) Modifier.responsiveContentWidth(com.android.purebilibili.core.util.resolveSingleColumnFeedMaxWidth()) else Modifier)
@@ -1852,8 +1853,9 @@ fun WatchLaterScreen(
                                             top = padding.calculateTopPadding() + AppSpacingTokens.Small,
                                             bottom = bottomContentPadding,
                                         ),
-                                        horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
-                                        verticalItemSpacing = AppSpacingTokens.Medium,
+                                        // 卡片间距与首页一致：横向 4dp、纵向 6dp。
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalItemSpacing = 6.dp,
                                         modifier = Modifier
                                             .then(if (columns == 1) Modifier.responsiveContentWidth(com.android.purebilibili.core.util.resolveSingleColumnFeedMaxWidth()) else Modifier)
                                             .fillMaxSize()
@@ -1962,7 +1964,7 @@ fun WatchLaterScreen(
                                                             indices = row,
                                                             itemKeys = renderKeys,
                                                             columns = columns,
-                                                            horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                             modifier = videoListItemModifier(enabled = homeSettings.cardAnimationEnabled).fillMaxWidth(),
                                                             content = renderCard,
                                                         )
