@@ -249,6 +249,7 @@ internal val LocalOnHomeFeedSettled = androidx.compose.runtime.compositionLocalO
 
 @Composable
 internal fun HomeScreen(
+    dockFeed: HomeDockFeed? = null,
     viewModel: HomeViewModel = viewModel(),
     homeTopTabSettings: com.android.purebilibili.core.store.HomeTopTabSettings,
     onVideoClick: (HomeVideoClickRequest, onNavigationCommitted: (() -> Unit)?) -> Unit,
@@ -408,14 +409,8 @@ internal fun HomeScreen(
         )
     }
     val useRegularHomeGrid = !homeSettings.showFullVideoCardContent
-    val gridStates = remember(useRegularHomeGrid) { mutableMapOf<HomeCategory, HomeFeedGridState>() }
-    HomeCategory.entries.forEach { category ->
-        gridStates[category] = rememberHomeFeedGridState(useRegularHomeGrid)
-    }
-    val popularGridStates = remember(useRegularHomeGrid) { mutableMapOf<PopularSubCategory, HomeFeedGridState>() }
-    PopularSubCategory.entries.forEach { subCategory ->
-        popularGridStates[subCategory] = rememberHomeFeedGridState(useRegularHomeGrid)
-    }
+    val gridStates = rememberHomeGridStates(HomeCategory.entries, useRegularHomeGrid)
+    val popularGridStates = rememberHomeGridStates(PopularSubCategory.entries, useRegularHomeGrid)
     var liveScrollToTopRequestId by remember { mutableIntStateOf(0) }
     var bangumiScrollToTopRequestId by remember { mutableIntStateOf(0) }
     var partitionScrollToTopRequestId by remember { mutableIntStateOf(0) }
@@ -1436,6 +1431,9 @@ internal fun HomeScreen(
         isTopLevelActive = isTopLevelActive,
         pageOnScreen = pageOnScreen,
         homeFeedUnobscured = homeFeedUnobscured,
+        rootOwnsMovingWallpaper = rootOwnsMovingWallpaper,
+        dockRequestsBackdrop = dockFeed?.dockRequestsBackdrop == true,
+        dockRequestsHaze = dockFeed?.dockRequestsHaze == true,
         isPinchPillVisible = isPinchPillVisible,
         shouldCaptureHomeChromeBackdrop = shouldCaptureHomeChromeBackdrop,
         headerNeedsBackdrop = headerNeedsBackdrop,
@@ -1476,7 +1474,28 @@ internal fun HomeScreen(
     val hasRefreshDivider = chromeBackdropAndRefresh.hasRefreshDivider
     var refreshLocatorDismissed by chromeBackdropAndRefresh.refreshLocatorDismissedState
     val refreshLocatorVisible = chromeBackdropAndRefresh.refreshLocatorVisible
-    val refreshPillBackdropSource = chromeBackdropAndRefresh.refreshPillBackdropSource
+    val refreshLocator = remember(refreshNewItemsKey) { HomeRefreshLocator() }
+    PublishHomeDockFeed(
+        dock = dockFeed,
+        source = homeMiuixBackdropSource,
+        backdropActive = shouldPublishHomeDockBackdropSource(
+            isTopLevelActive = isTopLevelActive,
+            pageOnScreen = pageOnScreen,
+            homeFeedUnobscured = homeFeedUnobscured,
+            rootOwnsMovingWallpaper = rootOwnsMovingWallpaper,
+            recordHomeChromeBackdrop = chromeBackdropAndRefresh.recordHomeChromeBackdrop,
+            sourceReady = homeMiuixBackdropSource?.isReady == true,
+        ),
+        hazeState = readyHomeHaze,
+        hazeActive = shouldPublishHomeDockHaze(
+            isTopLevelActive = isTopLevelActive,
+            pageOnScreen = pageOnScreen,
+            homeFeedUnobscured = homeFeedUnobscured,
+            rootOwnsMovingWallpaper = rootOwnsMovingWallpaper,
+            recordHomeHaze = recordHomeHaze,
+            hazeReady = readyHomeHaze != null,
+        ),
+    )
     val videoPreviewPeekSession = chromeBackdropAndRefresh.videoPreviewPeekSession
     val scaffoldLayout: @Composable () -> Unit = {
         CompositionLocalProvider(
@@ -1695,22 +1714,15 @@ internal fun HomeScreen(
                             visualWorkActive = homeVisualWorkActive,
                             unobscured = homeFeedUnobscured,
                         )
-                        val pageScrollBarAllowed = remember(pagerState, page) {
-                            derivedStateOf {
-                                pagerState.settledPage == page && !pagerState.isScrollInProgress
-                            }
-                        }
                         val pageExposed = rememberPagerBackdropExposed(pagerState, page)
+                        val parentWork = com.android.purebilibili.core.ui.LocalVisualWorkAllowed.state
+                        val pageEligible = rememberUpdatedState(pageWork.runActiveWork)
+                        val activePageWork = remember(parentWork, pageEligible) {
+                            derivedStateOf { parentWork.value && pageEligible.value }
+                        }
                         CompositionLocalProvider(
-                            com.android.purebilibili.core.ui.components.LocalScrollBarAllowed provides (
-                                com.android.purebilibili.core.ui.components.LocalScrollBarAllowed.current &&
-                                    pageScrollBarAllowed.value
-                            ),
-                            // 横滑曝光仅允许显示内容；预加载、遮挡和未落位页不启动装饰任务。
-                            com.android.purebilibili.core.ui.LocalVisualWorkAllowed provides (
-                                com.android.purebilibili.core.ui.LocalVisualWorkAllowed.current &&
-                                    pageWork.runActiveWork
-                            ),
+                            // AppHorizontalPager owns scroll state. Home adds visibility and overlay gates.
+                            com.android.purebilibili.core.ui.LocalVisualWorkAllowed provides activePageWork,
                             LocalProgressiveBackdropExposed provides
                                 (LocalProgressiveBackdropExposed.current && pageExposed),
                             LocalChromeBackdropRecordingAllowed provides
@@ -2158,10 +2170,9 @@ internal fun HomeScreen(
                                          recommendOldContentAnchorBvid = recommendOldContentAnchorBvid,
                                          recommendOldContentStartIndex = recommendOldContentStartIndex,
                                          hasRefreshDivider = hasRefreshDivider,
-                                         refreshNewItemsKey = refreshNewItemsKey,
-                                         refreshLocatorVisible = refreshLocatorVisible,
-                                         onOldContentLocatorDismiss = { refreshLocatorDismissed = true },
-                                         refreshPillBackdropSource = refreshPillBackdropSource,
+                                         refreshLocator = refreshLocator.takeIf {
+                                             category == HomeCategory.RECOMMEND && refreshLocatorVisible
+                                         },
                                          onOldContentDividerClick = {
                                              val identity = currentHomeScrollRequestIdentity()
                                              if (identity.entry == HomeTopTabEntry.Category(category)) {
@@ -2237,6 +2248,16 @@ internal fun HomeScreen(
                     } // Close wallpaper and feed work provider
         } // Close Scaffold lambda
 
+        if (refreshLocatorVisible && currentCategory == HomeCategory.RECOMMEND && homeFeedUnobscured) {
+            HomeRefreshLocatorOverlay(
+                locator = refreshLocator,
+                scope = coroutineScope,
+                refreshKey = refreshNewItemsKey,
+                source = homeMiuixBackdropSource.takeIf { chromeBackdropAndRefresh.locatorNeedsBackdrop },
+                visible = pageOnScreen && homeFeedUnobscured && !pagerState.isScrollInProgress,
+                onDismiss = { refreshLocatorDismissed = true },
+            )
+        }
         //  ===== Header Overlay (毛玻璃效果) =====
         //  Header 现在在外层 Box 内、hazeSource 外部，可以正确模糊内层内容
         //  将滚动起停/顶栏折叠/回顶帧读取隔离在独立 Composable 中，避免触发 HomeScreen 顶层作用域重组。
@@ -2787,10 +2808,7 @@ private fun HomeScreenCategoryPageHost(
     recommendOldContentAnchorBvid: String?,
     recommendOldContentStartIndex: Int?,
     hasRefreshDivider: Boolean,
-    refreshNewItemsKey: Long,
-    refreshLocatorVisible: Boolean,
-    onOldContentLocatorDismiss: () -> Unit,
-    refreshPillBackdropSource: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
+    refreshLocator: HomeRefreshLocator?,
     onOldContentDividerClick: () -> Unit,
     onPopularSubCategoryChange: (PopularSubCategory) -> Unit,
     onWeeklySeriesClick: () -> Unit,
@@ -2933,10 +2951,7 @@ private fun HomeScreenCategoryPageHost(
             oldContentStartIndex = recommendOldContentStartIndex.takeIf {
                 hasRefreshDivider && category == HomeCategory.RECOMMEND
             },
-            oldContentLocatorRefreshKey = refreshNewItemsKey,
-            oldContentLocatorVisible = refreshLocatorVisible && category == HomeCategory.RECOMMEND,
-            onOldContentLocatorDismiss = onOldContentLocatorDismiss,
-            refreshPillBackdropSource = refreshPillBackdropSource.takeIf { category == HomeCategory.RECOMMEND },
+            refreshLocator = refreshLocator,
             onOldContentDividerClick = onOldContentDividerClick,
             todayWatchEnabled = todayWatch.enabled,
             todayWatchMode = todayWatch.mode,
@@ -3958,7 +3973,13 @@ private fun rememberHomeWallpaperBackdropState(
         (usesLocalWallpaperCardBacking && !hasCachedLocalCardBlur &&
             Build.VERSION.SDK_INT >= 31 && !isDataSaverActive)
     val homeWallpaperBackdropSource = if (shouldCaptureHomeWallpaperBackdrop) {
-        key(homeWallpaperUri) { rememberChromeBackdropSource(rasterizeContent = true) }
+        key(homeWallpaperUri) {
+            rememberChromeBackdropSource(
+                recordingEnabled = isTopLevelActive && homeVisualWorkActive &&
+                    LocalChromeBackdropRecordingAllowed.current,
+                rasterizeContent = true,
+            )
+        }
     } else null
     val readyHomeWallpaperBackdrop =
         (homeWallpaperBackdropSource ?: globalWallpaperBackdrop)?.takeIf { it.isReady }?.backdrop
@@ -4181,6 +4202,7 @@ private class HomeChromeBackdropAndRefreshState(
     val pinchHudNeedsBackdrop: Boolean,
     val refreshUndoNeedsBackdrop: Boolean,
     val homeMiuixBackdropSource: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
+    val recordHomeChromeBackdrop: Boolean,
     val readyHomeMiuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
     val hazeState: dev.chrisbanes.haze.HazeState?,
     val headerUsesHomeHaze: Boolean,
@@ -4191,7 +4213,7 @@ private class HomeChromeBackdropAndRefreshState(
     val hasRefreshDivider: Boolean,
     val refreshLocatorDismissedState: MutableState<Boolean>,
     val refreshLocatorVisible: Boolean,
-    val refreshPillBackdropSource: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
+    val locatorNeedsBackdrop: Boolean,
     val videoPreviewPeekSession: VideoPreviewPeekSession,
 )
 
@@ -4201,6 +4223,9 @@ private fun rememberHomeChromeBackdropAndRefreshState(
     isTopLevelActive: Boolean,
     pageOnScreen: Boolean,
     homeFeedUnobscured: Boolean,
+    rootOwnsMovingWallpaper: Boolean,
+    dockRequestsBackdrop: Boolean,
+    dockRequestsHaze: Boolean,
     isPinchPillVisible: Boolean,
     shouldCaptureHomeChromeBackdrop: Boolean,
     headerNeedsBackdrop: Boolean,
@@ -4259,7 +4284,17 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop ||
             sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop || refreshUndoNeedsBackdrop
         )
-    val recordHomeChromeBackdrop = mountHomeChromeBackdrop && (recordHeader || recordOverlays)
+    val keepRecordingBackdropForDock = shouldKeepHomeBackdropRecordingForDock(
+        dockRequestsBackdrop = dockRequestsBackdrop,
+        mountHomeChromeBackdrop = mountHomeChromeBackdrop,
+        homeChromeRecordingAllowed = homeChromeRecordingAllowed,
+        isTopLevelActive = isTopLevelActive,
+        pageOnScreen = pageOnScreen,
+        homeFeedUnobscured = homeFeedUnobscured,
+        rootOwnsMovingWallpaper = rootOwnsMovingWallpaper,
+    )
+    val recordHomeChromeBackdrop = mountHomeChromeBackdrop &&
+        (recordHeader || recordOverlays || keepRecordingBackdropForDock)
     val rasterizeHomeChromeBackdrop by remember(
         isLiquidGlassEnabled, cardTransitionEnabled, systemReduceMotion,
         recordHomeChromeBackdrop, homeChromeRecordingAllowed, videoCardTransitionBackgroundState,
@@ -4310,29 +4345,20 @@ private fun rememberHomeChromeBackdropAndRefreshState(
     val headerUsesHomeHaze =
         topChromeMaterialMode != com.android.purebilibili.feature.home.components.TopTabMaterialMode.PLAIN &&
             !progressiveTopBlurEnabled
+    val keepRecordingHazeForDock = shouldKeepHomeHazeRecordingForDock(
+        dockRequestsHaze = dockRequestsHaze,
+        hasHomeHazeState = hazeState != null,
+        homeChromeRecordingAllowed = homeChromeRecordingAllowed,
+        isTopLevelActive = isTopLevelActive,
+        pageOnScreen = pageOnScreen,
+        homeFeedUnobscured = homeFeedUnobscured,
+        rootOwnsMovingWallpaper = rootOwnsMovingWallpaper,
+    )
     val recordHomeHaze = homeChromeRecordingAllowed && (
-        (headerMounted && headerUsesHomeHaze) || (drawerMounted && isHeaderBlurEnabled) || previewNeedsBackdrop
+        (headerMounted && headerUsesHomeHaze) || (drawerMounted && isHeaderBlurEnabled) ||
+            previewNeedsBackdrop || keepRecordingHazeForDock
         )
     val readyHomeHaze = hazeState?.takeIf { recordHomeHaze && recoverableBlurEnabled(it) }
-    val hasRefreshDivider = shouldShowRecommendOldContentDivider(
-        currentCategory = HomeCategory.RECOMMEND,
-        refreshNewItemsKey = refreshNewItemsKey,
-        revealedRefreshKey = recommendOldContentRevealKey,
-        anchorBvid = recommendOldContentAnchorBvid,
-        oldContentStartIndex = recommendOldContentStartIndex,
-        refreshTipVisible = homeSettings.homeRefreshTipVisible,
-    )
-    val refreshLocatorDismissedState = rememberSaveable(refreshNewItemsKey) { mutableStateOf(false) }
-    val refreshLocatorVisible = homeSettings.refreshLocatorButtonVisible &&
-        hasRefreshDivider && !refreshLocatorDismissedState.value
-    // 撤销刷新胶囊位于外层 Overlay，直接复用 homeMiuixBackdropSource；
-    // 仅内层 LastPositionPill 需要单独的 refreshPillBackdropSource，避免嵌套二次全屏录制。
-    val refreshPillCaptureNeeded = currentCategory == HomeCategory.RECOMMEND && refreshLocatorVisible
-    val refreshPillBackdropSource = if (refreshPillCaptureNeeded && refreshOverlayGlassEnabled()) {
-        rememberChromeBackdropSource(
-            recordingEnabled = homeChromeRecordingAllowed && pageOnScreen && homeFeedUnobscured,
-        )
-    } else null
     val videoPreviewPeekSession = remember { VideoPreviewPeekSession() }
     LaunchedEffect(targetVideoItem) {
         if (targetVideoItem == null) {
@@ -4346,6 +4372,7 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         pinchHudNeedsBackdrop = pinchHudNeedsBackdrop,
         refreshUndoNeedsBackdrop = refreshUndoNeedsBackdrop,
         homeMiuixBackdropSource = homeMiuixBackdropSource,
+        recordHomeChromeBackdrop = recordHomeChromeBackdrop,
         readyHomeMiuixBackdrop = readyHomeMiuixBackdrop,
         hazeState = hazeState,
         headerUsesHomeHaze = headerUsesHomeHaze,
@@ -4356,7 +4383,7 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         hasRefreshDivider = hasRefreshDivider,
         refreshLocatorDismissedState = refreshLocatorDismissedState,
         refreshLocatorVisible = refreshLocatorVisible,
-        refreshPillBackdropSource = refreshPillBackdropSource,
+        locatorNeedsBackdrop = locatorNeedsBackdrop,
         videoPreviewPeekSession = videoPreviewPeekSession,
     )
 }
@@ -4451,4 +4478,41 @@ private fun HomeChromeOverlayScrollBridge(
         headerScrollState.returnTabRevealFraction,
         activeHeaderDepthClock,
     )
+}
+
+/** The feed is owned by Home. Navigation can borrow it only while its owner is visible. */
+internal class HomeDockFeed {
+    var source by mutableStateOf<com.android.purebilibili.core.ui.blur.ChromeBackdropSource?>(null)
+    var hazeState by mutableStateOf<dev.chrisbanes.haze.HazeState?>(null)
+    var dockRequestsBackdrop by mutableStateOf(false)
+    var dockRequestsHaze by mutableStateOf(false)
+}
+
+@Composable
+private fun PublishHomeDockFeed(
+    dock: HomeDockFeed?,
+    source: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
+    backdropActive: Boolean,
+    hazeState: dev.chrisbanes.haze.HazeState?,
+    hazeActive: Boolean,
+) {
+    if (dock == null) return
+    if (source != null && backdropActive) {
+        DisposableEffect(dock, source) {
+            dock.source = source
+            onDispose { if (dock.source === source) dock.source = null }
+        }
+    }
+    if (hazeState != null && hazeActive) {
+        DisposableEffect(dock, hazeState) {
+            dock.hazeState = hazeState
+            onDispose { if (dock.hazeState === hazeState) dock.hazeState = null }
+        }
+    }
+}
+
+@Composable
+private fun <T : Enum<T>> rememberHomeGridStates(entries: List<T>, regular: Boolean): Map<T, HomeFeedGridState> {
+    val states = entries.map { rememberHomeFeedGridState(regular) }
+    return remember(entries, states) { entries.zip(states).toMap() }
 }

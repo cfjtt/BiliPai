@@ -227,10 +227,10 @@ private fun WeeklySeriesContent(
                     coverRequestSpec = weeklyCoverRequestSpec,
                     coverAspectRatio = cardLayout.coverAspectRatio,
                     compactMetadata = cardLayout.compactMetadata,
-                    titleMinLines = cardLayout.titleMinLines,
+                    titleMinLines = if (alignRows) cardLayout.titleMaxLines else cardLayout.titleMinLines,
                     titleMaxLines = cardLayout.titleMaxLines,
                     compactCornerFooter = true,
-                    bottomAlignedMetadata = alignRows,
+                    bottomAlignedMetadata = false,
                     singleColumn = useHorizontalSingleColumnCard(
                         gridColumns,
                         homeSettings.singleColumnCardStyle,
@@ -267,7 +267,6 @@ private fun WeeklySeriesContent(
                     val videoKeys = com.android.purebilibili.feature.list.resolveCommonListRenderKeys(state.videos.map { video ->
                         "${video.bvid.ifBlank { video.id.toString() }}:${video.cid}"
                     })
-                    val alignedRows = if (alignRows) resolveHomeFeedAlignedRows(state.videos.size, gridColumns) else emptyList()
                     if (state.label.isNotBlank() || state.subject.isNotBlank()) {
                         item(key = "weekly_description", contentType = "weekly_description", span = { GridItemSpan(maxLineSpan) }) {
                             AppText(
@@ -304,22 +303,7 @@ private fun WeeklySeriesContent(
                             onClick = { _, _ -> onVideoClick(video) },
                         )
                     }
-                    if (!alignRows) {
-                        itemsIndexed(state.videos, key = { index, _ -> videoKeys[index] }, contentType = { _, _ -> "weekly_video" }) { index, _ -> renderCard(index, Modifier) }
-                    } else {
-                        alignedRows.forEach { row ->
-                            item(key = "weekly_row_${videoKeys[row.first]}", contentType = "weekly_row", span = { GridItemSpan(maxLineSpan) }) {
-                                HomeAlignedVideoRow(
-                                    indices = row,
-                                    itemKeys = videoKeys,
-                                    columns = gridColumns,
-                                    horizontalArrangement = Arrangement.spacedBy(cardLayout.itemSpacingDp.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    content = renderCard,
-                                )
-                            }
-                        }
-                    }
+                    itemsIndexed(state.videos, key = { index, _ -> videoKeys[index] }, contentType = { _, _ -> "weekly_video" }) { index, _ -> renderCard(index, Modifier) }
                 }
             }
         }
