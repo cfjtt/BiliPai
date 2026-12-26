@@ -21,16 +21,55 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.theme.AppUiStyle
 import com.android.purebilibili.core.theme.LocalAppUiStyle
+import com.android.purebilibili.core.ui.LocalTopBarScrollAwayState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+
+/**
+ * 列表把"已回滚到顶部"回报给随滚动收起的顶栏。
+ * 只依赖嵌套滚动的剩余位移时，列表恰好停在顶部（或程序化回顶）不会产生剩余位移，
+ * 顶栏会一直保持收起；这里在列表真正回到顶部时让顶栏恢复显示。
+ */
+@Composable
+private fun ReportTopBarScrollAwayAtTop(state: LazyListState, reverseLayout: Boolean) {
+    if (reverseLayout) return
+    val scrollAwayState = LocalTopBarScrollAwayState.current ?: return
+    LaunchedEffect(scrollAwayState, state) {
+        snapshotFlow { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
+            .distinctUntilChanged()
+            .collect { atTop ->
+                if (atTop && scrollAwayState.registrations > 0) {
+                    scrollAwayState.hiddenPx = 0f
+                }
+            }
+    }
+}
+
+@Composable
+private fun ReportTopBarScrollAwayAtTop(state: LazyGridState, reverseLayout: Boolean) {
+    if (reverseLayout) return
+    val scrollAwayState = LocalTopBarScrollAwayState.current ?: return
+    LaunchedEffect(scrollAwayState, state) {
+        snapshotFlow { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
+            .distinctUntilChanged()
+            .collect { atTop ->
+                if (atTop && scrollAwayState.registrations > 0) {
+                    scrollAwayState.hiddenPx = 0f
+                }
+            }
+    }
+}
 
 @Composable
 fun AppLazyRow(
@@ -77,6 +116,7 @@ fun AppLazyColumn(
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     content: LazyListScope.() -> Unit,
 ) {
+    ReportTopBarScrollAwayAtTop(state, reverseLayout)
     // 交互式玻璃面板由内容自己持有滚动状态，提示必须跟随同一状态。
     val showGlassScrollHint = LocalAppGlassMenuScrollableContent.current &&
         LocalAppUiStyle.current != AppUiStyle.MIUIX &&
@@ -148,6 +188,7 @@ fun AppLazyVerticalGrid(
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     content: LazyGridScope.() -> Unit,
 ) {
+    ReportTopBarScrollAwayAtTop(state, reverseLayout)
     val parentAuxiliaryWorkAllowed = LocalListAuxiliaryWorkAllowed.current
     val listAuxiliaryWorkAllowed = remember(parentAuxiliaryWorkAllowed, state) {
         derivedStateOf { parentAuxiliaryWorkAllowed.value && !state.isScrollInProgress }

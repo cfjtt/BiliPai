@@ -362,6 +362,9 @@ fun AdaptiveScaffold(
         }
     }
     val recordedContent: @Composable (PaddingValues) -> Unit = { padding ->
+        // 内容里的列表（AppLazyColumn / AppLazyVerticalGrid）通过同一个状态回报"已回滚到顶部"，
+        // 让收起的顶栏在列表恰好停在顶部（无越界剩余位移）时也能恢复显示。
+        CompositionLocalProvider(LocalTopBarScrollAwayState provides scrollAwayState) {
         val hazeSourceModifier = if (scaffoldHaze != null &&
             com.android.purebilibili.core.ui.blur.LocalChromeBackdropRecordingAllowed.current
         ) {
@@ -387,6 +390,7 @@ fun AdaptiveScaffold(
                     .then(hazeSourceModifier),
             ) { content(padding) }
         } else content(padding)
+        }
     }
     when (scaffoldRenderer) {
         AdaptiveScaffoldRenderer.MIUIX_SCAFFOLD_WITH_POPUP_HOST -> {
