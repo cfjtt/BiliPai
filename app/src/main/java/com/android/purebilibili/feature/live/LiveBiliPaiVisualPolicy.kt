@@ -113,7 +113,8 @@ internal fun resolveLiveVisualSpec(
     val safeSpaceDp = com.android.purebilibili.core.ui.AppSpacingTokens.PageHorizontal.value.toInt()
     val cardSpaceDp = 8
     val playerButtonVisualSizeDp = 30
-    val roomCardDetailsMinHeightDp = 90
+    // 标题 2 行 + 4dp 行距 + UP 主/⋮ 行 24dp + 上下内边距（8dp + 4dp）= 80dp。
+    val roomCardDetailsMinHeightDp = 80
     return LiveVisualSpec(
         homeMetrics = LiveBiliPaiHomeMetrics(
             safeSpaceDp = safeSpaceDp,

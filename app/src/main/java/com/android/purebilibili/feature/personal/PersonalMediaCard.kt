@@ -85,6 +85,7 @@ internal fun PersonalMediaCardFrame(
     onLongClick: (() -> Unit)? = null,
     nativeSnapshotModifier: Modifier = Modifier,
     stackedSupportingContentAtBottom: Boolean = false,
+    supportingTrailingAlignment: Alignment.Vertical = Alignment.Bottom,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val resolvedCoverAspectRatio = coverAspectRatio ?: com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
@@ -139,7 +140,7 @@ internal fun PersonalMediaCardFrame(
                         if (trailingContent == null) {
                             supportingContent?.invoke()
                         } else {
-                            Row(verticalAlignment = Alignment.Bottom) {
+                            Row(verticalAlignment = supportingTrailingAlignment) {
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.ExtraSmall),

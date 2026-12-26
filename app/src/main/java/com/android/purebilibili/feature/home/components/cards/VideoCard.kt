@@ -566,6 +566,10 @@ internal data class VideoCardStyleConfig(
     val scrollLiteModeEnabled: Boolean = false,
     val showPublishTime: Boolean = false,
     val replaceOwnerWithPublishTime: Boolean = false,
+    /** 将发布时间并入 UP 主同一行（右侧），不再单独占一行（搜索结果卡片使用）。 */
+    val publishTimeInOwnerRow: Boolean = false,
+    /** 封面图片四角都裁成圆角（搜索发现/搜索结果等无整卡底色的卡片）。 */
+    val roundAllCoverCorners: Boolean = false,
     val isDataSaverActive: Boolean = false,
     val preferLowQualityCover: Boolean = false,
     val coverRequestSpec: HomeCoverRequestSpec? = null,
@@ -906,8 +910,10 @@ internal fun ElegantVideoCard(
         video,
         styleConfig.showPublishTime || styleConfig.replaceOwnerWithPublishTime,
         imageWorkAllowed = imageWorkAllowed,
+        // 与 UP 主同一行时去掉「发布于」前缀，给 UP 主名称留出宽度。
+        includePrefix = !styleConfig.publishTimeInOwnerRow,
     )
-    val publishTimeRowText = if (styleConfig.replaceOwnerWithPublishTime) "" else publishTimeSourceText
+    val publishTimeRowText = if (styleConfig.replaceOwnerWithPublishTime || styleConfig.publishTimeInOwnerRow) "" else publishTimeSourceText
 
     //  获取屏幕尺寸用于计算归一化坐标
     val configuration = LocalConfiguration.current
@@ -1847,7 +1853,7 @@ private fun recordVideoCardClickSnapshot(
                 followed = isFollowing || video.isFollowed,
                 infoPresentation = com.android.purebilibili.core.ui.transition
                     .resolveVideoCardSourceInfoPresentation(
-                        publishTimeText = publishTimeRowText,
+                        publishTimeText = if (styleConfig.publishTimeInOwnerRow) publishTimeSourceText else publishTimeRowText,
                         showStatsInInfo = showSecondaryStatsRow,
                         ownerBeforeStats = true,
                         showDurationInInfo = visualEnv.showDurationOutside &&
@@ -1980,7 +1986,13 @@ private fun VideoCardCoverSection(
             // 外层 Column 已用统一对称圆角裁剪卡片轮廓；正常滚动期仅做轴对齐 clipToBounds，
             // 避免「外层对称 RRect + 内层非对称 topRounded」嵌套裁剪在 Skia Vulkan 每帧重建并上传 515x322 遮罩纹理。
             // 仅在点击/返回准备独立封面转场图层时保留 topRounded。
-            .then(if (captureState != null) Modifier.clip(coverShape) else Modifier.clipToBounds())
+            .then(
+                if (captureState != null || styleConfig.roundAllCoverCorners) {
+                    Modifier.clip(coverShape)
+                } else {
+                    Modifier.clipToBounds()
+                }
+            )
             .onPlaced { coordsRefs.cover = it }
             .then(if (styleConfig.coverRequestSpec == null) {
                 Modifier.onSizeChanged(onMeasuredCoverSize)
@@ -2169,7 +2181,8 @@ private fun ColumnScope.VideoCardInfoSection(
         .takeIf { visualEnv.showDurationOutside && !visualEnv.scrollLitePolicy.showCompactStatsOnCover }
         .orEmpty()
     val reservePublishTimeLine = compactCornerFooter && styleConfig.showPublishTime &&
-        !styleConfig.replaceOwnerWithPublishTime && video.canFetchVideoCardPublishTime()
+        !styleConfig.replaceOwnerWithPublishTime && !styleConfig.publishTimeInOwnerRow &&
+        video.canFetchVideoCardPublishTime()
     val hasCompactFooter = compactCornerFooter &&
         (reservePublishTimeLine || publishTimeRowText.isNotBlank() || footerDuration.isNotBlank())
     val cornerActionClearance = if (hasTrailingCardAction) {
@@ -2355,8 +2368,26 @@ private fun ColumnScope.VideoCardInfoSection(
         }
 
         if (hasTrailingCardAction && (compactCornerFooter || !nativeMiuix)) {
+            // 搜索等「作者/时间同行 + 角落菜单」卡片：菜单按钮中心与元数据行竖直居中，
+            // 避免菜单底部对齐卡片底边而比文字低几个 dp。
+            val actionRowBottomPadding = if (
+                compactCornerFooter && !hasCompactFooter && styleConfig.publishTimeInOwnerRow
+            ) {
+                val authorLineHeight = contentTypography.author.lineHeight
+                val authorHeightDp = if (authorLineHeight.isSp) {
+                    with(androidx.compose.ui.platform.LocalDensity.current) { authorLineHeight.toDp() }
+                } else {
+                    AppSpacingTokens.Large
+                }
+                val metadataRowHeight = maxOf(authorHeightDp, AppSpacingTokens.Large)
+                infoBottomPadding + (metadataRowHeight - cornerActionSize) / 2
+            } else {
+                AppSpacingTokens.None
+            }
             Row(
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = actionRowBottomPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (nativeMiuix) {
@@ -3133,6 +3164,48 @@ private fun VideoCardMetadata(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = resolveVideoCardMetadataRowModifier().padding(end = compactOwnerRowClearance),
+            )
+        } else if (styleConfig.publishTimeInOwnerRow) {
+            // 作者名优先完整显示、发布时间右对齐；空间不足时先省略时间。
+            // 紧凑角标模式为菜单留位，但比默认多贴近 4dp，避免时间与菜单间空隙过大。
+            val ownerRowEndPadding = if (compactOwnerRowClearance > AppSpacingTokens.ExtraSmall) {
+                compactOwnerRowClearance - AppSpacingTokens.ExtraSmall
+            } else {
+                compactOwnerRowClearance
+            }
+            com.android.purebilibili.core.ui.components.OwnerNameTimeRow(
+                modifier = resolveVideoCardMetadataRowModifier().padding(end = ownerRowEndPadding),
+                spacing = AppSpacingTokens.ExtraSmall,
+                minTimeWidth = 56.dp,
+                name = {
+                    VideoCardOwnerMetadata(
+                        video = video,
+                        isFollowing = isFollowing,
+                        showUpBadge = styleConfig.showUpBadge ?: resolvedUpBadgeVisibility.showBadges,
+                        showUpAvatar = styleConfig.showUpAvatar ?: resolvedUpBadgeVisibility.showAvatars,
+                        upFollowerCount = upFollowerCount,
+                        upVideoCount = upVideoCount,
+                        compactCardWidth = compactCardWidth,
+                        infoBadgeStyle = badgeStyle,
+                        inlinePillColors = inlinePillColors,
+                        metadataColors = metadataColors,
+                        onUpClick = onUpClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                time = {
+                    if (publishTimeSourceText.isNotBlank()) {
+                        AppText(
+                            text = publishTimeSourceText,
+                            color = metadataColors.publishTimeColor,
+                            style = contentTypography.statistic,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            tapToCopyEnabled = false,
+                        )
+                    }
+                },
             )
         } else VideoCardOwnerMetadata(
             video = video,

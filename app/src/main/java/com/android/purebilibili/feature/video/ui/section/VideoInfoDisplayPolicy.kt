@@ -177,11 +177,18 @@ internal fun resolveCompactPublishTimeRowText(
     pubdate: Long,
     nowMs: Long = System.currentTimeMillis(),
     context: android.content.Context? = null,
+    includePrefix: Boolean = true,
     publishTimeFormatter: (Long, Long) -> String = { ts, now -> FormatUtils.formatPublishTime(timestampSeconds = ts, nowMs = now) },
 ): String {
     if (pubdate <= 0L) return ""
     val relativeText = publishTimeFormatter(pubdate, nowMs)
-    return relativeText.takeIf { it.isNotBlank() }?.let { context?.getString(com.android.purebilibili.R.string.w10v_published_at_fmt, it) ?: "发布于 $it" }.orEmpty()
+    return relativeText.takeIf { it.isNotBlank() }?.let {
+        if (!includePrefix) {
+            it
+        } else {
+            context?.getString(com.android.purebilibili.R.string.w10v_published_at_fmt, it) ?: "发布于 $it"
+        }
+    }.orEmpty()
 }
 
 internal fun resolveDynamicPublishTimeRowText(

@@ -883,9 +883,10 @@ fun SearchScreen(
         nativeMiuixGrid,
         videoGridColumns,
         windowSizeClass.widthSizeClass,
+        homeFeedCardStyle,
     ) {
         resolveHomeFeedCardLayout(
-            style = HomeFeedCardStyle.BILIPAI,
+            style = homeFeedCardStyle,
             gridColumns = videoGridColumns,
             widthSizeClass = windowSizeClass.widthSizeClass,
             nativeMiuix = nativeMiuixGrid,
@@ -1788,7 +1789,7 @@ fun SearchScreen(
                                         videoCardAppearance = videoCardAppearance,
                                         genericResultCardAppearance = genericResultCardAppearance,
                                         showOnlineCount = showOnlineCount,
-                                        homeFeedCardStyle = HomeFeedCardStyle.BILIPAI,
+                                        homeFeedCardStyle = homeFeedCardStyle,
                                         homeSettings = homeSettings,
                                         videoGridColumns = videoGridColumns,
                                         cardLayout = cardLayout,

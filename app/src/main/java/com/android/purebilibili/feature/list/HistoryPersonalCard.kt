@@ -13,11 +13,14 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.android.purebilibili.core.ui.components.appCombinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -368,7 +371,7 @@ internal fun HistoryPersonalCard(
             val resolvedDeleteLabel = deleteActionLabelRes?.let { stringResource(it) }
                 ?: if (deleteActionLabel == "删除记录") stringResource(R.string.w9u_delete_record) else deleteActionLabel
             Box(
-                contentAlignment = Alignment.BottomCenter,
+                contentAlignment = Alignment.Center,
             ) {
                 AppWindowActionMenu(
                     groups = listOf(
@@ -409,8 +412,8 @@ internal fun HistoryPersonalCard(
                     contentDescription = stringResource(R.string.w9u_history_actions_cd),
                     tint = AppContentColors.secondaryText(),
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 2.dp, bottom = 2.dp)
+                        // 字形与作者/时间行竖直居中，并略微右移缩小与时间的间距。
+                        .offset(x = 2.dp)
                         .size(17.dp),
                 )
             }
@@ -420,6 +423,7 @@ internal fun HistoryPersonalCard(
         PersonalMediaCardFrame(
             stacked = true,
             stackedSupportingContentAtBottom = matchRowHeight,
+            supportingTrailingAlignment = Alignment.CenterVertically,
             selected = selected,
             coverAspectRatio = coverAspectRatio,
             modifier = entryPrewarmModifier
@@ -567,30 +571,40 @@ private fun HistoryOwnerMetadata(
     nameStyle: TextStyle,
 ) {
     val showAvatar = LocalUpBadgeVisibility.current.showAvatars && ownerFaceUrl.isNotBlank()
-    UpBadgeName(
-        name = ownerName,
-        nameStyle = nameStyle,
-        nameColor = AppContentColors.secondaryText(),
-        spacing = 2.dp,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    com.android.purebilibili.core.ui.components.OwnerNameTimeRow(
         modifier = Modifier.fillMaxWidth(),
-        leadingContent = if (showAvatar) {
-            { PersonalCardOwnerFace(ownerFaceUrl) }
-        } else {
-            null
+        spacing = 4.dp,
+        minTimeWidth = 56.dp,
+        name = {
+            UpBadgeName(
+                name = ownerName,
+                nameStyle = nameStyle,
+                nameColor = AppContentColors.secondaryText(),
+                spacing = 2.dp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+                leadingContent = if (showAvatar) {
+                    { PersonalCardOwnerFace(ownerFaceUrl) }
+                } else {
+                    null
+                },
+            )
+        },
+        time = {
+            if (viewedAt.isNotBlank()) {
+                AppText(
+                    text = viewedAt,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppContentColors.secondaryText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    tapToCopyEnabled = false,
+                )
+            }
         },
     )
-    if (viewedAt.isNotBlank()) {
-        AppText(
-            text = viewedAt,
-            style = nameStyle,
-            color = AppContentColors.secondaryText(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            tapToCopyEnabled = false,
-        )
-    }
 }
 
 @Composable

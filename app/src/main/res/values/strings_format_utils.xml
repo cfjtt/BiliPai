@@ -12,9 +12,9 @@
     <string name="fmt_time_just_now">刚刚</string>
     <string name="fmt_time_minutes_ago">%1$d分钟前</string>
     <string name="fmt_time_hours_ago">%1$d小时前</string>
-    <string name="fmt_time_yesterday">昨天 %1$s</string>
+    <string name="fmt_time_yesterday">昨天&#8201;%1$s</string>
     <string name="fmt_time_days_ago">%1$d天前</string>
-    <string name="fmt_time_today">今天 %1$s</string>
+    <string name="fmt_time_today">今天%1$s</string>
     <string name="settings_search_topic_liquid_glass">液态玻璃</string>
     <string name="settings_search_topic_ambient_light">动态环境光</string>
     <string name="settings_search_topic_loudness">响度均衡</string>

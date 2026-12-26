@@ -465,16 +465,19 @@ internal fun SearchResultPageContent(
                         strategy = searchCoverDisplayStrategy,
                     )
                 }
-                // UP 主关联视频横滑卡片固定使用完整封面显示（16:9 + Fit + 不裁切），不受首页比例设置影响。
-                val creatorRelatedCoverAspectRatio = com.android.purebilibili.feature.home.HOME_FEED_FULL_COVER_ASPECT_RATIO
+                // UP 主关联视频横滑卡片跟随全局卡片封面比例与展示策略，封面四角统一圆角。
+                val creatorRelatedCoverAspectRatio = searchGridCardLayout.coverAspectRatio
                 val creatorRelatedCoverRequestSpec = remember(
-                    searchCardWidthDp, density.density,
+                    searchGridCardLayout.coverAspectRatio,
+                    searchCoverDisplayStrategy,
+                    density.density,
                 ) {
                     resolveHomeCoverRequestSpec(
-                        cardWidthDp = searchCardWidthDp,
+                        cardWidthDp = 160f,
                         density = density.density,
                         useLowQualityCover = false,
                         coverAspectRatio = creatorRelatedCoverAspectRatio,
+                        strategy = searchCoverDisplayStrategy,
                     )
                 }
                 val creatorRelatedCardStyleConfig = remember(
@@ -495,6 +498,7 @@ internal fun SearchResultPageContent(
                         isReturningFromVideoDetail = isReturningFromVideoDetail,
                         isQuickReturningFromVideoDetail = isQuickReturningFromVideoDetail,
                         showPublishTime = true,
+                        roundAllCoverCorners = true,
                         glassEnabled = videoCardAppearance.glassEnabled,
                         blurEnabled = videoCardAppearance.blurEnabled,
                         showCoverGlassBadges = videoCardAppearance.showCoverGlassBadges,
@@ -530,6 +534,8 @@ internal fun SearchResultPageContent(
                         isReturningFromVideoDetail = isReturningFromVideoDetail,
                         isQuickReturningFromVideoDetail = isQuickReturningFromVideoDetail,
                         showPublishTime = true,
+                        publishTimeInOwnerRow = true,
+                        roundAllCoverCorners = true,
                         coverRequestSpec = searchCoverRequestSpec,
                         glassEnabled = videoCardAppearance.glassEnabled,
                         blurEnabled = videoCardAppearance.blurEnabled,

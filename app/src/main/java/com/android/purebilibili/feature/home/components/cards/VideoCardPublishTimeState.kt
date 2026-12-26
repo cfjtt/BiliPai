@@ -33,17 +33,19 @@ internal fun rememberVideoCardPublishTimeText(
     video: VideoItem,
     enabled: Boolean,
     imageWorkAllowed: State<Boolean>,
+    includePrefix: Boolean = true,
 ): String {
     if (!enabled) return ""
     val lfmtCtx = androidx.compose.ui.platform.LocalContext.current
-    if (video.pubdate > 0L) return resolveCompactPublishTimeRowText(video.pubdate) { ts, now -> com.android.purebilibili.core.util.LocalizedFormatUtils.formatPublishTime(lfmtCtx, ts, now) }
-    return rememberMissingVideoCardPublishTimeText(video, imageWorkAllowed)
+    if (video.pubdate > 0L) return resolveCompactPublishTimeRowText(video.pubdate, includePrefix = includePrefix) { ts, now -> com.android.purebilibili.core.util.LocalizedFormatUtils.formatPublishTime(lfmtCtx, ts, now) }
+    return rememberMissingVideoCardPublishTimeText(video, imageWorkAllowed, includePrefix)
 }
 
 @Composable
 private fun rememberMissingVideoCardPublishTimeText(
     video: VideoItem,
     imageWorkAllowed: State<Boolean>,
+    includePrefix: Boolean,
 ): String {
     val accountIdentity by TokenManager.accountIdentity.collectAsStateWithLifecycle()
     var fetchedPubdate by remember(video.bvid, video.aid, accountIdentity) { mutableLongStateOf(0L) }
@@ -72,5 +74,5 @@ private fun rememberMissingVideoCardPublishTimeText(
             }
     }
     val lfmtCtx = androidx.compose.ui.platform.LocalContext.current
-    return resolveCompactPublishTimeRowText(pubdate) { ts, now -> com.android.purebilibili.core.util.LocalizedFormatUtils.formatPublishTime(lfmtCtx, ts, now) }
+    return resolveCompactPublishTimeRowText(pubdate, includePrefix = includePrefix) { ts, now -> com.android.purebilibili.core.util.LocalizedFormatUtils.formatPublishTime(lfmtCtx, ts, now) }
 }

@@ -2293,8 +2293,8 @@ private fun WatchLaterVideoCard(
 
     PersonalMediaCardFrame(
         stacked = stacked,
-        stackedSupportingContentAtBottom = stacked &&
-            !com.android.purebilibili.core.ui.LocalFullVideoCardContentVisible.current,
+        // 标题后紧跟作者行，避免等高拉伸时把作者行推到底部造成标题与作者间的大空隙。
+        stackedSupportingContentAtBottom = false,
         coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
         horizontalCoverMaxWidthDp = com.android.purebilibili.feature.home.components.cards.WIDE_LIST_COVER_MAX_WIDTH_DP,
         enabled = enabled,
@@ -2339,51 +2339,47 @@ private fun WatchLaterVideoCard(
                 ),
                 verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.ExtraSmall),
             ) {
-                UpBadgeName(
-                    name = item.owner.name,
-                    nameStyle = com.android.purebilibili.feature.home.components.cards.horizontalVideoCardTypography().author,
-                    nameColor = AppContentColors.secondaryText(),
-                    spacing = 2.dp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    leadingContent = if (
-                        LocalUpBadgeVisibility.current.showAvatars && item.owner.face.isNotBlank()
-                    ) {
-                        { WatchLaterOwnerFace(item.owner.face) }
-                    } else {
-                        null
-                    },
-                )
-                if (statPlacement == PersonalCardPlaybackStatPlacement.INFO || !isBatchMode) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (statPlacement == PersonalCardPlaybackStatPlacement.INFO) {
-                            HorizontalVideoStatRow(
-                                playText = playText,
-                                danmakuText = danmakuText,
-                                modifier = Modifier.weight(1f),
-                            )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    UpBadgeName(
+                        name = item.owner.name,
+                        nameStyle = com.android.purebilibili.feature.home.components.cards.horizontalVideoCardTypography().author,
+                        nameColor = AppContentColors.secondaryText(),
+                        spacing = 2.dp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        leadingContent = if (
+                            LocalUpBadgeVisibility.current.showAvatars && item.owner.face.isNotBlank()
+                        ) {
+                            { WatchLaterOwnerFace(item.owner.face) }
                         } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                        if (!isBatchMode) {
-                            AppIconButton(
-                                onClick = onRemove,
-                                enabled = enabled,
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                AppIcon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.w13_wl_remove_item_cd),
-                                    modifier = Modifier.size(20.dp),
-                                    tint = AppContentColors.secondaryText(),
-                                )
-                            }
+                            null
+                        },
+                    )
+                    if (!isBatchMode) {
+                        AppIconButton(
+                            onClick = onRemove,
+                            enabled = enabled,
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            AppIcon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.w13_wl_remove_item_cd),
+                                modifier = Modifier.size(17.dp),
+                                tint = AppContentColors.secondaryText(),
+                            )
                         }
                     }
+                }
+                if (statPlacement == PersonalCardPlaybackStatPlacement.INFO) {
+                    HorizontalVideoStatRow(
+                        playText = playText,
+                        danmakuText = danmakuText,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         },

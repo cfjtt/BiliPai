@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.systemGestureExclusion
 import com.android.purebilibili.core.ui.components.appCombinedClickable
+import com.android.purebilibili.core.ui.components.appActionClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -249,46 +250,54 @@ internal fun LiveRoomCard(
                     .fillMaxWidth()
                     .heightIn(min = ((if (searchResult) 60 else visualSpec.roomCardDetailsMinHeightDp) * LocalDensity.current.fontScale).dp)
                     .then(infoBackground)
-                    .padding(start = 5.dp, top = 8.dp, end = if (model.feedback.isNotEmpty() && onFeedback != null) 48.dp else 5.dp, bottom = 4.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                    .padding(start = 5.dp, top = 8.dp, end = 5.dp, bottom = 4.dp),
+                // 内容顶部对齐：标题单行时 UP 主紧跟标题（4dp），不再被底部对齐拉到卡片底部。
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 AppText(
                     text = model.title,
                     color = AppContentColors.primaryText(),
                     style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.3.sp),
-                    minLines = 2,
+                    minLines = 1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (!searchResult) {
-                AppText(
-                    text = model.hostName,
-                    color = AppContentColors.secondaryText(),
-                    style = MaterialTheme.typography.bodySmall,
-                    minLines = 1,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppText(
+                        text = model.hostName,
+                        color = AppContentColors.secondaryText(),
+                        style = MaterialTheme.typography.bodySmall,
+                        minLines = 1,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (model.feedback.isNotEmpty() && onFeedback != null) {
+                        val feedbackSource = com.android.purebilibili.core.ui.components.rememberAppGlassMenuSource()
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .systemGestureExclusion()
+                                .appGlassMenuSource(feedbackSource, onOpen = { onFeedback(feedbackSource) })
+                                .appActionClickable { onFeedback(feedbackSource) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            com.android.purebilibili.core.ui.components.AppIcon(
+                                androidx.compose.material.icons.Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.w12_live_dislike_feedback_cd),
+                                tint = AppContentColors.secondaryText(),
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                }
                 }
             }
-        }
-    }
-    if (model.feedback.isNotEmpty() && onFeedback != null) {
-        val feedbackSource = com.android.purebilibili.core.ui.components.rememberAppGlassMenuSource()
-        com.android.purebilibili.core.ui.components.AppIconButton(
-            onClick = { onFeedback(feedbackSource) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(48.dp)
-                .systemGestureExclusion()
-                .appGlassMenuSource(feedbackSource, onOpen = { onFeedback(feedbackSource) }),
-        ) {
-            com.android.purebilibili.core.ui.components.AppIcon(
-                androidx.compose.material.icons.Icons.Outlined.MoreVert,
-                contentDescription = stringResource(R.string.w12_live_dislike_feedback_cd),
-                tint = AppContentColors.secondaryText(),
-                modifier = Modifier.size(17.dp),
-            )
         }
     }
     }
