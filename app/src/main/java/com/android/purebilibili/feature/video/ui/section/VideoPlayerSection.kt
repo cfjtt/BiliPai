@@ -135,6 +135,12 @@ import android.view.ViewOutlineProvider
 import android.media.AudioManager
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -306,6 +312,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.android.purebilibili.core.ui.AppShapes
+import com.android.purebilibili.core.ui.AppSurfaceTokens
 import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.feature.video.ui.overlay.LocalPlayerLevelGestureActive
 import com.android.purebilibili.feature.video.ui.overlay.LocalPlayerPageBackdrop
@@ -2319,6 +2326,72 @@ private fun VideoPlayerSectionContent(
             onRetry = onReloadVideo.takeUnless { sourceRefreshError?.canRetry == false },
             onCopyPlaybackReport = onCopyPlaybackReport,
         )
+
+        // 视频画面四角圆角兜底遮罩：SurfaceView / GLSurfaceView 由系统独立合成，
+        // Compose 的圆角 clip 与 ViewOutlineProvider 裁剪作用不到视频画面本身。
+        // 遮罩必须绘制在视频输出之上的覆盖层（与控件同层），否则会被视频画面盖住。
+        val videoCornerRadius = AppShapes.mediaCardCornerDp()
+        val videoCornerRadiusPx = with(localDensity) { videoCornerRadius.toPx() }
+        val cornerTransitionState = LocalVideoCardTransitionBackgroundState.current
+        val cornerTransitionActive by remember(cornerTransitionState) {
+            derivedStateOf {
+                val phase = cornerTransitionState.phaseProvider()
+                phase == VideoCardTransitionBackgroundPhase.OPENING ||
+                    phase == VideoCardTransitionBackgroundPhase.RETURNING ||
+                    cornerTransitionState.isReturnGestureInProgressProvider() ||
+                    cornerTransitionState.isGestureRestoreInProgressProvider()
+            }
+        }
+        val showVideoCornerMask = !isInPipMode &&
+            videoCornerRadiusPx > 0f &&
+            state.isPlayerSurfaceReady &&
+            revealState.effectiveSharedSurfaceVisible &&
+            !forceCoverDuringReturnAnimation &&
+            !cornerTransitionActive
+        if (showVideoCornerMask) {
+            val maskViewportAspectRatio = resolvePlayerViewportAspectRatio(
+                isFullscreen = isFullscreen,
+                selectedAspectRatio = currentAspectRatio,
+            )
+            val maskVideoSize = playerState.player.videoSize
+            val maskColor = if (isFullscreen || isPortraitFullscreen) {
+                Color.Black
+            } else {
+                AppSurfaceTokens.background()
+            }
+            var maskContainerSize by remember { mutableStateOf(IntSize.Zero) }
+            Box(
+                modifier = playerContentModifier.onSizeChanged { maskContainerSize = it },
+                contentAlignment = Alignment.Center,
+            ) {
+                val containerWidth = maskContainerSize.width
+                val containerHeight = maskContainerSize.height
+                if (containerWidth > 0 && containerHeight > 0) {
+                    val viewportLayout = resolveVideoViewportLayout(
+                        containerWidth = containerWidth,
+                        containerHeight = containerHeight,
+                        aspectRatio = maskViewportAspectRatio,
+                        videoWidth = maskVideoSize.width,
+                        videoHeight = maskVideoSize.height,
+                    )
+                    val contentSize = resolveVideoContentMaskSize(
+                        viewportWidth = viewportLayout.width,
+                        viewportHeight = viewportLayout.height,
+                        aspectRatio = maskViewportAspectRatio,
+                        videoWidth = maskVideoSize.width,
+                        videoHeight = maskVideoSize.height,
+                    )
+                    VideoPlayerRoundedCornerMask(
+                        cornerRadiusPx = videoCornerRadiusPx,
+                        maskColor = maskColor,
+                        modifier = Modifier.size(
+                            width = with(localDensity) { contentSize.first.toDp() },
+                            height = with(localDensity) { contentSize.second.toDp() },
+                        ),
+                    )
+                }
+            }
+        }
 
         if (uiState is VideoPlaybackUiState.Success && !isInPipMode) {
             VideoPlayerSectionSuccessOverlay(
@@ -7771,5 +7844,72 @@ internal fun applyRoundedVideoOutline(
 private class RoundedVideoOutlineProvider(var radiusPx: Float) : ViewOutlineProvider() {
     override fun getOutline(view: View, outline: Outline) {
         outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+    }
+}
+
+/**
+ * 圆角遮罩应贴合「实际视频画面」而不是整个容器：FIT / 固定比例模式下画面会在视口内
+ * 按源视频比例居中留黑边，只有填充类模式才铺满视口。
+ */
+private fun resolveVideoContentMaskSize(
+    viewportWidth: Int,
+    viewportHeight: Int,
+    aspectRatio: VideoAspectRatio,
+    videoWidth: Int,
+    videoHeight: Int,
+): Pair<Int, Int> {
+    if (videoWidth <= 0 || videoHeight <= 0) return viewportWidth to viewportHeight
+    val sourceRatio = videoWidth.toDouble() / videoHeight
+    return when (aspectRatio) {
+        VideoAspectRatio.FILL,
+        VideoAspectRatio.STRETCH,
+        VideoAspectRatio.FIT_WIDTH,
+        VideoAspectRatio.FIT_HEIGHT,
+        VideoAspectRatio.ORIGINAL,
+        VideoAspectRatio.SCALE_DOWN,
+        -> viewportWidth to viewportHeight
+        VideoAspectRatio.FIT,
+        VideoAspectRatio.RATIO_16_9,
+        VideoAspectRatio.RATIO_4_3,
+        -> {
+            val viewportRatio = viewportWidth.toDouble() / viewportHeight
+            if (viewportRatio > sourceRatio) {
+                val fittedWidth = (viewportHeight * sourceRatio).roundToInt().coerceIn(1, viewportWidth)
+                fittedWidth to viewportHeight
+            } else {
+                val fittedHeight = (viewportWidth / sourceRatio).roundToInt().coerceIn(1, viewportHeight)
+                viewportWidth to fittedHeight
+            }
+        }
+    }
+}
+
+/**
+ * 视频画面圆角遮罩：只绘制圆角矩形之外的四角区域，颜色与视频容器外的页面底色一致。
+ * 用于兜底 SurfaceView / GLSurfaceView 不响应 outline 裁剪的机型。
+ */
+@Composable
+private fun VideoPlayerRoundedCornerMask(
+    cornerRadiusPx: Float,
+    maskColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        if (cornerRadiusPx <= 0f || size.width <= 0f || size.height <= 0f) return@Canvas
+        val radius = cornerRadiusPx.coerceAtMost(minOf(size.width, size.height) / 2f)
+        val bounds = Rect(offset = Offset.Zero, size = size)
+        val outer = Path().apply { addRect(bounds) }
+        val inner = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = bounds,
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            )
+        }
+        val corners = Path().apply {
+            op(outer, inner, PathOperation.Difference)
+        }
+        drawPath(corners, color = maskColor)
     }
 }
