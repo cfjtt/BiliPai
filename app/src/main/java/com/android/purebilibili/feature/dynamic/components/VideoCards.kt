@@ -91,15 +91,15 @@ import com.android.purebilibili.data.model.response.ArchiveMajor
 import androidx.compose.ui.res.stringResource
 
 /**
- * 动态页单列视频大卡片固定 16:9：与 B 站视频封面源图比例一致，可完整展示不裁切；
- * 不随「卡片封面比例」设置变化（该设置面向多列网格/直播等小卡片）。
+ * 动态页单列视频大卡片固定 16:10（与原作者一致）：不随「卡片封面比例」设置变化
+ * （该设置面向多列网格等小卡片）。请求与展示统一使用同一比例，避免裁切不一致。
  */
-internal const val DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO = 16f / 9f
+internal const val DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO = 16f / 10f
 
 /**
  * 对齐 BiliPai 的动态视频呈现：
  * 1. 手机和平板都保持纵向视频卡
- * 2. 封面使用 16:9 比例（完整展示 16:9 视频封面）
+ * 2. 封面使用固定 16:10 比例
  * 3. 统计信息压到封面渐变层，正文只保留标题信息
  */
 @Composable
@@ -323,7 +323,7 @@ private fun VideoCardLargeCover(
     overlayModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
-    val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+    val coverAspectRatio = DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO
     Box(
         modifier = modifier
             .fillMaxWidth()

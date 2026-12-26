@@ -4468,7 +4468,7 @@ private fun FavoriteSubscribedFolderPreview(
     title: String
 ) {
     val shape = AppShapes.mediaCover()
-    val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+    val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
     Box(
         modifier = Modifier
             .width(resolveFavoriteSubscribedFolderPreviewWidth())

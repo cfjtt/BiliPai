@@ -124,11 +124,11 @@ internal fun DynamicFeedSkeletonCard(
         )
 
         Spacer(modifier = Modifier.height(AppSpacingTokens.Medium))
-        // 封面块（16:9，与动态视频大卡片一致）
+        // 封面块（16:10，与动态视频大卡片一致）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio())
+                .aspectRatio(DYNAMIC_VIDEO_CARD_COVER_ASPECT_RATIO)
                 .clip(cardShape)
                 .dynamicSkeletonBlockBackground(resolvedBlockColor)
         )

@@ -99,6 +99,7 @@ import com.android.purebilibili.core.ui.components.rememberAsyncListMotionPhase
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import com.android.purebilibili.core.ui.rememberCompatibleStaggeredGridState
+import com.android.purebilibili.core.ui.rememberTopBarScrollAwayOffset
 import com.android.purebilibili.navigation3.pageFreeDragNestedScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawBehind
@@ -1881,6 +1882,8 @@ private fun SpaceContent(
     ) {
         // 手势边界在回调中读取测量值，不让滚动逐帧触发组合。
         val pinnedTabsHeights = remember { mutableMapOf<SpaceMainTab, Int>() }
+        // 吸顶主标签栏跟随脚手架顶栏一起上滑收起、回顶显示。
+        val topBarScrollAway = rememberTopBarScrollAwayOffset()
         val sharedGlassTabs = LocalAppThemeConfig.current.liquidGlassEnabled
         // 玻璃主栏位于列表外，回弹必须作用于二者的共同父层，避免列表拉伸而 dock 原地漂浮。
         // 原生 MD3/Miuix 仍由各页网格绘制回弹；标签吸顶模式继续禁用回弹。
@@ -1921,6 +1924,26 @@ private fun SpaceContent(
             },
             tabs = {
                 val activeTabGrid = pageGridStates.getValue(displayedMainTabs[pagerState.currentPage].tab)
+                val glassTabsPinned by remember(
+                    activeTabGrid,
+                    pinContentTabs,
+                    chromeTopInset,
+                    contentDensity,
+                    isInitialLoading,
+                ) {
+                    derivedStateOf {
+                        if (!pinContentTabs || isInitialLoading) false else {
+                            val info = activeTabGrid.layoutInfo
+                            val item = info.visibleItemsInfo.firstOrNull { it.key == "space_tabs" }
+                            shouldShowSpacePinnedTabs(
+                                tabsOffsetPx = item?.offset?.y,
+                                beforeContentPaddingPx = info.beforeContentPadding,
+                                chromeBottomPx = with(contentDensity) { chromeTopInset.roundToPx() },
+                                firstVisibleItemIndex = activeTabGrid.firstVisibleItemIndex,
+                            )
+                        }
+                    }
+                }
                 SpaceMainTabRow(
                     tabs = displayedMainTabs,
                     selectedTab = resolveSpacePrimaryTab(selectedMainTab),
@@ -1936,6 +1959,13 @@ private fun SpaceContent(
                     },
                     modifier = Modifier
                         .padding(horizontal = outerPaddingDp)
+                        .graphicsLayer {
+                            val offset = topBarScrollAway.value
+                            val tabsHeight = pinnedTabsHeights[resolveSpacePrimaryTab(selectedMainTab)] ?: 0
+                            translationY = if (glassTabsPinned && offset.hiddenPx > 0f) {
+                                -(offset.hiddenPx + offset.hiddenFraction * tabsHeight)
+                            } else 0f
+                        }
                         .appScrollBoundaryHaptics(activeTabGrid)
                         .scrollable(
                             state = activeTabGrid,
@@ -3839,6 +3869,13 @@ private fun SpaceContent(
                     .align(Alignment.TopCenter)
                     .padding(top = chromeTopInset)
                     .zIndex(1f)
+                    .graphicsLayer {
+                        val offset = topBarScrollAway.value
+                        val tabsHeight = pinnedTabsHeights[primaryTab] ?: 0
+                        translationY = if (offset.hiddenPx > 0f) {
+                            -(offset.hiddenPx + offset.hiddenFraction * tabsHeight)
+                        } else 0f
+                    }
                     .appScrollBoundaryHaptics(gridState)
                     .scrollable(
                         state = gridState,
@@ -5142,7 +5179,7 @@ private fun SpaceHomeVideoCard(
     progressState: VideoProgressDisplayState,
     badgeLabel: String? = null,
     isLocateHighlight: Boolean = false,
-    coverAspectRatio: Float = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
+    coverAspectRatio: Float = com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
     onClick: () -> Unit,
     sharedTransitionKey: String? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -5178,7 +5215,7 @@ private fun SpaceHomeVideoCard(
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
         video.pic,
-        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
     )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)
@@ -5448,7 +5485,7 @@ private fun SpaceAggregateMediaCard(
     val coverBoundsRef = remember { object { var value: androidx.compose.ui.layout.LayoutCoordinates? = null } }
     val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
         item.cover,
-        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
     )
     val stationaryCoverRequest = remember(stationaryCoverUrl) {
         ImageRequest.Builder(context)

@@ -40,8 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -150,6 +152,39 @@ class TopBarScrollAwayState {
 }
 
 internal val LocalTopBarScrollAwayState = compositionLocalOf<TopBarScrollAwayState?> { null }
+
+/** 顶栏随列表收起时的位移快照；供页面内吸顶标签栏、固定筛选栏跟随顶栏一起收起。 */
+@Stable
+data class TopBarScrollAwayOffset(
+    val hiddenPx: Float = 0f,
+    val heightPx: Float = 0f,
+) {
+    /** 顶栏已收起比例 0..1。 */
+    val hiddenFraction: Float
+        get() = if (heightPx > 0f) (hiddenPx / heightPx).coerceIn(0f, 1f) else 0f
+}
+
+/**
+ * 读取当前页面顶栏随列表收起的位移；不在脚手架顶栏/内容作用域内时恒为 0。
+ * 页面内不属于顶栏槽位的吸顶栏可据此同步上移，实现与顶栏一起收起、回顶一起出现。
+ */
+@Composable
+fun rememberTopBarScrollAwayOffset(): State<TopBarScrollAwayOffset> {
+    val scrollAwayState = LocalTopBarScrollAwayState.current
+    return remember(scrollAwayState) {
+        derivedStateOf {
+            val state = scrollAwayState
+            if (state == null || state.registrations <= 0 || state.heightPx <= 0f) {
+                TopBarScrollAwayOffset()
+            } else {
+                TopBarScrollAwayOffset(
+                    hiddenPx = state.hiddenPx.coerceIn(0f, state.heightPx),
+                    heightPx = state.heightPx,
+                )
+            }
+        }
+    }
+}
 
 /** 仅裁掉状态栏高度的绘制，不改变顶栏布局与测量，也不额外裁剪底部/两侧溢出。 */
 internal fun Modifier.clipTopBarStatusBarArea(statusBarHeightPx: Float): Modifier {

@@ -32,9 +32,27 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.theme.AppUiStyle
 import com.android.purebilibili.core.theme.LocalAppUiStyle
+import com.android.purebilibili.core.ui.LocalTopBarScrollAwayState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.ScrollBarAdapter
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import kotlin.math.abs
+
+/** 瀑布流回到顶部时让收起的顶栏恢复显示，与 AppLazyColumn / AppLazyVerticalGrid 行为一致。 */
+@Composable
+private fun ReportTopBarScrollAwayAtTop(state: LazyStaggeredGridState, reverseLayout: Boolean) {
+    if (reverseLayout) return
+    val scrollAwayState = LocalTopBarScrollAwayState.current ?: return
+    LaunchedEffect(scrollAwayState, state) {
+        snapshotFlow { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
+            .distinctUntilChanged()
+            .collect { atTop ->
+                if (atTop && scrollAwayState.registrations > 0) {
+                    scrollAwayState.hiddenPx = 0f
+                }
+            }
+    }
+}
 
 @OptIn(ExperimentalScrollBarApi::class)
 @Composable
@@ -51,6 +69,7 @@ fun AppLazyVerticalStaggeredGrid(
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
+    ReportTopBarScrollAwayAtTop(state, reverseLayout)
     val parentAuxiliaryWorkAllowed = LocalListAuxiliaryWorkAllowed.current
     val listAuxiliaryWorkAllowed = remember(parentAuxiliaryWorkAllowed, state) {
         derivedStateOf { parentAuxiliaryWorkAllowed.value && !state.isScrollInProgress }

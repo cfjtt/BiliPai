@@ -4154,6 +4154,7 @@ private fun ProfileVideoList(
                                 } else {
                                     PersonalMediaCardFrame(
                                         stacked = true,
+                                        coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
                                         modifier = Modifier.videoEntryPrewarm(video.bvid, video.aid),
                                         headlineContent = {
                                             AppText(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -4171,7 +4172,7 @@ private fun ProfileVideoList(
                                         coverContent = {
                                             PageAwareAsyncImage(model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
                                                 video.pic,
-                                                com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
+                                                com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
                                             ), contentDescription = null,
                                                 contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                                         },

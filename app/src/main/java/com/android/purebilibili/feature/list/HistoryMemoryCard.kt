@@ -114,7 +114,7 @@ internal fun HistoryMemoryCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (pick.coverUrl.isNotBlank()) {
-                val coverAspectRatio = com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                val coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 PageAwareAsyncImage(
                     dimInDarkTheme = true,
                     model = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(pick.coverUrl, coverAspectRatio),

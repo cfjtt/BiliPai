@@ -125,7 +125,7 @@ internal fun FavoritePersonalCard(
     val coverBaseUrl = com.android.purebilibili.feature.home.rememberPersonalCardCoverUrl(item)
     val stationaryCoverUrl = com.android.purebilibili.feature.home.rememberVideoCardCoverRequestUrl(
         coverBaseUrl,
-        com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio(),
+        com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
     )
     var lastCoverUrl by remember(item.bvid, item.id) { mutableStateOf<String?>(null) }
     val placeholderCoverUrl = lastCoverUrl?.takeIf { it != stationaryCoverUrl }
@@ -197,6 +197,7 @@ internal fun FavoritePersonalCard(
 
     PersonalMediaCardFrame(
         stacked = stacked,
+        coverAspectRatio = com.android.purebilibili.core.ui.videoCardCoverAspectRatio(),
         horizontalCoverMaxWidthDp = com.android.purebilibili.feature.home.components.cards.WIDE_LIST_COVER_MAX_WIDTH_DP,
         coverModifier = transition.bounds.coverModifier,
         modifier = entryPrewarmModifier
@@ -251,7 +252,7 @@ internal fun FavoritePersonalCard(
                 model = stationaryCoverRequest,
                 contentDescription = item.title,
                 contentScale = com.android.purebilibili.feature.home.homeCoverContentScale(
-                    com.android.purebilibili.core.ui.nonGridVideoCardCoverAspectRatio()
+                    com.android.purebilibili.core.ui.videoCardCoverAspectRatio()
                 ),
                 modifier = Modifier.fillMaxSize(),
             )
