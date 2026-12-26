@@ -1137,13 +1137,14 @@ fun WatchLaterScreen(
         )
     }
     val watchLaterHeaderCollapseMode = homeSettings.commonListHeaderCollapseMode
-    val scrollBehavior = when (watchLaterHeaderCollapseMode) {
-        com.android.purebilibili.core.store.CommonListHeaderCollapseMode.ALWAYS_VISIBLE ->
-            TopAppBarDefaults.pinnedScrollBehavior()
-        com.android.purebilibili.core.store.CommonListHeaderCollapseMode.SHOW_ON_REVERSE_SCROLL ->
-            TopAppBarDefaults.enterAlwaysScrollBehavior()
-        com.android.purebilibili.core.store.CommonListHeaderCollapseMode.SHOW_AT_TOP_ONLY ->
-            TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // ALWAYS_VISIBLE 保持顶栏固定；其余模式交给脚手架的统一「顶栏随列表收起」机制，
+    // 让标题/搜索/筛选一起随列表移出屏幕，避免 M3 折叠残留黑色条带。
+    val watchLaterHeaderPinned =
+        watchLaterHeaderCollapseMode == com.android.purebilibili.core.store.CommonListHeaderCollapseMode.ALWAYS_VISIBLE
+    val scrollBehavior: TopAppBarScrollBehavior? = if (watchLaterHeaderPinned) {
+        TopAppBarDefaults.pinnedScrollBehavior()
+    } else {
+        null
     }
     var isBatchMode by rememberSaveable(accountIdentity) { mutableStateOf(false) }
     var selectedBvids by rememberSaveable(accountIdentity) { mutableStateOf(setOf<String>()) }
@@ -1211,6 +1212,11 @@ fun WatchLaterScreen(
     // 分类 tab 行：下滑折叠隐藏，上滑/回顶重新出现
     var watchLaterTabsVisible by remember { mutableStateOf(true) }
     LaunchedEffect(gridState, watchLaterHeaderCollapseMode, scrollBehavior) {
+        if (scrollBehavior == null) {
+            // 顶栏整体随列表收起，内部搜索与筛选标签保持展开并一起位移。
+            watchLaterTabsVisible = true
+            return@LaunchedEffect
+        }
         var lastFirstVisibleItem = 0
         var lastScrollOffset = 0
         snapshotFlow {
@@ -1300,21 +1306,23 @@ fun WatchLaterScreen(
         }
     }
     val watchLaterHeaderRevealSpec = AppMotionTokens.standardSpec<Float>()
+    val watchLaterScrollBehavior = scrollBehavior
     LaunchedEffect(
-        scrollBehavior,
+        watchLaterScrollBehavior,
         watchLaterHeaderCollapseMode,
         isWatchLaterAtTop,
         isListScrollInProgress,
     ) {
+        if (watchLaterScrollBehavior == null) return@LaunchedEffect
         // 滚动结束后从当前位移展开；新的滚动会取消此动画，交还原生滚动行为。
         if (!isListScrollInProgress && (isWatchLaterAtTop ||
                 watchLaterHeaderCollapseMode == com.android.purebilibili.core.store.CommonListHeaderCollapseMode.ALWAYS_VISIBLE)) {
             animate(
-                initialValue = scrollBehavior.state.heightOffset,
+                initialValue = watchLaterScrollBehavior.state.heightOffset,
                 targetValue = 0f,
                 animationSpec = watchLaterHeaderRevealSpec,
             ) { value, _ ->
-                scrollBehavior.state.heightOffset = value
+                watchLaterScrollBehavior.state.heightOffset = value
             }
         }
     }
@@ -1460,7 +1468,13 @@ fun WatchLaterScreen(
         topBarIconBackdropSource = watchLaterChromeSource,
         modifier = Modifier
             .nestedScroll(bottomBarScrollHideConnection)
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .then(
+                if (scrollBehavior != null) {
+                    Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                } else {
+                    Modifier
+                }
+            ),
         snackbarHost = {
             if (bulletinController == null) {
                 com.android.purebilibili.core.ui.components.AppSnackbarHost(hostState = snackbarHostState)

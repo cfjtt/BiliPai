@@ -37,20 +37,30 @@ import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,6 +137,19 @@ val LocalProgressiveTopChromeActive = compositionLocalOf { false }
  * 页面内容可直接滚到状态栏图标后面。顶栏控件与页面不再重复裁剪。
  */
 val LocalTopBarStatusBarClipHandled = compositionLocalOf { false }
+
+/**
+ * 普通顶栏（未自带滚动行为）的随列表上滑状态：上滑时顶栏随列表一起移出屏幕，
+ * 下滑时重新滑入，避免顶栏固定在屏幕上遮挡内容。
+ */
+@Stable
+class TopBarScrollAwayState {
+    internal var registrations by mutableIntStateOf(0)
+    internal var heightPx by mutableFloatStateOf(0f)
+    internal var hiddenPx by mutableFloatStateOf(0f)
+}
+
+internal val LocalTopBarScrollAwayState = compositionLocalOf<TopBarScrollAwayState?> { null }
 
 /** 仅裁掉状态栏高度的绘制，不改变顶栏布局与测量，也不额外裁剪底部/两侧溢出。 */
 internal fun Modifier.clipTopBarStatusBarArea(statusBarHeightPx: Float): Modifier {
@@ -293,13 +316,40 @@ fun AdaptiveScaffold(
     // 统一状态栏透明：脚手架顶栏槽位不绘制状态栏区域，底色/模糊/渐变/遮罩都不会盖住状态栏，
     // 页面内容可滚到状态栏图标后面。
     val statusBarHeightPx = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val scrollAwayState = remember { TopBarScrollAwayState() }
+    val scrollAwayConnection = remember(scrollAwayState) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (scrollAwayState.registrations <= 0) return Offset.Zero
+                val maxHide = scrollAwayState.heightPx
+                if (maxHide <= 0f || consumed.y == 0f) return Offset.Zero
+                scrollAwayState.hiddenPx = (scrollAwayState.hiddenPx - consumed.y)
+                    .coerceIn(0f, maxHide)
+                return Offset.Zero
+            }
+        }
+    }
     val clippedTopBar: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { scrollAwayState.heightPx = it.height.toFloat() }
+                .graphicsLayer {
+                    val hide = if (scrollAwayState.registrations > 0) {
+                        scrollAwayState.hiddenPx.coerceIn(0f, scrollAwayState.heightPx)
+                    } else 0f
+                    translationY = -hide
+                }
                 .clipTopBarStatusBarArea(statusBarHeightPx),
         ) {
-            CompositionLocalProvider(LocalTopBarStatusBarClipHandled provides true) {
+            CompositionLocalProvider(
+                LocalTopBarStatusBarClipHandled provides true,
+                LocalTopBarScrollAwayState provides scrollAwayState,
+            ) {
                 decoratedTopBar()
             }
         }
@@ -334,7 +384,7 @@ fun AdaptiveScaffold(
     when (scaffoldRenderer) {
         AdaptiveScaffoldRenderer.MIUIX_SCAFFOLD_WITH_POPUP_HOST -> {
         MiuixScaffold(
-            modifier = modifier,
+            modifier = modifier.nestedScroll(scrollAwayConnection),
             topBar = clippedTopBar,
             bottomBar = bottomBar,
             floatingActionButton = floatingActionButton,
@@ -347,7 +397,7 @@ fun AdaptiveScaffold(
         }
         AdaptiveScaffoldRenderer.MATERIAL3_SCAFFOLD -> {
         Scaffold(
-            modifier = modifier,
+            modifier = modifier.nestedScroll(scrollAwayConnection),
             topBar = clippedTopBar,
             bottomBar = bottomBar,
             floatingActionButton = floatingActionButton,
@@ -450,6 +500,22 @@ fun AdaptiveTopAppBar(
         Modifier
     } else {
         Modifier.clipTopBarStatusBarArea(statusBarHeightPx)
+    }
+    // 普通顶栏（未自带滚动折叠行为）注册随列表上滑隐藏；带 scrollBehavior/collapseBehavior 的页面保持自身逻辑。
+    val scrollAwayState = LocalTopBarScrollAwayState.current
+    val shouldScrollAway = scrollAwayState != null && scrollBehavior == null && collapseBehavior == null
+    DisposableEffect(scrollAwayState, shouldScrollAway) {
+        if (shouldScrollAway && scrollAwayState != null) {
+            scrollAwayState.registrations += 1
+            onDispose {
+                scrollAwayState.registrations = (scrollAwayState.registrations - 1).coerceAtLeast(0)
+                if (scrollAwayState.registrations == 0) {
+                    scrollAwayState.hiddenPx = 0f
+                }
+            }
+        } else {
+            onDispose {}
+        }
     }
     AppChromeOverflowHost(modifier = statusBarClipModifier.then(modifier).then(hazeModifier).then(scrollHairlineModifier)) {
         NativeAdaptiveTopAppBar(
