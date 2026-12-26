@@ -59,6 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
@@ -3045,7 +3047,8 @@ private fun HomeHeaderMaterialLayers(
             )
         } else 1f,
     )
-    // 非玻璃渐进顶栏按控件位置保护分类文字，尾部渐隐；普通磨砂与无特效仍用原来的实色遮罩。
+    // 非玻璃渐进顶栏按控件位置保护分类文字，尾部渐隐；普通磨砂与无特效的遮罩
+    // 只从状态栏下沿开始绘制，状态栏区域不画任何遮罩，保持完全透明。
     if (nativeTopProtectionAlpha > 0f) {
         Box(
             modifier = Modifier
@@ -3068,7 +3071,20 @@ private fun HomeHeaderMaterialLayers(
                             tabVisibility = tabProtectionVisibility,
                         )
                     } else {
-                        Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = nativeTopProtectionAlpha))
+                        val protectionColor = MaterialTheme.colorScheme.background
+                        Modifier.drawBehind {
+                            val topInset = statusBarHeight.toPx()
+                            val visibleHeight = size.height - topInset
+                            if (visibleHeight > 0f) {
+                                drawRect(
+                                    color = protectionColor.copy(
+                                        alpha = nativeTopProtectionAlpha.coerceIn(0f, 1f)
+                                    ),
+                                    topLeft = Offset(0f, topInset),
+                                    size = Size(size.width, visibleHeight),
+                                )
+                            }
+                        }
                     }
                 )
         )
