@@ -412,8 +412,8 @@ internal fun HistoryPersonalCard(
                     contentDescription = stringResource(R.string.w9u_history_actions_cd),
                     tint = AppContentColors.secondaryText(),
                     modifier = Modifier
-                        // 字形与作者/时间行竖直居中，并略微右移缩小与时间的间距。
-                        .offset(x = 2.dp)
+                        // 字形与作者/时间行竖直居中，并略微左移缩小与时间的间距。
+                        .offset(x = (-4).dp)
                         .size(17.dp),
                 )
             }

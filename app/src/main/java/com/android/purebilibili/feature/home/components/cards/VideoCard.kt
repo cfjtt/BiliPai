@@ -3167,9 +3167,9 @@ private fun VideoCardMetadata(
             )
         } else if (styleConfig.publishTimeInOwnerRow) {
             // 作者名优先完整显示、发布时间右对齐；空间不足时先省略时间。
-            // 紧凑角标模式为菜单留位，但比默认多贴近 4dp，避免时间与菜单间空隙过大。
-            val ownerRowEndPadding = if (compactOwnerRowClearance > AppSpacingTokens.ExtraSmall) {
-                compactOwnerRowClearance - AppSpacingTokens.ExtraSmall
+            // 紧凑角标模式为菜单留位，但比默认再贴近 8dp，缩小时间与菜单间空隙。
+            val ownerRowEndPadding = if (compactOwnerRowClearance > AppSpacingTokens.Small) {
+                compactOwnerRowClearance - AppSpacingTokens.Small
             } else {
                 compactOwnerRowClearance
             }
