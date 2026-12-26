@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.list
 
+import com.android.purebilibili.feature.home.alignedVideoRows
 import com.android.purebilibili.core.ui.components.appActionWithFeedback
 
 import com.android.purebilibili.core.ui.AppContentColors
@@ -819,9 +820,6 @@ private fun FavoriteCategoryGrid(
             verticalItemSpacing = 6.dp,
         ) {
             val itemKeys = items.map { "${it.section}_${it.id}" }
-            val alignedRows = if (alignRows) {
-                com.android.purebilibili.feature.home.resolveHomeFeedAlignedRows(items.size, columns)
-            } else emptyList()
             val renderCard: @Composable (Int, Modifier) -> Unit = { index, cardModifier ->
                 val item = items[index]
                 if (
@@ -890,23 +888,14 @@ private fun FavoriteCategoryGrid(
                     renderCard(index, Modifier)
                 }
             } else {
-                alignedRows
-                    .forEach { row ->
-                        item(
-                            key = "favorite_category_row_${itemKeys[row.first]}",
-                            contentType = "favorite_category_row",
-                            span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine,
-                        ) {
-                            com.android.purebilibili.feature.home.HomeAlignedVideoRow(
-                                indices = row,
-                                itemKeys = itemKeys,
-                                columns = columns,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                                content = renderCard,
-                            )
-                        }
-                    }
+                alignedVideoRows(
+                    itemKeys = itemKeys,
+                    columns = columns,
+                    keyPrefix = "favorite_category_row_",
+                    contentType = "favorite_category_row",
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    content = renderCard,
+                )
             }
             if (state.isPgc && state.error != null) {
                 item(key = "favorite_category_error", span = androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan.FullLine) {

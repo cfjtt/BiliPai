@@ -351,6 +351,9 @@ internal fun AppleMusicLyricLine(
         val inlineRuby = showPronunciation && pronunciation.isNotBlank() && annotatableBase &&
             (line.pronunciationWords.isNotEmpty() || isInlineRubyPronunciation(pronunciation))
         val showPronunciationAbove = showPronunciation && pronunciation.isNotBlank() && !pronunciationBelow && !inlineRuby
+        val secondaryMarqueeActive = singleLine &&
+            !com.android.purebilibili.core.ui.LocalSystemReduceMotion.current &&
+            com.android.purebilibili.core.ui.rememberVisualWorkActive()
         val showPronunciationBelow = showPronunciation && pronunciation.isNotBlank() && pronunciationBelow && !inlineRuby
         if (showPronunciationAbove) {
             BasicText(
@@ -362,7 +365,7 @@ internal fun AppleMusicLyricLine(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(appleMusicLyricStackedSecondaryPadding(aboveOriginal = true))
-                    .then(if (singleLine) Modifier.basicMarquee() else Modifier)
+                    .then(if (secondaryMarqueeActive) Modifier.basicMarquee() else Modifier)
             )
         }
         val primaryText = line.text.ifBlank { line.backgroundText.orEmpty().ifBlank { "♪" } }
@@ -452,7 +455,7 @@ internal fun AppleMusicLyricLine(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(appleMusicLyricStackedSecondaryPadding(aboveOriginal = false))
-                    .then(if (singleLine) Modifier.basicMarquee() else Modifier)
+                    .then(if (secondaryMarqueeActive) Modifier.basicMarquee() else Modifier)
             )
         }
         line.translation?.takeIf { showTranslation && it.isNotBlank() }?.let { translation ->
@@ -465,7 +468,7 @@ internal fun AppleMusicLyricLine(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(appleMusicLyricStackedSecondaryPadding(aboveOriginal = false))
-                    .then(if (singleLine) Modifier.basicMarquee() else Modifier)
+                    .then(if (secondaryMarqueeActive) Modifier.basicMarquee() else Modifier)
             )
         }
         val showBackground = showBackgroundText && active
@@ -703,10 +706,12 @@ private fun StatusBarMergedTimedLyricRow(
     // A single marquee owns both runs.  Measuring two independent fill-width Text nodes is what
     // previously made a long or multi-fragment secondary line wrap beneath the primary instead
     // of remaining part of the same status-bar row.
+    val mergedMarqueeActive = !com.android.purebilibili.core.ui.LocalSystemReduceMotion.current &&
+        com.android.purebilibili.core.ui.rememberVisualWorkActive()
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .basicMarquee(),
+            .then(if (mergedMarqueeActive) Modifier.basicMarquee() else Modifier),
         contentAlignment = contentAlignment
     ) {
         Row(

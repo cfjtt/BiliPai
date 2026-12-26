@@ -829,7 +829,6 @@ fun DownloadListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val entryKeys = displayEntries.map { it.key }
                 if (selectionMode) {
                     item(
                         key = "batch_management",
@@ -1841,7 +1840,7 @@ internal fun DownloadTaskItem(
                         coil3.request.ImageRequest.Builder(coverContext)
                             .data(localCoverFile)
                             .size(480, 300)
-                            .crossfade(true)
+                            .crossfade(false)
                             .build()
                     } else {
                         val coverUrl = task.cover.let { url ->
@@ -1852,7 +1851,7 @@ internal fun DownloadTaskItem(
                             .data(coverUrl)
                             .size(480, 300)
                             .httpHeaders(NetworkHeaders.Builder().set("Referer", "https://www.bilibili.com").build())
-                            .crossfade(true)
+                            .crossfade(false)
                             .build()
                     }
                 }

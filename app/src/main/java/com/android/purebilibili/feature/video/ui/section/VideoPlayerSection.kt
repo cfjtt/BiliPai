@@ -1081,34 +1081,7 @@ private fun VideoPlayerSectionContent(
             initialValue = emptyList(),
             lifecycle = lifecycleOwner.lifecycle
         )
-    val playerInteractionSettingsState = remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getPlayerInteractionSettings(context)
-    }.collectAsStateWithLifecycle(
-            // initialValue 只在首次组合读取一次影子缓存，避免每次重组同步读 10 个 SharedPreferences。
-            initialValue = remember(context) {
-                com.android.purebilibili.core.store.PlayerInteractionSettings(
-                videoPageStoryEnabled = false,
-                longPressSpeedLockEnabled = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedLockEnabledSync(context),
-                longPressSpeedLockFeedbackEnabled = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedLockFeedbackEnabledSync(context),
-                longPressSpeedLockHintShown = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedLockHintShownSync(context),
-                longPressSpeedHintCloseEnabled = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedHintCloseEnabledSync(context),
-                longPressSpeedHintHidden = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedHintHiddenSync(context),
-                longPressSpeedHintScale = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedHintScaleSync(context),
-                longPressSpeedHintAlpha = com.android.purebilibili.core.store.SettingsManager
-                    .getLongPressSpeedHintAlphaSync(context),
-                hiResLongPressCompatHintShown = com.android.purebilibili.core.store.SettingsManager
-                    .getHiResLongPressCompatHintShownSync(context)
-                )
-            },
-            lifecycle = lifecycleOwner.lifecycle
-        )
-
+    val playerInteractionSettingsState = rememberSectionInteractionSettings(context, lifecycleOwner)
     val playerInteractionSettings by playerInteractionSettingsState
     val longPressSpeedHintScale = playerInteractionSettings.longPressSpeedHintScale
     val longPressSpeedHintAlpha = playerInteractionSettings.longPressSpeedHintAlpha
@@ -6876,14 +6849,17 @@ private fun BoxScope.VideoPlayerGestureLevelFeedback(
     pageBackdropCapture: PlayerPageBackdropCapture,
     pageGlassSupported: Boolean,
 ) {
+    val gestureGlassEnabled = resolvePlayerGestureLevelGlassEnabled(
+        playerGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.playerGlassEnabled,
+    )
     GestureLevelOverlayHost(
         visible = visible,
         compact = compact,
         mode = gestureMode,
         percentProvider = gesturePercent,
-        glassBackdrop = pageBackdropCapture.readyBackdrop,
-        gestureGlassVisible = pageBackdropCapture.gestureGlassVisible,
-        glassEnabled = pageGlassSupported,
+        glassBackdrop = pageBackdropCapture.readyBackdrop.takeIf { pageGlassSupported },
+        gestureGlassVisible = pageBackdropCapture.gestureGlassVisible.takeIf { pageGlassSupported },
+        glassEnabled = gestureGlassEnabled,
     )
 }
 
@@ -8094,4 +8070,36 @@ private fun BoxScope.VideoPlayerSectionInteractiveAndSuccessStage(
             ),
         )
     }
+@Composable
+private fun rememberSectionInteractionSettings(
+    context: android.content.Context,
+    lifecycleOwner: LifecycleOwner,
+): State<PlayerInteractionSettings> {
+    val initialPlayerInteractionSettings = remember(context) {
+        com.android.purebilibili.core.store.PlayerInteractionSettings(
+            videoPageStoryEnabled = false,
+            longPressSpeedLockEnabled = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedLockEnabledSync(context),
+            longPressSpeedLockFeedbackEnabled = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedLockFeedbackEnabledSync(context),
+            longPressSpeedLockHintShown = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedLockHintShownSync(context),
+            longPressSpeedHintCloseEnabled = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedHintCloseEnabledSync(context),
+            longPressSpeedHintHidden = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedHintHiddenSync(context),
+            longPressSpeedHintScale = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedHintScaleSync(context),
+            longPressSpeedHintAlpha = com.android.purebilibili.core.store.SettingsManager
+                .getLongPressSpeedHintAlphaSync(context),
+            hiResLongPressCompatHintShown = com.android.purebilibili.core.store.SettingsManager
+                .getHiResLongPressCompatHintShownSync(context)
+        )
+    }
+    return remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getPlayerInteractionSettings(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = initialPlayerInteractionSettings,
+        lifecycle = lifecycleOwner.lifecycle,
+    )
 }

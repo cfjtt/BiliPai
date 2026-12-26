@@ -295,15 +295,16 @@ internal object TransparentBoundsCropTransformation : Transformation() {
         var top = input.height
         var right = -1
         var bottom = -1
+        // Keep the official artwork scale without a JNI call for each pixel.
+        val row = IntArray(input.width)
         for (y in 0 until input.height) {
-            for (x in 0 until input.width) {
-                if ((input.getPixel(x, y) ushr 24) > 4) {
-                    left = minOf(left, x)
-                    top = minOf(top, y)
-                    right = maxOf(right, x)
-                    bottom = maxOf(bottom, y)
-                }
-            }
+            input.getPixels(row, 0, row.size, 0, y, row.size, 1)
+            val start = row.indexOfFirst { (it ushr 24) > 4 }
+            if (start < 0) continue
+            left = minOf(left, start)
+            top = minOf(top, y)
+            right = maxOf(right, row.indexOfLast { (it ushr 24) > 4 })
+            bottom = y
         }
         if (right < left || bottom < top) return input
 
@@ -343,7 +344,7 @@ internal fun resolveReplyItemLayoutPolicy(): ReplyItemLayoutPolicy {
         horizontalPaddingDp = 12,
         avatarSizeDp = 36,
         avatarContentSpacingDp = 8,
-        actionButtonSizeDp = 40,
+        actionButtonSizeDp = 48,
         decorationWidthReserveDp = 64,
         decorationImageWidthDp = 44,
         decorationImageHeightDp = 36,
@@ -445,12 +446,13 @@ private fun rememberReplyEmoteUrls(content: ReplyContent, emoteMap: Map<String, 
 private fun replyEmoteInlineContent(
     context: android.content.Context,
     url: String,
-    respectPageVisibility: Boolean = false,
+    respectPageVisibility: Boolean = true,
 ): InlineTextContent {
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(128, 128)
-        .crossfade(true)
+        .precision(coil3.size.Precision.INEXACT)
+        .crossfade(false)
         .build()
     return InlineTextContent(
         Placeholder(
@@ -1802,18 +1804,16 @@ fun ReplyItemView(
     } else {
         null
     }
-    val sailingCardBgs = if (showResolvedIdentityDecorations) {
-        resolveFanGroupDecorationCardBgs(item.member)
-    } else {
-        emptyList()
-    }
-    val fanGroupVisual = if (showResolvedIdentityDecorations) {
-        resolveFanGroupVisualFromMemberAndSailing(
-            member = item.member,
-            cardBgs = sailingCardBgs
-        )
-    } else {
-        null
+    val fanGroupVisual = remember(item.member, showResolvedIdentityDecorations) {
+        if (showResolvedIdentityDecorations) {
+            val sailingCardBgs = resolveFanGroupDecorationCardBgs(item.member)
+            resolveFanGroupVisualFromMemberAndSailing(
+                member = item.member,
+                cardBgs = sailingCardBgs
+            )
+        } else {
+            null
+        }
     }
     val uiSkinState = com.android.purebilibili.core.plugin.skin.LocalUiSkinState.current
     val selfAccountMid = TokenManager.midCache ?: 0L
@@ -1901,7 +1901,13 @@ fun ReplyItemView(
     var showActionSheet by remember(item.rpid) { mutableStateOf(false) }
     var actionSheetFromLongPress by remember(item.rpid) { mutableStateOf(false) }
     val glassActionsAvailable = com.android.purebilibili.core.ui.components.appGlassMenuAvailable()
-    val actionButtonSource = com.android.purebilibili.core.ui.components.rememberAppGlassMenuSource()
+    val actionButtonSource = if (glassActionsAvailable) {
+        com.android.purebilibili.core.ui.components.rememberAppGlassMenuSource(
+            recording = showActionSheet && !actionSheetFromLongPress,
+        )
+    } else {
+        null
+    }
     var actionSource by remember(item.rpid) { mutableStateOf<com.android.purebilibili.core.ui.components.AppGlassMenuSource?>(null) }
     var actionAnchor by remember(item.rpid) { mutableStateOf<Rect?>(null) }
     val actionCoordinates = remember(item.rpid) { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
@@ -2547,7 +2553,6 @@ fun ReplyItemView(
                             fontSize = VideoCommentTypographyTokens.action,
                             color = appearance.actionTint,
                             modifier = Modifier
-                                .sizeIn(minHeight = 32.dp)
                                 .testTag("$SUB_REPLY_DETAIL_CONVERSATION_TAG_PREFIX${item.rpid}")
                                 .appActionClickable(onClick = onConversationClick)
                                 .heightIn(min = ReplyFooterMinHeight)
@@ -2830,7 +2835,13 @@ fun ReplyItemView(
         AppIconButton(
             onClick = openButtonActions,
             modifier = Modifier
-                .appGlassMenuSource(actionButtonSource, onOpen = openButtonActions)
+                .then(
+                    if (actionButtonSource != null) {
+                        Modifier.appGlassMenuSource(actionButtonSource, onOpen = openButtonActions)
+                    } else {
+                        Modifier
+                    }
+                )
                 .align(Alignment.TopEnd)
                 .size(layoutPolicy.actionButtonSizeDp.dp)
                 .testTag("$COMMENT_ACTION_BUTTON_TAG_PREFIX${item.rpid}")
@@ -3270,7 +3281,7 @@ fun RichCommentText(
                 val prefixIconRequest = ImageRequest.Builder(context)
                     .data(FormatUtils.fixImageUrl(prefixIcon))
                     .size(96, 96)
-                    .crossfade(true)
+                    .crossfade(false)
                     .build()
                 put(
                     resolveReplyContentUrlPrefixInlineId(token),
@@ -3582,7 +3593,7 @@ private fun NameplateTag(imageUrl: String) {
         ImageRequest.Builder(context)
             .data(FormatUtils.fixImageUrl(imageUrl))
             .size(64, 40)
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
     PageAwareAsyncImage(
@@ -3615,7 +3626,7 @@ internal fun ReplyMemberAvatar(
             //  [防闪烁] crossfade 不能随 lightweightMode 翻转：改请求构造会让
             //  Coil 视为新请求重新执行，切回评论页瞬间全部头像重载闪一下。
             //  内存缓存命中本身不播淡入，恒定开启不损失滚动性能。
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
     val pendantRequest = remember(context, pendantImageUrl) {
@@ -3623,7 +3634,7 @@ internal fun ReplyMemberAvatar(
             ImageRequest.Builder(context)
                 .data(url)
                 .size(192, 192)
-                .crossfade(true)
+                .crossfade(false)
                 .build()
         }
     }
@@ -3679,7 +3690,7 @@ internal fun FanGroupDecorationBadge(
             // 身份装扮只在小尺寸区域显示；限制解码大小，避免异常原图在 Canvas 绘制时崩溃。
             .size(COMMENT_DECORATION_DECODE_MAX_PX, COMMENT_DECORATION_DECODE_MAX_PX)
             .transformations(TransparentBoundsCropTransformation)
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
     Row(
@@ -3690,7 +3701,7 @@ internal fun FanGroupDecorationBadge(
         if (decorationRequest != null) {
             PageAwareAsyncImage(
                 model = decorationRequest,
-                contentDescription = "Fan group decoration",
+                contentDescription = null,
                 // cardbg 是包含编号与角色图案的透明整图，裁剪会截掉官方素材边缘。
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.Center,
@@ -3809,7 +3820,6 @@ internal fun ReplyTextAction(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .heightIn(min = 32.dp)
             .appActionClickable { onClick() }
             .sizeIn(minWidth = AppChromeSizeTokens.MinimumTouchTarget, minHeight = minHeight)
             .padding(end = 4.dp)
@@ -4562,3 +4572,4 @@ private fun ReplyLikeAction(
         }
     }
 }
+

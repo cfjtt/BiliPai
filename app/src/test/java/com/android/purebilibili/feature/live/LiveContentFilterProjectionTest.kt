@@ -226,7 +226,6 @@ class LiveContentFilterProjectionTest {
         )
     }
 
-
     @Test
     fun liveAreaBlocksMatchParentAreaAndRespectRecommendOnlyOnAreaTabs() = runBlocking {
         val virtualRoom = target.copy(roomId = 10L, areaName = "虚拟日常", parentAreaName = "虚拟主播")
@@ -247,17 +246,20 @@ class LiveContentFilterProjectionTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val ui = raw.filteredLiveContent(scope, snapshots)
+            // 推荐页按父分区名命中并屏蔽
             val rec = withTimeout(5000L) {
                 ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(11L) }
             }
             assertEquals(listOf(11L), rec.contentItems.map(LiveRoomItem::roomId))
 
+            // 切到分区标签且开启“仅作用于推荐”时，保留分区内房间不被清空
             raw.value = raw.value.copy(selectedAreaIndex = 2)
             val areaTab = withTimeout(5000L) {
                 ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(10L, 11L) }
             }
             assertEquals(listOf(10L, 11L), areaTab.contentItems.map(LiveRoomItem::roomId))
 
+            // 关闭“仅作用于推荐”后，分区标签同样应用分区屏蔽
             snapshots.value = snapshots.value.copy(liveAreaBlocksRecommendOnly = false)
             val areaTabBlocked = withTimeout(5000L) {
                 ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(11L) }

@@ -349,28 +349,16 @@ fun LivePlayerControls(
     val controlVisualSpec = remember { resolveLivePlayerControlVisualSpec() }
 
     val autoHide = com.android.purebilibili.feature.video.ui.overlay.rememberPlayerControlsAutoHide(3_000L)
-    // 自动隐藏控制器（锁定时由解锁按钮独立计时，读屏探索期间不自动隐藏）
-    LaunchedEffect(isControlsVisible, isPlaying, isLocked, menuExpanded, danmakuSettingsVisible, autoHide.timeoutMillis) {
-        val timeout = autoHide.timeoutMillis ?: return@LaunchedEffect
-        if (isControlsVisible && !isLocked && isPlaying && !menuExpanded && !danmakuSettingsVisible) {
-            kotlinx.coroutines.delay(timeout)
-            if (autoHide.canHide()) isControlsVisible = false
-        }
-    }
-    LaunchedEffect(isLocked, lockedUnlockButtonVisible, autoHide.timeoutMillis) {
-        if (!isLocked || !lockedUnlockButtonVisible) return@LaunchedEffect
-        if (autoHide.timeoutMillis == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(2_000L)
-        if (autoHide.canHide()) lockedUnlockButtonVisible = false
-    }
-
-    // 退出全屏时自动解锁，避免非全屏卡在锁定状态
-    LaunchedEffect(isFullscreen) {
-        if (!isFullscreen) {
+    LiveControlsVisibilityEffects(
+        autoHide, isControlsVisible, isPlaying, isLocked, menuExpanded, danmakuSettingsVisible,
+        lockedUnlockButtonVisible, isFullscreen,
+        onHideControls = { isControlsVisible = false },
+        onHideUnlock = { lockedUnlockButtonVisible = false },
+        onExitFullscreen = {
             isLocked = false
             isControlsVisible = true
-        }
-    }
+        },
+    )
 
     // 手势调节状态
     var isGestureVisible by remember { mutableStateOf(false) }
@@ -745,7 +733,7 @@ fun LivePlayerControls(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (!glass) Modifier.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))) else Modifier)
+                        .then(if (!glass) Modifier.background(LivePlayerTopScrimBrush) else Modifier)
                         .then(if (applyTopSystemBarPadding) Modifier.statusBarsPadding() else Modifier)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1324,6 +1312,43 @@ private fun LivePlayerDanmakuControls(
                     PiliPlusDanmakuSettingsIcon(tint = Color.White.copy(alpha = 0.9f), size = 22.dp)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LiveControlsVisibilityEffects(
+    autoHide: com.android.purebilibili.feature.video.ui.overlay.PlayerControlsAutoHidePolicy,
+    isControlsVisible: Boolean,
+    isPlaying: Boolean,
+    isLocked: Boolean,
+    menuExpanded: Boolean,
+    danmakuSettingsVisible: Boolean,
+    lockedUnlockButtonVisible: Boolean,
+    isFullscreen: Boolean,
+    onHideControls: () -> Unit,
+    onHideUnlock: () -> Unit,
+    onExitFullscreen: () -> Unit,
+) {
+    // 自动隐藏控制器（锁定时由解锁按钮独立计时，读屏探索期间不自动隐藏）
+    LaunchedEffect(isControlsVisible, isPlaying, isLocked, menuExpanded, danmakuSettingsVisible, autoHide.timeoutMillis) {
+        val timeout = autoHide.timeoutMillis ?: return@LaunchedEffect
+        if (isControlsVisible && !isLocked && isPlaying && !menuExpanded && !danmakuSettingsVisible) {
+            kotlinx.coroutines.delay(timeout)
+            if (autoHide.canHide()) onHideControls()
+        }
+    }
+    LaunchedEffect(isLocked, lockedUnlockButtonVisible, autoHide.timeoutMillis) {
+        if (!isLocked || !lockedUnlockButtonVisible) return@LaunchedEffect
+        if (autoHide.timeoutMillis == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_000L)
+        if (autoHide.canHide()) onHideUnlock()
+    }
+
+    // 退出全屏时自动解锁，避免非全屏卡在锁定状态
+    LaunchedEffect(isFullscreen) {
+        if (!isFullscreen) {
+            onExitFullscreen()
         }
     }
 }
