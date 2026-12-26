@@ -3451,7 +3451,12 @@ internal fun CommonListContent(
         com.android.purebilibili.feature.home.resolveHomeFeedCoverAspectRatio(homeFeedCardStyle)
     // 历史记录/收藏列表的左右边距跟随首页卡片风格（默认 2dp），不再额外放大。
     val gridOuterPaddingDp = cardLayout.outerPaddingDp
-    val gridItemSpacingDp = if (isPersonalList) 12 else cardLayout.itemSpacingDp
+    // 历史记录卡片为整行实底卡，12dp 间距偏大；收紧为 6dp，收藏等其他个人列表保持原间距。
+    val gridItemSpacingDp = when {
+        isHistoryPersonalList -> 6
+        isPersonalList -> 12
+        else -> cardLayout.itemSpacingDp
+    }
     val listDensity = LocalDensity.current
     val listConfiguration = LocalConfiguration.current
     val commonListCoverRequestSpec = remember(
