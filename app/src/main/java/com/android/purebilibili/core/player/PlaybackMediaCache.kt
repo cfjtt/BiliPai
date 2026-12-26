@@ -512,12 +512,18 @@ internal object PlaybackMediaCache {
     /** Drops the cached bytes and the recorded total length, so the next read re-learns both from the network. */
     fun removeResources(context: Context, cacheKeys: Collection<String>) {
         val cache = getOrCreateCache(context) ?: return
-        cacheKeys.forEach { key ->
-            cache.removeResource(key)
-            // removeResource keeps the length while a reader still holds the key.
-            if (ContentMetadata.getContentLength(cache.getContentMetadata(key)) >= 0) {
-                cache.applyContentMetadataMutations(key, ContentMetadataMutations().remove(ContentMetadata.KEY_CONTENT_LENGTH))
+        try {
+            cacheKeys.forEach { key ->
+                cache.removeResource(key)
+                // removeResource keeps the length while a reader still holds the key.
+                if (ContentMetadata.getContentLength(cache.getContentMetadata(key)) >= 0) {
+                    cache.applyContentMetadataMutations(key, ContentMetadataMutations().remove(ContentMetadata.KEY_CONTENT_LENGTH))
+                }
             }
+        } catch (error: Cache.CacheException) {
+            // The caller retries anyway; a failed index write must not crash playback recovery.
+            Logger.w(TAG, "媒体轨缓存清除失败: ${error.message}")
+            return
         }
         Logger.w(TAG, "已清除 ${cacheKeys.size} 个媒体轨缓存")
     }
