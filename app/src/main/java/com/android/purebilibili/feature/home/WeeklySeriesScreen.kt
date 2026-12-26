@@ -63,8 +63,9 @@ internal fun WeeklySeriesScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val homeSettings by SettingsManager.getHomeSettings(context)
-        .collectAsStateWithLifecycle(initialValue = SettingsManager.getInitialHomeSettings())
+    val homeSettings by remember(context) {
+        SettingsManager.getHomeSettings(context)
+    }.collectAsStateWithLifecycle(initialValue = SettingsManager.getInitialHomeSettings())
     LaunchedEffect(viewModel, initialNumber) { viewModel.initialize(initialNumber) }
     WeeklySeriesContent(
         state = state,

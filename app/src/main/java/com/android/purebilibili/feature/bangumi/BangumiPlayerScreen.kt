@@ -642,9 +642,10 @@ fun BangumiPlayerScreen(
 
     // 弹幕开关设置
     val scope = rememberCoroutineScope()  //  用于弹幕开关和设置保存
-    val danmakuSettings by com.android.purebilibili.core.store.SettingsManager
-        .getDanmakuSettings(context, activeDanmakuScope)
-        .collectAsStateWithLifecycle(
+    val danmakuSettings by remember(context, activeDanmakuScope) {
+        com.android.purebilibili.core.store.SettingsManager
+            .getDanmakuSettings(context, activeDanmakuScope)
+    }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.core.store.danmaku.DanmakuSettingsStore
                 .getCachedDanmakuSettings(activeDanmakuScope)
                 ?: com.android.purebilibili.core.store.DanmakuSettings()

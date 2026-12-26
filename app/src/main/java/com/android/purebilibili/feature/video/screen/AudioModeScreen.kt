@@ -349,7 +349,9 @@ fun AudioModeScreen(
             )
         }
     }
-    val homeSettings by SettingsManager.getHomeSettings(context).collectAsStateWithLifecycle(
+    val homeSettings by remember(context) {
+        SettingsManager.getHomeSettings(context)
+    }.collectAsStateWithLifecycle(
         initialValue = remember { SettingsManager.getInitialHomeSettings() },
         context = kotlin.coroutines.EmptyCoroutineContext
     )

@@ -45,15 +45,31 @@ class OfficialVibrationTrackPlayer(
     private val envelopeCapabilities: OfficialVibrationEnvelopeCapabilities? by lazy {
         resolveEnvelopeCapabilities(vibrator)
     }
+    private val mediaVibrationAttributes: VibrationAttributes? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_MEDIA)
+                .build()
+        } else null
+    }
+    private val legacyAudioAttributes: AudioAttributes? by lazy {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            @Suppress("DEPRECATION")
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        } else null
+    }
 
-    private var activeVideoKey: String? = null
-    private var loadedUrl: String? = null
-    private var notifiedVideoKey: String? = null
+    @Volatile private var activeVideoKey: String? = null
+    @Volatile private var loadedUrl: String? = null
+    @Volatile private var notifiedVideoKey: String? = null
     private var loadJob: Job? = null
     private var syncJob: Job? = null
-    private var cursor: OfficialVibrationTimelineCursor? = null
-    private var hapticEnabled: Boolean = true
-    private var officialTrackEnabled: Boolean = true
+    @Volatile private var cursor: OfficialVibrationTimelineCursor? = null
+    @Volatile private var hapticEnabled: Boolean = true
+    @Volatile private var officialTrackEnabled: Boolean = true
     private var preferenceJob: Job? = null
 
     init {
@@ -163,7 +179,14 @@ class OfficialVibrationTrackPlayer(
                         playEvent(event)
                     }
                 }
-                delay(SYNC_POLL_INTERVAL_MS)
+                // 下一事件较远或已播完时降低轮询频率，避免整个播放期间固定 28ms 唤醒主线程。
+                val nextEventTimeMs = activeCursor.nextEventTimeMs()
+                val pollDelayMs = when {
+                    nextEventTimeMs == null -> IDLE_POLL_INTERVAL_MS
+                    positionMs != null && nextEventTimeMs - positionMs > 500L -> 96L
+                    else -> SYNC_POLL_INTERVAL_MS
+                }
+                delay(pollDelayMs)
             }
         }
     }
@@ -179,16 +202,10 @@ class OfficialVibrationTrackPlayer(
 
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_MEDIA)
-                    .build()
+                val attrs = mediaVibrationAttributes ?: return@runCatching
                 deviceVibrator.vibrate(effect, attrs)
             } else {
-                @Suppress("DEPRECATION")
-                val audioAttrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
+                val audioAttrs = legacyAudioAttributes ?: return@runCatching
                 @Suppress("DEPRECATION")
                 deviceVibrator.vibrate(effect, audioAttrs)
             }

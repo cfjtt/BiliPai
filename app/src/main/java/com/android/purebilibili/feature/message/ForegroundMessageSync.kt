@@ -2,6 +2,7 @@ package com.android.purebilibili.feature.message
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -90,9 +91,10 @@ internal fun ForegroundMessageSyncHost(
     val focused = LocalWindowInfo.current.isWindowFocused
     val context = LocalContext.current
     val latestMessagePageOpen by rememberUpdatedState(messagePageOpen)
-    val notificationSettings by com.android.purebilibili.feature.message.notification.MessageNotificationSettingsStore
-        .getSettings(context)
-        .collectAsStateWithLifecycle(
+    val notificationSettings by remember(context) {
+        com.android.purebilibili.feature.message.notification.MessageNotificationSettingsStore
+            .getSettings(context)
+    }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.feature.message.notification.MessageNotificationSettings(),
         )
     val latestForegroundToastEnabled by rememberUpdatedState(notificationSettings.foregroundToastEnabled)

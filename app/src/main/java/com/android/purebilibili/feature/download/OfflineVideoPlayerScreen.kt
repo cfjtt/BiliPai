@@ -276,16 +276,16 @@ fun OfflineVideoPlayerScreen(
             isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         )
     }
-    val danmakuSettings by SettingsManager
-        .getDanmakuSettings(context, danmakuSettingsScope)
-        .collectAsStateWithLifecycle(
+    val danmakuSettings by remember(context, danmakuSettingsScope) {
+        SettingsManager.getDanmakuSettings(context, danmakuSettingsScope)
+    }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.core.store.danmaku.DanmakuSettingsStore
                 .getCachedDanmakuSettings(danmakuSettingsScope)
                 ?: DanmakuSettings()
         )
-    val playerInteractionSettings by SettingsManager
-        .getPlayerInteractionSettings(context)
-        .collectAsStateWithLifecycle(
+    val playerInteractionSettings by remember(context) {
+        SettingsManager.getPlayerInteractionSettings(context)
+    }.collectAsStateWithLifecycle(
             // 只在首次组合读取一次影子缓存，避免播放中每次重组同步读 5 个 SharedPreferences。
             initialValue = remember(context) {
                 com.android.purebilibili.core.store.PlayerInteractionSettings(

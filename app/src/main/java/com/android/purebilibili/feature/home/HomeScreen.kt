@@ -4239,8 +4239,9 @@ private fun rememberHomeChromeBackdropAndRefreshState(
                 sleepReminderBannerVisibleState.value
         }
     }
+    val undoAvailable by viewModel.undoAvailable.collectAsStateWithLifecycle()
     val refreshUndoVisible = homeSettings.homeRefreshUndoVisible &&
-        currentCategory == HomeCategory.RECOMMEND && viewModel.undoAvailable.collectAsStateWithLifecycle().value
+        currentCategory == HomeCategory.RECOMMEND && undoAvailable
     val refreshUndoDismissedState = remember(refreshNewItemsKey, homeSettings.homeRefreshUndoVisible) {
         mutableStateOf(false)
     }

@@ -255,9 +255,10 @@ internal fun BangumiPlayerView(
     val sharedTextureSurfaceVisible =
         com.android.purebilibili.navigation3.LocalNavigationSharedTextureSurfaceVisible.current
     val context = LocalContext.current
-    val playerInteractionSettings by SettingsManager.getPlayerInteractionSettings(context)
-        .collectAsStateWithLifecycle(
-            initialValue = com.android.purebilibili.core.store.PlayerInteractionSettings()
+    val playerInteractionSettings by remember(context) {
+        SettingsManager.getPlayerInteractionSettings(context)
+    }.collectAsStateWithLifecycle(
+            initialValue = remember { com.android.purebilibili.core.store.PlayerInteractionSettings() }
         )
     val latestOnToggleFullscreen by rememberUpdatedState(onToggleFullscreen)
     val statusBarsInsetTopDp = WindowInsets.statusBars

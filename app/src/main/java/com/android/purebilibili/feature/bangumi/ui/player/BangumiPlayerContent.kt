@@ -175,8 +175,9 @@ fun BangumiPlayerContent(
             AppStatusPillBus.showOrToast(context, message, longDuration = true)
         }
     }
-    val showIdentityDecorations by com.android.purebilibili.core.store.SettingsManager
-        .getCommentMemberDecorationsEnabled(context).collectAsStateWithLifecycle(initialValue = false)
+    val showIdentityDecorations by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getCommentMemberDecorationsEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
     val isCourse = detail.seasonType == 10
     val usePortraitIntroduction = !isCourse && !isLargeScreenLayout
     val isFollowing = isBangumiFollowed(detail.userStatus)
@@ -205,8 +206,9 @@ fun BangumiPlayerContent(
     val subReplyState by commentViewModel.subReplyState.collectAsStateWithLifecycle()
     val subReplyCoveredBlurProgress = remember(currentEpisode.id) { mutableFloatStateOf(0f) }
     val commentState by commentViewModel.commentState.collectAsStateWithLifecycle()
-    val showCommentCount by com.android.purebilibili.core.store.SettingsManager
-        .getShowVideoDetailCommentCount(context).collectAsStateWithLifecycle(initialValue = true)
+    val showCommentCount by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getShowVideoDetailCommentCount(context)
+    }.collectAsStateWithLifecycle(initialValue = true)
     val commentSubject = if (isCourse) CommentSubjectKey(currentEpisode.id, 33) else CommentSubjectKey(currentEpisode.aid)
     val detailReplyCount = detail.stat?.reply?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()
     val displayedReplyCount = commentState.resolveReplyCount(commentSubject, detailReplyCount)

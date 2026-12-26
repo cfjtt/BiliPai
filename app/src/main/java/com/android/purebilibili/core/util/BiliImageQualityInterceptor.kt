@@ -28,20 +28,24 @@ internal fun ImageRequest.Builder.backgroundImagePreload() = apply {
 
 /** 显示、预加载、取色共用同一质量及缓存身份；重复应用不会重复追加。 */
 internal fun ImageRequest.withBiliImageQuality(
-    dataSaver: Boolean = SettingsManager.isDataSaverActive(context),
-    listQuality: Int = com.android.purebilibili.core.store.ContentDisplayPreferences.imageSnapshot.listQuality,
+    dataSaver: Boolean? = null,
+    listQuality: Int? = null,
     targetWidthPx: Int? = null,
     maxWidthPx: Int? = null,
     disableCrossfade: Boolean = false,
-    slowNetwork: Boolean = NetworkQualityGuard.isSlowNetwork(),
+    slowNetwork: Boolean? = null,
 ): ImageRequest {
     if (extras[OriginalBiliImage] == true) {
         return if (disableCrossfade) newBuilder().crossfade(false).build() else this
     }
+    // 原图/已准备请求提前返回，避免在参数求值阶段同步读取 SharedPreferences 与网络状态。
+    val resolvedDataSaver = dataSaver ?: SettingsManager.isDataSaverActive(context)
+    val resolvedListQuality = listQuality ?: com.android.purebilibili.core.store.ContentDisplayPreferences.imageSnapshot.listQuality
+    val resolvedSlowNetwork = slowNetwork ?: (if (!resolvedDataSaver) NetworkQualityGuard.isSlowNetwork() else false)
     val selectedQuality = resolveEffectiveBiliListImageQuality(
-        dataSaver = dataSaver,
-        listQuality = listQuality,
-        slowNetwork = slowNetwork,
+        dataSaver = resolvedDataSaver,
+        listQuality = resolvedListQuality,
+        slowNetwork = resolvedSlowNetwork,
     )
     return applyBiliImageQualityTransform(
         selectedQuality = selectedQuality,

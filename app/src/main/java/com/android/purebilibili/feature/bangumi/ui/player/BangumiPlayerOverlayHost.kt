@@ -140,8 +140,9 @@ internal fun BangumiPlayerOverlayHost(
     val seekHaptics = remember(player, epId, bvid, cid) { SeekTickHapticPolicy() }
     val settingsScope = rememberCoroutineScope()
     val danmakuSettingsScope = resolveDanmakuSettingsScope(isFullscreen)
-    val settings by SettingsManager.getDanmakuSettings(context, danmakuSettingsScope)
-        .collectAsStateWithLifecycle(
+    val settings by remember(context, danmakuSettingsScope) {
+        SettingsManager.getDanmakuSettings(context, danmakuSettingsScope)
+    }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.core.store.danmaku.DanmakuSettingsStore
                 .getCachedDanmakuSettings(danmakuSettingsScope)
                 ?: DanmakuSettings()

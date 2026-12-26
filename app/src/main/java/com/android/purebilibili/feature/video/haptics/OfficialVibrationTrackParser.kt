@@ -66,7 +66,7 @@ private data class IndexedVibrationEvent(
  * into a sorted, immutable timeline. Returns an empty list on malformed input.
  */
 fun parseOfficialVibrationTimeline(rawJson: String): List<OfficialVibrationEvent> {
-    if (rawJson.isBlank() || rawJson.toByteArray(Charsets.UTF_8).size > MAX_OFFICIAL_VIBRATION_TRACK_BYTES) {
+    if (rawJson.isBlank() || utf8ByteSizeExceeds(rawJson, MAX_OFFICIAL_VIBRATION_TRACK_BYTES)) {
         return emptyList()
     }
     val root = runCatching { Json.parseToJsonElement(rawJson) }.getOrNull() as? JsonObject
@@ -337,6 +337,28 @@ fun buildOfficialVibrationEnvelopeSpec(
     )
 }
 
+private fun utf8ByteSizeExceeds(text: String, limit: Int): Boolean {
+    var bytes = 0
+    var index = 0
+    val length = text.length
+    while (index < length) {
+        val char = text[index]
+        val code = char.code
+        bytes += when {
+            code < 0x80 -> 1
+            code < 0x800 -> 2
+            Character.isHighSurrogate(char) && index + 1 < length -> {
+                index += 1
+                4
+            }
+            else -> 3
+        }
+        if (bytes > limit) return true
+        index += 1
+    }
+    return false
+}
+
 private fun JsonObject.stringField(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull
 
@@ -363,6 +385,9 @@ class OfficialVibrationTimelineCursor(
         nextIndex = 0
         lastPositionMs = null
     }
+
+    /** 下一个尚未消费事件的开始时间；全部播完时为 null。 */
+    fun nextEventTimeMs(): Long? = events.getOrNull(nextIndex)?.timeMs
 
     fun nextEventOrNull(positionMs: Long, isPlaying: Boolean): OfficialVibrationEvent? {
         if (!isPlaying || events.isEmpty() || positionMs < 0L) {

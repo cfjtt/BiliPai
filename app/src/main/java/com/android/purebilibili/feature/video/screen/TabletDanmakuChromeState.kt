@@ -31,9 +31,9 @@ internal fun rememberTabletDanmakuChromeState(
 ): TabletDanmakuChromeState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val danmakuSettings by SettingsManager
-        .getDanmakuSettings(context, DanmakuSettingsScope.LANDSCAPE)
-        .collectAsStateWithLifecycle(
+    val danmakuSettings by remember(context) {
+        SettingsManager.getDanmakuSettings(context, DanmakuSettingsScope.LANDSCAPE)
+    }.collectAsStateWithLifecycle(
             initialValue = com.android.purebilibili.core.store.danmaku.DanmakuSettingsStore
                 .getCachedDanmakuSettings(DanmakuSettingsScope.LANDSCAPE)
                 ?: DanmakuSettings()
