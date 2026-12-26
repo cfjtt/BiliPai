@@ -140,7 +140,7 @@ val LocalTopBarStatusBarClipHandled = compositionLocalOf { false }
 
 /**
  * 普通顶栏（未自带滚动行为）的随列表上滑状态：上滑时顶栏随列表一起移出屏幕，
- * 下滑时重新滑入，避免顶栏固定在屏幕上遮挡内容。
+ * 下滑时保持收起，只有列表回滚到顶部后才重新滑入，避免中途下滑就立刻露出顶栏。
  */
 @Stable
 class TopBarScrollAwayState {
@@ -326,9 +326,16 @@ fun AdaptiveScaffold(
             ): Offset {
                 if (scrollAwayState.registrations <= 0) return Offset.Zero
                 val maxHide = scrollAwayState.heightPx
-                if (maxHide <= 0f || consumed.y == 0f) return Offset.Zero
-                scrollAwayState.hiddenPx = (scrollAwayState.hiddenPx - consumed.y)
-                    .coerceIn(0f, maxHide)
+                if (maxHide <= 0f) return Offset.Zero
+                if (consumed.y < 0f) {
+                    // 上滑：顶栏随列表一起移出屏幕。
+                    scrollAwayState.hiddenPx = (scrollAwayState.hiddenPx - consumed.y)
+                        .coerceIn(0f, maxHide)
+                } else if (available.y > 0f) {
+                    // 下滑：只有列表已滚到顶部（下滑位移不再被列表消费、仍有剩余）才让顶栏重新出现；
+                    // 中途下滑保持收起，避免一往下滑顶栏就立刻弹出。
+                    scrollAwayState.hiddenPx = 0f
+                }
                 return Offset.Zero
             }
         }
