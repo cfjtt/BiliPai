@@ -59,6 +59,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -137,7 +139,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.LocalContentColor as M3LocalContentColor
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 
-val LocalFloatingBottomBarContentColor = staticCompositionLocalOf { Color.Unspecified }
+val LocalFloatingBottomBarContentColor = compositionLocalOf { Color.Unspecified }
+
+@Composable
+private fun ProvideFloatingBottomBarContentColor(
+    colorState: State<Color>,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalFloatingBottomBarContentColor provides colorState.value,
+        content = content,
+    )
+}
 
 internal val LocalFloatingBottomBarSelectedContentColor =
     staticCompositionLocalOf { Color.Unspecified }
@@ -724,7 +737,7 @@ fun FloatingBottomBar(
         enabled = adaptiveReadabilityEnabled,
         samplingAllowed = enabled,
     )
-    val resolvedContentColor = rememberLiquidGlassAdaptiveContentColor(
+    val resolvedContentColorState = rememberLiquidGlassAdaptiveContentColorState(
         stableColor = colors.contentColor,
         state = adaptiveReadabilityState,
         enabled = adaptiveReadabilityEnabled,
@@ -1619,8 +1632,8 @@ fun FloatingBottomBar(
             ),
         contentAlignment = Alignment.CenterStart
     ) {
+        ProvideFloatingBottomBarContentColor(colorState = resolvedContentColorState) {
         CompositionLocalProvider(
-            LocalFloatingBottomBarContentColor provides resolvedContentColor,
             // In glass mode the moving capture owns the accent. The base row must
             // not leave a route-selected accent behind while the capsule is dragged.
             LocalFloatingBottomBarSelectedContentColor provides if (isLiquidGlassMode) {
@@ -1792,6 +1805,7 @@ fun FloatingBottomBar(
                 dragScrollHorizontalBloomPx = dragScrollHorizontalBloomPx,
                 content = content,
             )
+        }
         }
     }
 }

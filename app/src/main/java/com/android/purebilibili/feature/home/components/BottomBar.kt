@@ -1158,6 +1158,7 @@ internal fun Modifier.biliPaiMiuixFloatingDockSurface(
     liquidGlassPreset: BottomBarLiquidGlassPreset = BottomBarLiquidGlassPreset.BILIPAI_TUNED,
     isScrolling: Boolean = false,
     materialScrollProgress: Float = 0f,
+    materialScrollProgressProvider: (() -> Float)? = null,
     materialMotionProgress: Float = 0f,
     interactionState: com.android.purebilibili.core.ui.components.AppElasticPressState? = null,
     materialPressProgress: Float = 0f,
@@ -1374,6 +1375,14 @@ internal fun Modifier.biliPaiMiuixFloatingDockSurface(
                         val innerRimGlow = materialSpec.innerRimGlow
                         if (renderGlassEffects && innerRimGlow != null) {
                             miuixInnerShadow(shape = shellShape) {
+                                val resolvedAlpha = if (
+                                    materialScrollProgressProvider != null &&
+                                    liquidGlassPreset == BottomBarLiquidGlassPreset.IOS26_REFINED
+                                ) {
+                                    lerp(0.09f, 0.16f, materialScrollProgressProvider().coerceIn(0f, 1f))
+                                } else {
+                                    innerRimGlow.alpha
+                                }
                                 MiuixInnerShadow(
                                     radius = innerRimGlow.radiusDp.dp,
                                     color = if (isDarkTheme) {
@@ -1381,7 +1390,7 @@ internal fun Modifier.biliPaiMiuixFloatingDockSurface(
                                     } else {
                                         OpticalContrastPalette.Shadow
                                     },
-                                    alpha = innerRimGlow.alpha
+                                    alpha = resolvedAlpha
                                 )
                             }
                         } else {
