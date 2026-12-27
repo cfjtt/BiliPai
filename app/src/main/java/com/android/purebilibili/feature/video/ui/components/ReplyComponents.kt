@@ -1881,7 +1881,6 @@ fun ReplyItemView(
     val copyToClipboard = rememberClipboardCopyHandler()
     val blockedUpRepository = remember { BlockedUpRepository.getInstance(context) }
     var showActionSheet by remember(item.rpid) { mutableStateOf(false) }
-    // 入口不同决定菜单项集合：长按正文走精简白名单，三点按钮保留完整菜单。
     var actionSheetFromLongPress by remember(item.rpid) { mutableStateOf(false) }
     val glassActionsAvailable = com.android.purebilibili.core.ui.components.appGlassMenuAvailable()
     val actionButtonSource = com.android.purebilibili.core.ui.components.rememberAppGlassMenuSource()
@@ -2479,7 +2478,7 @@ fun ReplyItemView(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp)
                             ) {
                                 AppIcon(
                                     imageVector = Icons.Outlined.Translate,
@@ -2495,16 +2494,15 @@ fun ReplyItemView(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
                     if (!specialLabelText.isNullOrEmpty()) {
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         ReplySpecialLabelChip(text = specialLabelText)
                     }
 
                     if (onConversationClick != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         AppText(
                             text = stringResource(R.string.vp_cmt_view_thread),
                             fontSize = VideoCommentTypographyTokens.action,
@@ -2530,81 +2528,28 @@ fun ReplyItemView(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    val likeIcon = rememberAppLikeIcon()
-                    val likeFilledIcon = rememberAppLikeFilledIcon()
-                    val likeTint = if (effectiveIsLiked) appearance.accentColor else appearance.actionTint
-                    val likeCountSlot = remember(displayLikeCount, effectiveIsLiked) {
-                        resolveReplyLikeCountSlot(displayLikeCount, effectiveIsLiked)
-                    }
-                    val likeCountStyle = appTabularNumberTextStyle().copy(
-                        fontSize = VideoCommentTypographyTokens.actionCount,
-                    )
-                    val countMeasurer = rememberTextMeasurer()
-                    val likeCountSize = remember(countMeasurer, likeCountStyle, likeCountSlot.reservedTexts) {
-                        likeCountSlot.reservedTexts.fold(IntSize.Zero) { size, text ->
-                            val measured = countMeasurer.measure(
-                                text = text,
-                                style = likeCountStyle,
-                                maxLines = 1,
-                                softWrap = false,
-                            ).size
-                            IntSize(maxOf(size.width, measured.width), maxOf(size.height, measured.height))
-                        }
-                    }
-                    val countSlotModifier = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        Modifier.size(likeCountSize.width.toDp(), likeCountSize.height.toDp())
-                    }
-                    var lastReplyLikeCount by remember(item.rpid) { mutableIntStateOf(displayLikeCount) }
-                    var lastReplyLikeDelta by remember(item.rpid) { mutableIntStateOf(0) }
-                    if (displayLikeCount != lastReplyLikeCount) {
-                        lastReplyLikeDelta = displayLikeCount - lastReplyLikeCount
-                        lastReplyLikeCount = displayLikeCount
-                    }
-
-                    // 点赞前后的数字共用同一槽位，0 赞时只保留尺寸。
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .appActionClickable(enabled = effectiveOnLikeClick != null) { effectiveOnLikeClick?.invoke() }
-                            .semantics { selected = effectiveIsLiked }
-                            .padding(4.dp)
-                    ) {
-                        AppIcon(
-                            imageVector = if (effectiveIsLiked) likeFilledIcon else likeIcon,
-                            contentDescription = "Like",
-                            tint = likeTint,
-                            modifier = Modifier.size(16.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ReplyLikeAction(
+                            replyId = item.rpid,
+                            effectiveIsLiked = effectiveIsLiked,
+                            displayLikeCount = displayLikeCount,
+                            likeTint = if (effectiveIsLiked) appearance.accentColor else appearance.actionTint,
+                            effectiveOnLikeClick = effectiveOnLikeClick,
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Box(modifier = countSlotModifier, contentAlignment = Alignment.CenterStart) {
-                            likeCountSlot.shownText?.let { text ->
-                                com.android.purebilibili.core.ui.components.AppAnimatedCounterText(
-                                    text = text,
-                                    style = likeCountStyle,
-                                    color = likeTint,
-                                    countDelta = lastReplyLikeDelta.takeIf { it != 0 },
-                                    identity = item.rpid,
-                                    tabularFigures = true,
+                        Box(modifier = Modifier.size(48.dp)) {
+                            AppIconButton(
+                                onClick = { effectiveOnHateClick?.invoke() },
+                                enabled = effectiveOnHateClick != null
+                            ) {
+                                AppIcon(
+                                    imageVector = if (effectiveIsHated) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                                    contentDescription = stringResource(if (effectiveIsHated) R.string.vp_cmt_cancel_dislike else R.string.vp_cmt_dislike),
+                                    tint = if (effectiveIsHated) AppContentColors.error() else appearance.actionTint,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.height(32.dp)) {
-                        AppIconButton(
-                            onClick = { effectiveOnHateClick?.invoke() },
-                            enabled = effectiveOnHateClick != null
-                        ) {
-                            AppIcon(
-                                imageVector = if (effectiveIsHated) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
-                                contentDescription = stringResource(if (effectiveIsHated) R.string.vp_cmt_cancel_dislike else R.string.vp_cmt_dislike),
-                                tint = if (effectiveIsHated) AppContentColors.error() else appearance.actionTint,
-                                modifier = Modifier.size(16.dp)
-                            )
                         }
                     }
 
@@ -3837,6 +3782,72 @@ internal fun ReplySpecialLabelChip(text: String) {
 }
 
 @Composable
+private fun ReplyLikeAction(
+    replyId: Long,
+    effectiveIsLiked: Boolean,
+    displayLikeCount: Int,
+    likeTint: Color,
+    effectiveOnLikeClick: (() -> Unit)?,
+) {
+    val likeIcon = rememberAppLikeIcon()
+    val likeFilledIcon = rememberAppLikeFilledIcon()
+    val likeCountSlot = remember(displayLikeCount, effectiveIsLiked) {
+        resolveReplyLikeCountSlot(displayLikeCount, effectiveIsLiked)
+    }
+    val likeCountStyle = appTabularNumberTextStyle().copy(
+        fontSize = VideoCommentTypographyTokens.actionCount,
+    )
+    val countMeasurer = rememberTextMeasurer()
+    val likeCountSize = remember(countMeasurer, likeCountStyle, likeCountSlot.reservedTexts) {
+        likeCountSlot.reservedTexts.fold(IntSize.Zero) { size, text ->
+            val measured = countMeasurer.measure(
+                text = text,
+                style = likeCountStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size
+            IntSize(maxOf(size.width, measured.width), maxOf(size.height, measured.height))
+        }
+    }
+    val countSlotModifier = with(androidx.compose.ui.platform.LocalDensity.current) {
+        Modifier.size(likeCountSize.width.toDp(), likeCountSize.height.toDp())
+    }
+    val previous = remember(replyId) { intArrayOf(displayLikeCount) }
+    val lastReplyLikeDelta = remember(replyId, displayLikeCount) { displayLikeCount - previous[0] }
+    androidx.compose.runtime.SideEffect { previous[0] = displayLikeCount }
+
+    // 点赞前后的数字共用同一槽位，0 赞时只保留尺寸。
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .appActionClickable(enabled = effectiveOnLikeClick != null) { effectiveOnLikeClick?.invoke() }
+            .semantics(mergeDescendants = true) { selected = effectiveIsLiked }
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .padding(4.dp)
+    ) {
+        AppIcon(
+            imageVector = if (effectiveIsLiked) likeFilledIcon else likeIcon,
+            contentDescription = stringResource(if (effectiveIsLiked) R.string.w9v_unlike else R.string.w9v_like),
+            tint = likeTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Box(modifier = countSlotModifier, contentAlignment = Alignment.CenterStart) {
+            likeCountSlot.shownText?.let { text ->
+                com.android.purebilibili.core.ui.components.AppAnimatedCounterText(
+                    text = text,
+                    style = likeCountStyle,
+                    color = likeTint,
+                    countDelta = lastReplyLikeDelta.takeIf { it != 0 },
+                    identity = replyId,
+                    tabularFigures = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ReplyTextAction(
     label: String,
     appearance: VideoCommentAppearance,
@@ -3848,7 +3859,8 @@ internal fun ReplyTextAction(
         modifier = Modifier
             .heightIn(min = 32.dp)
             .appActionClickable { onClick() }
-            .padding(end = 8.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .padding(end = 4.dp)
     ) {
         AppIcon(
             imageVector = icon,
@@ -3900,7 +3912,7 @@ internal fun ReplyActionSheet(
     val canQueryAuthorHistory = queryAicu != null && queryAuthorUid > 0
     val sheetContext = LocalContext.current
     val sheetScope = rememberCoroutineScope()
-    //  [评论时间样式] 长按菜单直达开关：相对时间（默认，PiliPlus 规则）⇄ 绝对时间
+    //  [评论时间样式] 操作菜单直达开关：相对时间（默认，PiliPlus 规则）⇄ 绝对时间
     //  （yyyy-MM-dd HH:mm:ss）。设置项全局持久化，评论区经 CompositionLocal 即时刷新。
     val detailedTimeEnabled by SettingsManager
         .getDetailedCommentTimeEnabled(sheetContext)
