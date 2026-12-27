@@ -3176,6 +3176,14 @@ fun SearchResultCard(
                     .padding(8.dp),
             )
 
+            com.android.purebilibili.feature.plugin.FeedVideoStatusBadges(
+                bvid = video.bvid.ifBlank { video.aid.takeIf { it > 0L }?.let { "av$it" }.orEmpty() },
+                labels = video.statusLabels,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+            )
+
         }
 
         Spacer(

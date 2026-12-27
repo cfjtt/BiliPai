@@ -2,6 +2,9 @@ package com.android.purebilibili.core.store.home
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import com.android.purebilibili.core.store.HomeSettings
 import com.android.purebilibili.core.store.mapHomeSettingsFromPreferences
 import com.android.purebilibili.core.store.settingsDataStore

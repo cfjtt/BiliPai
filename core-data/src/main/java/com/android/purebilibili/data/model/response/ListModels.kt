@@ -233,6 +233,9 @@ data class VideoItem(
     @SerialName("is_charging_arc")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isChargingArc: Boolean = false,
+    @SerialName("is_charge_video")
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    val isChargeVideo: Boolean = false,
     @SerialName("is_upower_exclusive")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isUpowerExclusive: Boolean = false,
@@ -265,7 +268,7 @@ data class VideoItem(
             cooperation = isCooperation,
             interactive = isSteins || rights?.isSteinGate == 1,
             course = isLessonVideo || contentType == "ketang",
-            charging = isChargingArc || isUpowerExclusive || isUpowerExclusiveWithQa ||
+            charging = isChargingArc || isChargeVideo || isUpowerExclusive || isUpowerExclusiveWithQa ||
                 elecArcType == 1 || chargingPay?.level != null ||
                 (rights?.ugcPay ?: 0) > 0 || (rights?.ugcPayPreview ?: 0) > 0,
             paid = (rights?.pay ?: 0) > 0 || (rights?.arcPay ?: 0) > 0,
@@ -432,6 +435,9 @@ data class RecommendItem(
     @SerialName("is_charging_arc")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isChargingArc: Boolean = false,
+    @SerialName("is_charge_video")
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    val isChargeVideo: Boolean = false,
     @SerialName("is_upower_exclusive")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isUpowerExclusive: Boolean = false,
@@ -492,7 +498,7 @@ data class RecommendItem(
             recommendationReason = recommendationReasonLabel(recommendationReason),
             isSteins = isSteins,
             isLessonVideo = isLessonVideo,
-            isChargingArc = isChargingArc,
+            isChargingArc = isChargingArc || isChargeVideo,
             isUpowerExclusive = isUpowerExclusive,
             isUpowerExclusiveWithQa = isUpowerExclusiveWithQa,
             elecArcType = elecArcType,
@@ -551,6 +557,9 @@ data class PopularItem(
     @SerialName("is_charging_arc")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isChargingArc: Boolean = false,
+    @SerialName("is_charge_video")
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    val isChargeVideo: Boolean = false,
     @SerialName("is_upower_exclusive")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isUpowerExclusive: Boolean = false,
@@ -588,7 +597,7 @@ data class PopularItem(
             tname = tname,
             duration = duration,
             pubdate = pubdate,
-            isChargingArc = isChargingArc,
+            isChargingArc = isChargingArc || isChargeVideo,
             isUpowerExclusive = isUpowerExclusive,
             isUpowerExclusiveWithQa = isUpowerExclusiveWithQa,
             elecArcType = elecArcType,
@@ -719,6 +728,9 @@ data class DynamicRegionItem(
     @SerialName("is_charging_arc")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isChargingArc: Boolean = false,
+    @SerialName("is_charge_video")
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    val isChargeVideo: Boolean = false,
     @SerialName("is_upower_exclusive")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isUpowerExclusive: Boolean = false,
@@ -756,7 +768,7 @@ data class DynamicRegionItem(
             tname = tname,
             duration = duration,
             pubdate = pubdate,
-            isChargingArc = isChargingArc,
+            isChargingArc = isChargingArc || isChargeVideo,
             isUpowerExclusive = isUpowerExclusive,
             isUpowerExclusiveWithQa = isUpowerExclusiveWithQa,
             elecArcType = elecArcType,
@@ -859,6 +871,9 @@ data class MobileFeedItem(
     @SerialName("is_charging_arc")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isChargingArc: Boolean = false,
+    @SerialName("is_charge_video")
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    val isChargeVideo: Boolean = false,
     @SerialName("is_upower_exclusive")
     @Serializable(with = FlexibleBooleanSerializer::class)
     val isUpowerExclusive: Boolean = false,
@@ -931,8 +946,9 @@ data class MobileFeedItem(
                 view = parseStatText(coverLeftText1),
                 danmaku = parseStatText(coverLeftText2)
             ),
-            tid = args?.tid?.takeIf { it > 0 } ?: args?.rid ?: 0,
-            tname = args?.let { it.tname.ifBlank { it.rname } }.orEmpty(),
+            // App 端推荐流 args 中 rid/rname 才是真实分区，tid/tname 是视频的首个标签名/标签 ID，不能混作分区。
+            tid = args?.rid?.takeIf { it > 0 } ?: 0,
+            tname = args?.rname.orEmpty(),
             duration = if (type == "picture") 0 else (playerArgs?.duration?.takeIf { it > 0 } ?: duration).toInt(),
             pubdate = pubdate.takeIf { it > 0L } ?: 0L,
             // App 端推荐的 uri 自带播放尺寸，列表阶段就能确定横竖屏；
@@ -940,7 +956,7 @@ data class MobileFeedItem(
             isVertical = resolveVerticalVideoFromFeedUri(uri) ?: false,
             isSteins = isSteins,
             isLessonVideo = isLessonVideo,
-            isChargingArc = isChargingArc,
+            isChargingArc = isChargingArc || isChargeVideo,
             isUpowerExclusive = isUpowerExclusive,
             isUpowerExclusiveWithQa = isUpowerExclusiveWithQa,
             elecArcType = elecArcType,
