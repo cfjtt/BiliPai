@@ -1325,6 +1325,12 @@ class DanmakuManager private constructor(
         applyConfigToController("hot_bar_slot")
     }
 
+    fun updateAdaptiveLightBackground(lightBackground: Boolean) {
+        if (config.adaptiveLightBackground == lightBackground) return
+        config.adaptiveLightBackground = lightBackground
+        applyConfigToController("adaptive_contrast")
+    }
+
     /** Hides only the rendered copies that the counted bar already shows; layout is untouched. */
     fun updateHotDanmakuPresentation(items: List<DanmakuItem>) {
         val idsChanged = items.size != hotDanmakuIds.size || items.any { it.danmakuId !in hotDanmakuIds }
@@ -1956,6 +1962,19 @@ class DanmakuManager private constructor(
                     } else if (shouldReplaceDanmakuWindow(activeSegmentIndices, danmakuPositionMs, totalSegmentCount)) {
                         controller?.pause()
                         controller?.clear()
+                    } else if (isSameMediaAutoLoop) {
+                        val shouldPlay = exoPlayer.isPlaying || exoPlayer.playWhenReady
+                        cachedDanmakuList?.let { list ->
+                            resyncDanmakuTimeline(
+                                list = list,
+                                positionMs = newPosition.positionMs,
+                                shouldPlay = shouldPlay,
+                                reason = trigger,
+                            )
+                            if (shouldPlay && isRenderingEnabled) {
+                                startDriftSync()
+                            }
+                        }
                     } else {
                         controller?.seekTo(danmakuPositionMs)
                         if (exoPlayer.isPlaying) {

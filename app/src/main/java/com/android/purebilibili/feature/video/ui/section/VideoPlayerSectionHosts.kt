@@ -613,6 +613,8 @@ internal fun VideoPlayerDanmakuLayerHost(
     danmakuFontScale: Float,
     danmakuLineHeight: Float,
     danmakuFontWeight: Int,
+    danmakuTextColor: Int,
+    danmakuDisplayArea: Float,
     useFullscreenDanmakuBaseline: Boolean,
     advancedDanmakuList: List<AdvancedDanmakuData>,
     basDanmakuList: List<BasDanmaku>,
@@ -768,6 +770,16 @@ internal fun VideoPlayerDanmakuLayerHost(
             }
             SideEffect {
                 danmakuManager.updateHotDanmakuSlotHeight(hotDanmakuSlotHeightPx)
+            }
+            val adaptiveLightBackground = com.android.purebilibili.feature.video.danmaku.rememberDanmakuAdaptiveLightBackground(
+                enabled = shouldShowDanmakuLayer &&
+                    !renderingPaused &&
+                    com.android.purebilibili.feature.video.danmaku.isDanmakuAutoContrastColor(danmakuTextColor),
+                videoSurfaceView = videoSurfaceView,
+                displayAreaRatio = danmakuDisplayArea,
+            )
+            SideEffect {
+                danmakuManager.updateAdaptiveLightBackground(adaptiveLightBackground)
             }
             VideoDanmakuRenderSurface(
                 manager = danmakuManager,

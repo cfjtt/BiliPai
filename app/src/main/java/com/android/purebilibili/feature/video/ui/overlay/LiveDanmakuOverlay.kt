@@ -81,6 +81,7 @@ fun LiveDanmakuOverlay(
     danmakuSettings: DanmakuSettings = DanmakuSettings(),
     useIndependentSurface: Boolean = false,
     surfaceVisible: Boolean = true,
+    videoSurfaceView: android.view.View? = null,
     targetFrameRate: @Composable (DanmakuRenderView?) -> Float = { 0f },
     modifier: Modifier = Modifier
 ) = key(sessionKey, useIndependentSurface) {
@@ -94,6 +95,13 @@ fun LiveDanmakuOverlay(
     val latestReport by rememberUpdatedState(onReport)
     var inViewport by remember { mutableStateOf(false) }
     val renderingActive = active && inViewport
+    val adaptiveLightBackground = com.android.purebilibili.feature.video.danmaku.rememberDanmakuAdaptiveLightBackground(
+        enabled = renderingActive &&
+            com.android.purebilibili.feature.video.danmaku.isDanmakuAutoContrastColor(danmakuSettings.textColor),
+        videoSurfaceView = videoSurfaceView,
+        displayAreaRatio = safeDisplayArea,
+    )
+    val latestAdaptiveLightBackground by rememberUpdatedState(adaptiveLightBackground)
     val effectiveInteractionEnabled = interactionEnabled && danmakuSettings.tapInteractionEnabled
     val latestRenderingActive by rememberUpdatedState(renderingActive)
     val sources = remember { IdentityHashMap<DanmakuItem, LiveDanmakuItem>() }
@@ -198,6 +206,8 @@ fun LiveDanmakuOverlay(
                 massiveMode = danmakuSettings.massiveMode,
                 staticDurationSeconds = danmakuSettings.staticDurationSeconds,
                 textColor = danmakuSettings.textColor,
+                adaptiveLightBackground = adaptiveLightBackground,
+                darkBgAdaptiveStroke = danmakuSettings.darkBgAdaptiveStroke,
                 safeDisplayArea = safeDisplayArea,
                 isFullscreen = isFullscreen,
                 density = density,
@@ -213,31 +223,14 @@ fun LiveDanmakuOverlay(
                 )
                 val strokeWidth = resolveDanmakuStrokeWidthPx(density, danmakuSettings.strokeWidth)
                 view.engine.updateConfig(
-                    DanmakuRenderConfig(
-                        alpha = (danmakuSettings.opacity.coerceIn(0f, 1f) * 255).toInt(),
-                        textSizePx = textSize,
-                        typeface = resolveDanmakuTypeface(danmakuSettings.fontWeight),
-                        strokeWidthPx = strokeWidth,
-                        scrollDurationMs = resolveDanmakuScrollDurationMillis(
-                            scrollDurationSeconds = danmakuSettings.scrollDurationSeconds,
-                            speedFactor = danmakuSettings.speed,
-                            scrollFixedVelocity = danmakuSettings.scrollFixedVelocity,
-                            viewportWidthPx = view.width
-                        ),
-                        lineHeightPx = textSize * danmakuSettings.lineHeight.coerceIn(1f, 3f),
-                        lineCount = resolveDanmakuVisibleLineCount(
-                            visibleHeightPx = view.height.toFloat(),
-                            areaRatioHint = safeDisplayArea,
-                            fontSize = textSize,
-                            strokeWidth = strokeWidth,
-                            strokeEnabled = strokeWidth > 0f,
-                            lineHeight = danmakuSettings.lineHeight,
-                            massiveMode = danmakuSettings.massiveMode
-                        ),
-                        pinnedDurationMs = resolveDanmakuPinnedDurationMillis(
-                            danmakuSettings.staticDurationSeconds
-                        ),
-                        textColorOverride = danmakuSettings.textColor,
+                    resolveLiveDanmakuRenderConfig(
+                        danmakuSettings = danmakuSettings,
+                        displayArea = safeDisplayArea,
+                        isFullscreen = isFullscreen,
+                        density = density,
+                        viewportWidthPx = viewportWidthPx,
+                        viewportHeightPx = viewportHeightPx,
+                        adaptiveLightBackground = adaptiveLightBackground,
                     )
                 )
             }
@@ -346,7 +339,9 @@ fun LiveDanmakuOverlay(
                     )
                     val currentTypeface = resolveDanmakuTypeface(settings.fontWeight)
                     val currentStrokeWidth = resolveDanmakuStrokeWidthPx(density, settings.strokeWidth)
-                    val currentTextColorOverride = settings.textColor
+                    val currentTextColorOverride = com.android.purebilibili.feature.video.danmaku
+                        .resolveDanmakuTextPalette(settings.textColor, latestAdaptiveLightBackground)
+                        .textColorOverride
                     val imageRequests = mutableListOf<() -> coil3.request.Disposable>()
                     val styleGeneration = bitmapStyleGenerationRef[0]
                     val batch = withContext(Dispatchers.Default) {
@@ -413,6 +408,7 @@ fun LiveDanmakuOverlay(
         danmakuSettings.fontWeight,
         danmakuSettings.strokeWidth,
         danmakuSettings.textColor,
+        adaptiveLightBackground,
         isFullscreen,
     ) {
         val currentEngine = engine ?: return@LaunchedEffect
@@ -426,7 +422,9 @@ fun LiveDanmakuOverlay(
         val textSizePx = resolveDanmakuTextSizePx(density, danmakuSettings.fontScale, isFullscreen)
         val typeface = resolveDanmakuTypeface(danmakuSettings.fontWeight)
         val strokeWidthPx = resolveDanmakuStrokeWidthPx(density, danmakuSettings.strokeWidth)
-        val textColorOverride = danmakuSettings.textColor
+        val textColorOverride = com.android.purebilibili.feature.video.danmaku
+            .resolveDanmakuTextPalette(danmakuSettings.textColor, adaptiveLightBackground)
+            .textColorOverride
         val staticToScroll = danmakuSettings.staticDanmakuToScroll
         val imageRequests = mutableListOf<() -> coil3.request.Disposable>()
         val styleGeneration = ++bitmapStyleGenerationRef[0]
@@ -532,6 +530,8 @@ private data class LiveDanmakuConfigKey(
     val massiveMode: Boolean,
     val staticDurationSeconds: Float,
     val textColor: Int,
+    val adaptiveLightBackground: Boolean,
+    val darkBgAdaptiveStroke: Boolean,
     val safeDisplayArea: Float,
     val isFullscreen: Boolean,
     val density: Float,
