@@ -513,6 +513,11 @@ class ReplyComponentsPolicyTest {
     }
 
     @Test
+    fun `long press menu keeps reply available`() {
+        assertTrue(ReplyActionSheetAction.REPLY in LONG_PRESS_MENU_ACTIONS)
+    }
+
+    @Test
     fun `comment menu never includes the author uid shortcut`() {
         val actions = buildReplyActionSheetActions(
             canCheckFraud = false,

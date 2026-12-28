@@ -2530,29 +2530,15 @@ fun ReplyItemView(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ReplyLikeAction(
-                            replyId = item.rpid,
-                            effectiveIsLiked = effectiveIsLiked,
-                            displayLikeCount = displayLikeCount,
-                            likeTint = if (effectiveIsLiked) appearance.accentColor else appearance.actionTint,
-                            effectiveOnLikeClick = effectiveOnLikeClick,
-                        )
-                        Box(modifier = Modifier.size(48.dp)) {
-                            AppIconButton(
-                                onClick = { effectiveOnHateClick?.invoke() },
-                                enabled = effectiveOnHateClick != null
-                            ) {
-                                AppIcon(
-                                    imageVector = if (effectiveIsHated) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
-                                    contentDescription = stringResource(if (effectiveIsHated) R.string.vp_cmt_cancel_dislike else R.string.vp_cmt_dislike),
-                                    tint = if (effectiveIsHated) AppContentColors.error() else appearance.actionTint,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
+                    ReplyReactionActions(
+                        replyId = item.rpid,
+                        liked = effectiveIsLiked,
+                        hated = effectiveIsHated,
+                        likeCount = displayLikeCount,
+                        appearance = appearance,
+                        onLike = effectiveOnLikeClick,
+                        onHate = effectiveOnHateClick,
+                    )
                 }
 
                 // Sub-comments (Threaded view)
@@ -3782,72 +3768,6 @@ internal fun ReplySpecialLabelChip(text: String) {
 }
 
 @Composable
-private fun ReplyLikeAction(
-    replyId: Long,
-    effectiveIsLiked: Boolean,
-    displayLikeCount: Int,
-    likeTint: Color,
-    effectiveOnLikeClick: (() -> Unit)?,
-) {
-    val likeIcon = rememberAppLikeIcon()
-    val likeFilledIcon = rememberAppLikeFilledIcon()
-    val likeCountSlot = remember(displayLikeCount, effectiveIsLiked) {
-        resolveReplyLikeCountSlot(displayLikeCount, effectiveIsLiked)
-    }
-    val likeCountStyle = appTabularNumberTextStyle().copy(
-        fontSize = VideoCommentTypographyTokens.actionCount,
-    )
-    val countMeasurer = rememberTextMeasurer()
-    val likeCountSize = remember(countMeasurer, likeCountStyle, likeCountSlot.reservedTexts) {
-        likeCountSlot.reservedTexts.fold(IntSize.Zero) { size, text ->
-            val measured = countMeasurer.measure(
-                text = text,
-                style = likeCountStyle,
-                maxLines = 1,
-                softWrap = false,
-            ).size
-            IntSize(maxOf(size.width, measured.width), maxOf(size.height, measured.height))
-        }
-    }
-    val countSlotModifier = with(androidx.compose.ui.platform.LocalDensity.current) {
-        Modifier.size(likeCountSize.width.toDp(), likeCountSize.height.toDp())
-    }
-    val previous = remember(replyId) { intArrayOf(displayLikeCount) }
-    val lastReplyLikeDelta = remember(replyId, displayLikeCount) { displayLikeCount - previous[0] }
-    androidx.compose.runtime.SideEffect { previous[0] = displayLikeCount }
-
-    // 点赞前后的数字共用同一槽位，0 赞时只保留尺寸。
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .appActionClickable(enabled = effectiveOnLikeClick != null) { effectiveOnLikeClick?.invoke() }
-            .semantics(mergeDescendants = true) { selected = effectiveIsLiked }
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .padding(4.dp)
-    ) {
-        AppIcon(
-            imageVector = if (effectiveIsLiked) likeFilledIcon else likeIcon,
-            contentDescription = stringResource(if (effectiveIsLiked) R.string.w9v_unlike else R.string.w9v_like),
-            tint = likeTint,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Box(modifier = countSlotModifier, contentAlignment = Alignment.CenterStart) {
-            likeCountSlot.shownText?.let { text ->
-                com.android.purebilibili.core.ui.components.AppAnimatedCounterText(
-                    text = text,
-                    style = likeCountStyle,
-                    color = likeTint,
-                    countDelta = lastReplyLikeDelta.takeIf { it != 0 },
-                    identity = replyId,
-                    tabularFigures = true,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ReplyTextAction(
     label: String,
     appearance: VideoCommentAppearance,
@@ -4396,6 +4316,138 @@ fun CommentPictures(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.CommentPictureTopRightBadge(
+    picture: ReplyPicture,
+    showBadge: Boolean,
+    imageLoader: ImageLoader,
+    isGridCell: Boolean,
+) {
+    val badgeUrl = remember(picture.topRightIcon, showBadge) {
+        com.android.purebilibili.data.repository.resolveCommentPictureTopRightIconUrl(
+            picture = picture,
+            showBadge = showBadge,
+        )
+    } ?: return
+    val context = LocalContext.current
+    val request = remember(badgeUrl, context) {
+        ImageRequest.Builder(context)
+            .data(badgeUrl)
+            .crossfade(false)
+            .build()
+    }
+    PageAwareAsyncImage(
+        model = request,
+        contentDescription = null,
+        imageLoader = imageLoader,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(if (isGridCell) 4.dp else 6.dp)
+            .height(if (isGridCell) 16.dp else 20.dp),
+    )
+}
+
+/** 在 FlowRow 中作为一组换行，两个按钮分别保留独立的点击和读屏操作。 */
+@Composable
+private fun ReplyReactionActions(
+    replyId: Long,
+    liked: Boolean,
+    hated: Boolean,
+    likeCount: Int,
+    appearance: VideoCommentAppearance,
+    onLike: (() -> Unit)?,
+    onHate: (() -> Unit)?,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ReplyLikeAction(
+            replyId = replyId,
+            effectiveIsLiked = liked,
+            displayLikeCount = likeCount,
+            likeTint = if (liked) appearance.accentColor else appearance.actionTint,
+            effectiveOnLikeClick = onLike,
+        )
+        AppIconButton(
+            modifier = Modifier.size(48.dp),
+            onClick = { onHate?.invoke() },
+            enabled = onHate != null,
+        ) {
+            AppIcon(
+                imageVector = if (hated) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                contentDescription = stringResource(if (hated) R.string.vp_cmt_cancel_dislike else R.string.vp_cmt_dislike),
+                tint = if (hated) AppContentColors.error() else appearance.actionTint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReplyLikeAction(
+    replyId: Long,
+    effectiveIsLiked: Boolean,
+    displayLikeCount: Int,
+    likeTint: Color,
+    effectiveOnLikeClick: (() -> Unit)?,
+) {
+    val likeIcon = rememberAppLikeIcon()
+    val likeFilledIcon = rememberAppLikeFilledIcon()
+    val likeCountSlot = remember(displayLikeCount, effectiveIsLiked) {
+        resolveReplyLikeCountSlot(displayLikeCount, effectiveIsLiked)
+    }
+    val likeCountStyle = appTabularNumberTextStyle().copy(
+        fontSize = VideoCommentTypographyTokens.actionCount,
+    )
+    val countMeasurer = rememberTextMeasurer()
+    val likeCountSize = remember(countMeasurer, likeCountStyle, likeCountSlot.reservedTexts) {
+        likeCountSlot.reservedTexts.fold(IntSize.Zero) { size, text ->
+            val measured = countMeasurer.measure(
+                text = text,
+                style = likeCountStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size
+            IntSize(maxOf(size.width, measured.width), maxOf(size.height, measured.height))
+        }
+    }
+    val countSlotModifier = with(androidx.compose.ui.platform.LocalDensity.current) {
+        Modifier.size(likeCountSize.width.toDp(), likeCountSize.height.toDp())
+    }
+    val previous = remember(replyId) { intArrayOf(displayLikeCount) }
+    val lastReplyLikeDelta = remember(replyId, displayLikeCount) { displayLikeCount - previous[0] }
+    androidx.compose.runtime.SideEffect { previous[0] = displayLikeCount }
+
+    // 点赞前后的数字共用同一槽位，0 赞时只保留尺寸。
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .appActionClickable(enabled = effectiveOnLikeClick != null) { effectiveOnLikeClick?.invoke() }
+            .semantics(mergeDescendants = true) { selected = effectiveIsLiked }
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .padding(4.dp)
+    ) {
+        AppIcon(
+            imageVector = if (effectiveIsLiked) likeFilledIcon else likeIcon,
+            contentDescription = stringResource(if (effectiveIsLiked) R.string.w9v_unlike else R.string.w9v_like),
+            tint = likeTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Box(modifier = countSlotModifier, contentAlignment = Alignment.CenterStart) {
+            likeCountSlot.shownText?.let { text ->
+                com.android.purebilibili.core.ui.components.AppAnimatedCounterText(
+                    text = text,
+                    style = likeCountStyle,
+                    color = likeTint,
+                    countDelta = lastReplyLikeDelta.takeIf { it != 0 },
+                    identity = replyId,
+                    tabularFigures = true,
+                )
             }
         }
     }

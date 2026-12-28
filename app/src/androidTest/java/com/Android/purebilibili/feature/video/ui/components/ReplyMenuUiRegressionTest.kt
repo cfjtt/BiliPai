@@ -1,6 +1,15 @@
-package com.Android.purebilibili.feature.video.ui.components
+package com.android.purebilibili.feature.video.ui.components
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertIsDisplayed
+import com.android.purebilibili.core.ui.LocalCommentReplyPreviewVisible
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,7 +24,6 @@ import com.android.purebilibili.data.model.response.ReplyContent
 import com.android.purebilibili.data.model.response.ReplyItem
 import com.android.purebilibili.data.model.response.ReplyMember
 import com.android.purebilibili.feature.aicu.LocalAicuNavigation
-import com.android.purebilibili.feature.video.ui.components.ReplyItemView
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,11 +46,44 @@ class ReplyMenuUiRegressionTest {
         threeDotOnlyActions().forEach { it.assertDoesNotExist() }
     }
 
-    private fun showComment() {
+    @Test
+    fun narrowFooterMovesReactionsTogetherAndBothButtonsRemainClickable() {
+        val clicks = mutableListOf<String>()
+        showComment(narrow = true, onLike = { clicks.add("like") }, onHate = { clicks.add("hate") })
+        val reply = rule.onNodeWithText(label(R.string.vp_cmt_act_reply))
+        val like = rule.onNodeWithContentDescription(label(R.string.w9v_like))
+        val hate = rule.onNodeWithContentDescription(label(R.string.vp_cmt_dislike))
+        val replyBounds = reply.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val likeBounds = like.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val hateBounds = hate.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(replyBounds.bottom <= likeBounds.top + 1f)
+        assertEquals(likeBounds.center.y, hateBounds.center.y, 1f)
+        val minSize = with(rule.density) { 48.dp.roundToPx() }
+        for (bounds in listOf(replyBounds, likeBounds, hateBounds)) {
+            assertTrue(bounds.width >= minSize - 1 && bounds.height >= minSize - 1)
+        }
+        like.performClick()
+        hate.performClick()
+        rule.runOnIdle { assertEquals(listOf("like", "hate"), clicks) }
+    }
+
+    private fun showComment(
+        narrow: Boolean = false,
+        onLike: (() -> Unit)? = null,
+        onHate: (() -> Unit)? = null,
+    ) {
         rule.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalAicuNavigation provides {}) {
+                val density = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalAicuNavigation provides {},
+                    LocalCommentReplyPreviewVisible provides true,
+                    LocalDensity provides if (narrow) Density(density.density, 1.4f) else density,
+                ) {
                     ReplyItemView(
+                        modifier = if (narrow) Modifier.width(172.dp) else Modifier,
+                        onLikeClick = onLike,
+                        onHateClick = onHate,
                         item = ReplyItem(
                             rpid = 42L,
                             mid = 123L,
