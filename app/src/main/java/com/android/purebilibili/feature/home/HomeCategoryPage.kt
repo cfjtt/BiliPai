@@ -653,6 +653,8 @@ internal fun HomeCategoryPageContent(
             titleMaxLines = cardLayout.titleMaxLines,
             regularGridMetadata = gridState.regularLayout,
             compactCornerFooter = true,
+            // 首页封面图片四角都裁成圆角（与搜索发现/搜索结果卡片一致）。
+            roundAllCoverCorners = true,
             showOnlineCount = showOnlineCount,
             singleColumn = useHorizontalSingleColumnCard(gridColumns, singleColumnCardStyle),
             cardWidthDp = cardWidthDp,
