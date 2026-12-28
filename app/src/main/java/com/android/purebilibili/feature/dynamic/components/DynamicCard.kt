@@ -542,6 +542,14 @@ fun DynamicCardV2(
                 }
         ) {
         val context = LocalContext.current
+        val requestDownloadVideo = remember {
+            { video: FeedDownloadVideo -> pendingDownloadVideos = listOf(video) }
+        }
+        val requestDownloadVideoByBvid = remember {
+            { bvid: String, title: String ->
+                pendingDownloadVideos = listOf(FeedDownloadVideo(bvid = bvid, title = title))
+            }
+        }
 
         DynamicCardHeader(
             wallpaperCard = hasOuterWallpaperCard,
@@ -557,7 +565,7 @@ fun DynamicCardV2(
             watchLaterAid = watchLaterAid,
             isCurrentlyTop = isCurrentlyTop,
             deleteAction = deleteAction,
-            onDownloadVideo = { pendingDownloadVideos = listOf(it) },
+            onDownloadVideo = requestDownloadVideo,
             onShareImage = { shareImagePreview = true },
             onReplySettingsLoaded = { oid, type, data ->
                 replyInteractionOid = oid
@@ -749,6 +757,21 @@ fun DynamicCardV2(
         //  视频类型动态 - 大图预览
         content?.major?.archive?.let { archive ->
             val playableBvid = resolveArchivePlayableBvid(archive)
+            val fallbackTitle = stringResource(R.string.w11_dynamic_video_fallback)
+            val videoMenuConfig = remember(
+                archive,
+                author,
+                fallbackTitle,
+                actions.interaction.onWatchLaterClick,
+            ) {
+                resolveDynamicArchiveVideoMenuConfig(
+                    archive = archive,
+                    author = author,
+                    fallbackTitle = fallbackTitle,
+                    onWatchLaterClick = actions.interaction.onWatchLaterClick,
+                    onDownloadVideo = requestDownloadVideoByBvid,
+                )
+            }
             VideoCardLarge(
                 archive = archive,
                 sourceIdentity = playableBvid ?: archive.bvid,
@@ -757,7 +780,8 @@ fun DynamicCardV2(
                     playableBvid?.let(onVideoClick)
                         ?: openDynamicDetail?.invoke(item.id_str)
                 },
-                sharedElementKey = com.android.purebilibili.core.ui.transition.videoPlayerSharedElementKey(archive.bvid)
+                sharedElementKey = com.android.purebilibili.core.ui.transition.videoPlayerSharedElementKey(archive.bvid),
+                menuConfig = videoMenuConfig,
             )
             Spacer(modifier = Modifier.height(AppSpacingTokens.Medium))
         }
@@ -847,6 +871,8 @@ fun DynamicCardV2(
             openDynamicDetail = openDynamicDetail,
             openContentUrl = openContentUrl,
             hasVisibleBodyContent = hasVisibleBodyContent,
+            onWatchLaterClick = actions.interaction.onWatchLaterClick,
+            onDownloadVideo = requestDownloadVideoByBvid,
         )
 
         //  转发动态 - 嵌套显示原始内容
@@ -863,6 +889,8 @@ fun DynamicCardV2(
                 onArticleClick = onArticleClick,
                 onLiveClick = onLiveClick,
                 onMusicClick = onMusicClick,
+                onWatchLaterClick = actions.interaction.onWatchLaterClick,
+                onDownloadVideo = requestDownloadVideoByBvid,
                 gifImageLoader = gifImageLoader,
                 defaultPreviewTextVisible = dynamicPreviewTextVisible,
                 collapseWebLinks = isDetail,
@@ -2508,6 +2536,8 @@ private fun DynamicCardAttachedMedia(
     openDynamicDetail: ((String) -> Unit)?,
     openContentUrl: (String) -> Unit,
     hasVisibleBodyContent: Boolean = false,
+    onWatchLaterClick: ((Long) -> Unit)? = null,
+    onDownloadVideo: ((bvid: String, title: String) -> Unit)? = null,
 ) {
     val onArticleClick = navigation.onArticleClick
     val onBangumiClick = navigation.onBangumiClick
@@ -2523,6 +2553,24 @@ private fun DynamicCardAttachedMedia(
         val seasonArchive = resolveUgcSeasonArchiveFallback(season)
         val playableBvid = resolveUgcSeasonPlayableBvid(season)
         if (seasonArchive != null) {
+            val fallbackTitle = stringResource(R.string.w11_dynamic_video_fallback)
+            val seasonMenuConfig = remember(
+                season,
+                seasonArchive,
+                author,
+                fallbackTitle,
+                onWatchLaterClick,
+                onDownloadVideo,
+            ) {
+                resolveDynamicUgcSeasonVideoMenuConfig(
+                    season = season,
+                    seasonArchive = seasonArchive,
+                    author = author,
+                    fallbackTitle = fallbackTitle,
+                    onWatchLaterClick = onWatchLaterClick,
+                    onDownloadVideo = onDownloadVideo,
+                )
+            }
             VideoCardLarge(
                 archive = seasonArchive,
                 sourceIdentity = playableBvid ?: seasonArchive.bvid,
@@ -2535,7 +2583,8 @@ private fun DynamicCardAttachedMedia(
                 collectionTitle = season.title,
                 sharedElementKey = com.android.purebilibili.core.ui.transition.videoPlayerSharedElementKey(
                     seasonArchive.bvid
-                )
+                ),
+                menuConfig = seasonMenuConfig,
             )
             Spacer(modifier = Modifier.height(AppSpacingTokens.Medium))
         } else {
