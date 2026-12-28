@@ -51,6 +51,8 @@
     <string name="link_preview_manual_loading">正在加载预览 · %1$s</string>
     <string name="link_preview_manual_retry">预览暂不可用，点按重试 · %1$s</string>
     <string name="link_preview_manual_load_failed">暂时无法加载该链接预览</string>
+    <string name="instant_article_interactive_title">该网页需在浏览器中打开</string>
+    <string name="instant_article_interactive_desc">当前页面为问卷、表单或脚本交互应用，不支持静态正文提取。</string>
     <string name="video_link_part_unavailable">无法打开链接指定的分 P</string>
     <string name="external_link_unavailable">无法打开此链接</string>
     <string name="history_activity_stats">阅读与观看统计</string>

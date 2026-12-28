@@ -202,10 +202,45 @@ internal fun shouldRecordNavigationBlurSourceFrame(
     return !hasFullAlphaSnapshot
 }
 
+/**
+ * 降采样纹理上的实际高斯半径量化：
+ * - `effectRadius <= 3px`（近清晰尾段）保持原精度，避免文字清晰交接出现步进；
+ * - `effectRadius > 3px`（已明显模糊区）按 `0.5px` 纹理像素步进，减少高刷跟手时的冗余
+ *   RenderEffect 切换与缓存条目，同时在视觉上保持无损连续。
+ */
+internal fun resolveNavigationBlurEffectRadius(
+    radiusPx: Float,
+    rasterScale: Float,
+): Float {
+    if (!radiusPx.isFinite() || !rasterScale.isFinite()) return 0f
+    val raw = radiusPx * rasterScale
+    if (!raw.isFinite() || raw <= 0.01f) return 0f
+    if (raw <= 3f) return raw
+    return (round(raw * 2f) / 2f).coerceAtLeast(0.5f)
+}
+
+/**
+ * 决定是否立即释放全屏离屏模糊层：
+ * - 完全被前景覆盖静置时必须立即释放；
+ * - 退出模糊区且手势/转场已结束时立即释放；
+ * - 手势/转场仍在进行中（`keepSessionAlive == true`）即使短暂拖入清晰边界也保留快照，
+ *   避免边缘折返时反复在 UI 线程重录整页内容。
+ */
+internal fun shouldReleaseNavigationBlurLayers(
+    useBlur: Boolean,
+    settledCovered: Boolean,
+    keepSessionAlive: Boolean,
+): Boolean {
+    if (settledCovered) return true
+    if (useBlur) return false
+    return !keepSessionAlive
+}
+
 /** 清晰底图与降采样模糊层共用实时页面。模糊层完全覆盖后跳过清晰底图，避免文字重影。 */
 internal fun Modifier.navigationBlurBlend(
     isSettledCoveredProvider: () -> Boolean = { false },
     freezeOpaqueSource: Boolean = false,
+    keepSessionAliveProvider: () -> Boolean = { false },
     frameProvider: () -> NavigationBlurBlendFrame,
 ): Modifier {
     return drawWithCache {
@@ -220,6 +255,7 @@ internal fun Modifier.navigationBlurBlend(
         // 手势坐标每次都在变。同一半径、遮罩与缩放下不重复触发背景录制。
         val visualFrame = derivedStateOf(structuralEqualityPolicy(), frameProvider)
         val hidden = derivedStateOf(structuralEqualityPolicy(), isSettledCoveredProvider)
+        val keepSessionAlive = derivedStateOf(structuralEqualityPolicy(), keepSessionAliveProvider)
         var hasEffects = false
         var raster: NavigationBlurRaster? = null
         var lastRadius = 0f
@@ -262,20 +298,25 @@ internal fun Modifier.navigationBlurBlend(
             val retainedHandle = releaseHandle
             val frame = visualFrame.value
             val settledCovered = hidden.value
+            val sessionAlive = keepSessionAlive.value
             val useBlur = !settledCovered &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 frame.alpha > 0f && frame.radiusPx.isFinite() && frame.radiusPx > 0.01f &&
                 size.width > 0f && size.height > 0f
             if (!useBlur) {
-                if (raster != null || hasSourceSnapshot) {
+                val shouldRelease = shouldReleaseNavigationBlurLayers(
+                    useBlur = false,
+                    settledCovered = settledCovered,
+                    keepSessionAlive = sessionAlive,
+                )
+                val shouldClearEffects = settledCovered || !sessionAlive
+                if (shouldRelease && (raster != null || hasSourceSnapshot)) {
                     releaseLayers(
                         density = this,
                         layoutDirection = layoutDirection,
-                        clearEffects = false,
+                        clearEffects = shouldClearEffects,
                     )
-                }
-                // 清晰区不保留页面图层。仅在手势存续时保留有界的效果缓存，供折返复用。
-                if (hasEffects && (!frame.fineRadiusSteps || settledCovered)) {
+                } else if (hasEffects && shouldClearEffects) {
                     effects.clear()
                     hasEffects = false
                 }
@@ -322,7 +363,7 @@ internal fun Modifier.navigationBlurBlend(
                     blurred.scaleY = 1f / target.scaleY
                     raster = target
                 }
-                val effectRadius = radiusPx * rasterScale
+                val effectRadius = resolveNavigationBlurEffectRadius(radiusPx, rasterScale)
                 // settle 动画隔帧更新 RenderEffect 半径：模糊属于低频视觉量，30Hz 更新肉眼无感，
                 // 可把整屏离屏模糊重算次数减半；换档、首帧与归零必须立即生效。
                 val canUpdateEffect = !frame.settleMotion ||

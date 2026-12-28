@@ -52,6 +52,8 @@
     <string name="link_preview_manual_loading">正在載入預覽 · %1$s</string>
     <string name="link_preview_manual_retry">預覽暫時無法使用，點按重試 · %1$s</string>
     <string name="link_preview_manual_load_failed">暫時無法載入該連結預覽</string>
+    <string name="instant_article_interactive_title">此網頁需在瀏覽器中開啟</string>
+    <string name="instant_article_interactive_desc">目前頁面為問卷、表單或腳本互動應用，不支援靜態正文提取。</string>
     <string name="video_link_part_unavailable">無法開啟連結指定的分 P</string>
     <string name="external_link_unavailable">無法開啟此連結</string>
     <string name="history_activity_stats">閱讀與觀看統計</string>

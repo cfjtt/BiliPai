@@ -51,6 +51,8 @@
     <string name="link_preview_manual_loading">Loading preview · %1$s</string>
     <string name="link_preview_manual_retry">Preview unavailable, tap to retry · %1$s</string>
     <string name="link_preview_manual_load_failed">Couldn’t load link preview</string>
+    <string name="instant_article_interactive_title">Open this page in your browser</string>
+    <string name="instant_article_interactive_desc">This page is an interactive app or survey that requires a full browser instead of static Reader View.</string>
     <string name="video_link_part_unavailable">Couldn’t open the video part specified in the link</string>
     <string name="external_link_unavailable">Couldn’t open this link</string>
     <string name="history_activity_stats">Reading and Viewing Stats</string>
