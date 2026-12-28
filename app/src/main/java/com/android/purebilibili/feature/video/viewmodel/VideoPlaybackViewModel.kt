@@ -3064,6 +3064,16 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         entryClickNs: Long? = null,
     ) {
         if (bvid.isBlank()) return
+        if (com.android.purebilibili.core.store.isLocalAudioId(bvid)) {
+            loadLocalAudioTrack(
+                trackId = bvid,
+                force = force,
+                autoPlay = autoPlay,
+                ignoreSavedProgress = ignoreSavedProgress,
+                fallbackResumePositionMs = fallbackResumePositionMs,
+            )
+            return
+        }
         // av 路由与规范 BV 号共用同一份播放地址缓存和请求身份，避免二次 loadVideo 与缓存穿透。
         val requestBvid = com.android.purebilibili.feature.video.screen.canonicalizeVideoBvid(bvid)
         // 详情恢复和转场解锁可能再次加载同一媒体，链接定位只消费一次。
@@ -10537,6 +10547,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         }
     }
     fun flushPlaybackHeartbeatSnapshot(reason: String = "manual") {
+        if (com.android.purebilibili.core.store.isLocalAudioId(currentBvid)) return
         if (!hasPlaybackHistoryStarted()) return
         val player = exoPlayer ?: return
         val info = (_uiState.value as? VideoPlaybackUiState.Success)?.info ?: return
