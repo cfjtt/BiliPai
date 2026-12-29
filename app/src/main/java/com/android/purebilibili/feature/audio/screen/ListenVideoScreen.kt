@@ -59,6 +59,7 @@ import com.android.purebilibili.core.ui.components.AppText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,10 +121,17 @@ import com.android.purebilibili.feature.audio.library.ListenVideoAlbum
 import com.android.purebilibili.feature.audio.library.ListenVideoArtist
 import com.android.purebilibili.feature.audio.library.ListenVideoPlaylist
 import com.android.purebilibili.feature.audio.library.ListenVideoSection
+import com.android.purebilibili.feature.audio.library.ListenVideoSectionPreferences
 import com.android.purebilibili.feature.audio.library.ListenVideoTrack
+import com.android.purebilibili.feature.audio.library.displayTitle
 import com.android.purebilibili.feature.audio.library.filterListenVideoAlbums
 import com.android.purebilibili.feature.audio.library.filterListenVideoArtists
 import com.android.purebilibili.feature.audio.library.filterListenVideoPlaylists
+import com.android.purebilibili.feature.audio.library.reconcileListenVideoSectionPreferences
+import com.android.purebilibili.feature.audio.library.resolveDefaultListenVideoSection
+import com.android.purebilibili.feature.audio.library.resolveVisibleListenVideoSections
+import com.android.purebilibili.feature.audio.library.serializeHiddenListenVideoSections
+import com.android.purebilibili.feature.audio.library.toggleListenVideoSectionVisibility
 import com.android.purebilibili.feature.audio.player.PlaybackSleepTimer
 import com.android.purebilibili.feature.audio.viewmodel.ListenVideoUiState
 import com.android.purebilibili.feature.audio.viewmodel.ListenVideoViewModel
@@ -184,7 +192,28 @@ internal fun ListenVideoRoute(
     val localState by localAudioViewModel.uiState.collectAsStateWithLifecycle()
     var showPlayHistory by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
+    var showSectionCustomizeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocalManageSheet by rememberSaveable { mutableStateOf(false) }
+    val hiddenSectionsRaw by remember(context) {
+        SettingsManager.getListenVideoHiddenSectionsRaw(context)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val defaultSectionRaw by remember(context) {
+        SettingsManager.getListenVideoDefaultSectionRaw(context)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val sectionPrefsLoaded = hiddenSectionsRaw != null && defaultSectionRaw != null
+    val sectionPrefs = remember(hiddenSectionsRaw, defaultSectionRaw) {
+        reconcileListenVideoSectionPreferences(hiddenSectionsRaw, defaultSectionRaw)
+    }
+    val prefsScope = rememberCoroutineScope()
+
+    LaunchedEffect(sectionPrefsLoaded, sectionPrefs) {
+        if (sectionPrefsLoaded) {
+            viewModel.syncConfiguredSection(
+                defaultSection = sectionPrefs.defaultSection,
+                visibleSections = sectionPrefs.visibleSections,
+            )
+        }
+    }
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showImportExternalDialog by rememberSaveable { mutableStateOf(false) }
     var selectedMixedPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -419,6 +448,7 @@ internal fun ListenVideoRoute(
         ListenVideoScreen(
             state = state,
             localState = localState,
+            sectionPrefs = sectionPrefs,
             nowPlaying = nowPlaying,
             localLastPlayed = visibleLocalLastPlayed,
             playlistLastPlayed = visiblePlaylistLastPlayed,
@@ -434,6 +464,7 @@ internal fun ListenVideoRoute(
             },
             onOpenHistory = { showPlayHistory = true },
             onOpenSleepTimer = { showSleepTimerDialog = true },
+            onOpenSectionCustomize = { showSectionCustomizeDialog = true },
             onSectionSelected = viewModel::selectSection,
             onPlaylistSelected = viewModel::openPlaylist,
             onPlaylistQuickPlay = { playlist ->
@@ -611,6 +642,25 @@ internal fun ListenVideoRoute(
         )
     }
 
+    if (showSectionCustomizeDialog) {
+        ListenVideoSectionsCustomizeDialog(
+            prefs = sectionPrefs,
+            showDefaultSectionPicker = true,
+            onSave = { nextHidden, nextDefault ->
+                prefsScope.launch {
+                    val visible = resolveVisibleListenVideoSections(nextHidden)
+                    val reconciledDefault = resolveDefaultListenVideoSection(nextDefault.name, visible)
+                    SettingsManager.updateListenVideoSectionPreferences(
+                        context = context,
+                        hiddenSectionsRaw = serializeHiddenListenVideoSections(nextHidden),
+                        defaultSectionRaw = reconciledDefault.name,
+                    )
+                }
+            },
+            onDismiss = { showSectionCustomizeDialog = false },
+        )
+    }
+
     if (showSleepTimerDialog) {
         val currentPlayingItem = playlistState.playlist.getOrNull(playlistState.currentIndex)
         val activeAfterCurrentTarget = currentPlayingItem?.let { it.bvid to it.cid }
@@ -679,6 +729,7 @@ internal fun ListenVideoRoute(
 internal fun ListenVideoScreen(
     state: ListenVideoUiState,
     localState: LocalAudioUiState = LocalAudioUiState(),
+    sectionPrefs: ListenVideoSectionPreferences = ListenVideoSectionPreferences(),
     nowPlaying: ListenVideoNowPlaying?,
     localLastPlayed: ListenSectionLastPlayed? = null,
     playlistLastPlayed: ListenSectionLastPlayed? = null,
@@ -689,6 +740,7 @@ internal fun ListenVideoScreen(
     onRefresh: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSleepTimer: () -> Unit = {},
+    onOpenSectionCustomize: () -> Unit = {},
     onSectionSelected: (ListenVideoSection) -> Unit,
     onPlaylistSelected: (ListenVideoPlaylist) -> Unit,
     onPlaylistQuickPlay: (ListenVideoPlaylist) -> Unit = onPlaylistSelected,
@@ -719,19 +771,28 @@ internal fun ListenVideoScreen(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val sectionLabels = listOf(
-        stringResource(R.string.w13_aud_tab_playlists),
-        stringResource(R.string.w13_aud_tab_albums),
-        stringResource(R.string.w13_aud_tab_artists),
-        stringResource(R.string.local_audio_tab_title),
-    )
+    val visibleSections = sectionPrefs.visibleSections
+    val context = LocalContext.current
+    val sectionLabels = remember(visibleSections, context) {
+        visibleSections.map { it.displayTitle(context) }
+    }
     LaunchedEffect(Unit) {
         com.android.purebilibili.core.util.AnalyticsHelper.logScreenView("ListenVideoScreen")
     }
-    val pagerState = rememberPagerState(
-        initialPage = state.section.ordinal,
-        pageCount = { ListenVideoSection.entries.size }
-    )
+    val initialPageIndex = visibleSections.indexOf(state.section).takeIf { it >= 0 }
+        ?: visibleSections.indexOf(sectionPrefs.defaultSection).coerceAtLeast(0)
+    val pagerState = key(visibleSections) {
+        rememberPagerState(
+            initialPage = initialPageIndex,
+            pageCount = { visibleSections.size }
+        )
+    }
+    LaunchedEffect(visibleSections, state.section, pagerState) {
+        val targetIndex = visibleSections.indexOf(state.section)
+        if (targetIndex >= 0 && targetIndex != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(targetIndex)
+        }
+    }
     var isSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
     val filteredPlaylists = remember(state.playlists, filterQuery) {
@@ -758,10 +819,16 @@ internal fun ListenVideoScreen(
         )
     }
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, visibleSections) {
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
-            .collect { page -> onSectionSelected(ListenVideoSection.entries[page]) }
+            .collect { page ->
+                visibleSections.getOrNull(page)?.let { section ->
+                    if (section != state.section) {
+                        onSectionSelected(section)
+                    }
+                }
+            }
     }
 
     BoxWithConstraints(
@@ -795,6 +862,7 @@ internal fun ListenVideoScreen(
                     }
                 },
                 onOpenSleepTimer = onOpenSleepTimer,
+                onOpenSectionCustomize = onOpenSectionCustomize,
                 onRefresh = onRefresh,
                 onOpenHistory = onOpenHistory,
                 modifier = Modifier
@@ -824,41 +892,44 @@ internal fun ListenVideoScreen(
                     },
                 )
             }
-            BottomBarLiquidSegmentedControl(
-                // Glass indicator fills the measured slot; native geometry keeps its defaults.
-                liquidGlassAdaptIndicatorToLabel = !com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled,
-                items = sectionLabels,
-                selectedIndex = pagerState.tabSelectedPage,
-                onSelected = { index ->
-                    scope.launch { animatePagerSelection(pagerState, index) }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                height = AppChromeSizeTokens.BottomBarMatchedSegmentedControlHeightDp.dp,
-                indicatorHeight = AppChromeSizeTokens.BottomBarMatchedSegmentedIndicatorHeightDp.dp,
-                // Center only the compact glass rail; native tabs retain their layout.
-                centerGlassContent = true,
-                preferInlineContentStyle = false,
-                miuixBackdrop = listenBackdrop,
-                liquidGlassEffectsEnabled = true,
-                dragSelectionEnabled = sectionLabels.size > 1,
-                tapPressRefractionEnabled = true,
-                indicatorPositionProvider = {
-                    pagerState.tabIndicatorPosition
-                },
-                isScrollInProgressProvider = { pagerState.isScrollInProgress },
-                externalPagerMotionEffectsEnabled = true,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            if (visibleSections.size > 1) {
+                BottomBarLiquidSegmentedControl(
+                    // Glass indicator fills the measured slot; native geometry keeps its defaults.
+                    liquidGlassAdaptIndicatorToLabel = !com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled,
+                    items = sectionLabels,
+                    selectedIndex = pagerState.tabSelectedPage.coerceIn(0, visibleSections.lastIndex),
+                    onSelected = { index ->
+                        scope.launch { animatePagerSelection(pagerState, index) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    height = AppChromeSizeTokens.BottomBarMatchedSegmentedControlHeightDp.dp,
+                    indicatorHeight = AppChromeSizeTokens.BottomBarMatchedSegmentedIndicatorHeightDp.dp,
+                    // Center only the compact glass rail; native tabs retain their layout.
+                    centerGlassContent = true,
+                    preferInlineContentStyle = false,
+                    miuixBackdrop = listenBackdrop,
+                    liquidGlassEffectsEnabled = true,
+                    dragSelectionEnabled = sectionLabels.size > 1,
+                    tapPressRefractionEnabled = true,
+                    indicatorPositionProvider = {
+                        pagerState.tabIndicatorPosition
+                    },
+                    isScrollInProgressProvider = { pagerState.isScrollInProgress },
+                    externalPagerMotionEffectsEnabled = true,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             HorizontalPager(
                 state = pagerState,
                 userScrollEnabled = false,
                 modifier = Modifier.weight(1f)
                     .verticalPriorityHorizontalPagerSwipe(pagerState),
             ) { page ->
+                val pageSection = visibleSections.getOrElse(page) { sectionPrefs.defaultSection }
                 ListenVideoPage(
-                    section = ListenVideoSection.entries[page],
+                    section = pageSection,
                     state = state,
                     localState = localState,
                     localLastPlayed = localLastPlayed,
@@ -933,6 +1004,7 @@ private fun ListenVideoHeader(
     onNowPlayingClick: (bvid: String, coverUrl: String) -> Unit,
     onToggleSearch: () -> Unit,
     onOpenSleepTimer: () -> Unit,
+    onOpenSectionCustomize: () -> Unit,
     onRefresh: () -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier
@@ -971,6 +1043,13 @@ private fun ListenVideoHeader(
                 AppIcon(
                     imageVector = MusicPlayerIcons.History,
                     contentDescription = stringResource(R.string.w13_recent_played),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            AppIconButton(onClick = onOpenSectionCustomize, modifier = Modifier.size(40.dp)) {
+                AppIcon(
+                    imageVector = MusicPlayerIcons.Edit,
+                    contentDescription = "自定义顶部分类",
                     modifier = Modifier.size(20.dp),
                 )
             }
