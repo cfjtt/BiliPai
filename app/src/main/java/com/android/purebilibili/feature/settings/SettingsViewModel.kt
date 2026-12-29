@@ -30,6 +30,8 @@ import com.android.purebilibili.core.store.normalizeAppIconKey
 import com.android.purebilibili.core.store.resolveAppIconLauncherAlias
 import com.android.purebilibili.core.store.supportsAppIconAppearance
 import com.android.purebilibili.core.theme.AppFontWeightPreset
+import com.android.purebilibili.core.theme.AppLineHeightPreset
+import com.android.purebilibili.core.theme.AppReadingFontSizePreset
 import com.android.purebilibili.core.theme.AppFontSizePreset
 import com.android.purebilibili.core.theme.AppUiScalePreset
 import com.android.purebilibili.core.theme.AppUiStyle
@@ -88,6 +90,8 @@ data class SettingsUiState(
     val colorContrast: Contrast = Contrast.Default,
     val appFontSizePreset: AppFontSizePreset = AppFontSizePreset.DEFAULT,
     val appFontWeightPreset: AppFontWeightPreset = AppFontWeightPreset.FOLLOW_THEME,
+    val appLineHeightPreset: AppLineHeightPreset = AppLineHeightPreset.STANDARD,
+    val appReadingFontSizePreset: AppReadingFontSizePreset = AppReadingFontSizePreset.FOLLOW_APP,
     val appFontFileName: String = "",
     val appFontDisplayName: String = "",
     val appUiScalePreset: AppUiScalePreset = AppUiScalePreset.STANDARD,
@@ -175,6 +179,8 @@ data class ExtraSettings(
     val appListItemStyle: AppListItemStyle,
     val appFontSizePreset: AppFontSizePreset,
     val appFontWeightPreset: AppFontWeightPreset,
+    val appLineHeightPreset: AppLineHeightPreset,
+    val appReadingFontSizePreset: AppReadingFontSizePreset,
     val appFontFileName: String,
     val appFontDisplayName: String,
     val appUiScalePreset: AppUiScalePreset,
@@ -246,6 +252,8 @@ private data class BaseSettings(
     val colorContrast: Contrast,
     val appFontSizePreset: AppFontSizePreset,
     val appFontWeightPreset: AppFontWeightPreset,
+    val appLineHeightPreset: AppLineHeightPreset,
+    val appReadingFontSizePreset: AppReadingFontSizePreset,
     val appFontFileName: String,
     val appFontDisplayName: String,
     val appUiScalePreset: AppUiScalePreset,
@@ -364,6 +372,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val appListItemStyle: AppListItemStyle,
         val appFontSizePreset: AppFontSizePreset,
         val appFontWeightPreset: AppFontWeightPreset,
+        val appLineHeightPreset: AppLineHeightPreset,
+        val appReadingFontSizePreset: AppReadingFontSizePreset,
         val appFontFileName: String,
         val appFontDisplayName: String,
         val appUiScalePreset: AppUiScalePreset,
@@ -424,6 +434,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         SettingsManager.getAppListItemStyle(context).asAnyFlow(),
         SettingsManager.getAppFontSizePreset(context).asAnyFlow(),
         SettingsManager.getAppFontWeightPreset(context).asAnyFlow(),
+        SettingsManager.getAppLineHeightPreset(context).asAnyFlow(),
+        SettingsManager.getAppReadingFontSizePreset(context).asAnyFlow(),
         SettingsManager.getAppFontFileName(context).asAnyFlow(),
         SettingsManager.getAppFontDisplayName(context).asAnyFlow(),
         SettingsManager.getAppUiScalePreset(context).asAnyFlow(),
@@ -437,10 +449,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             appListItemStyle = values[4] as AppListItemStyle,
             appFontSizePreset = values[5] as AppFontSizePreset,
             appFontWeightPreset = values[6] as AppFontWeightPreset,
-            appFontFileName = values[7] as String,
-            appFontDisplayName = values[8] as String,
-            appUiScalePreset = values[9] as AppUiScalePreset,
-            appDpiOverridePercent = values[10] as Int
+            appLineHeightPreset = values[7] as AppLineHeightPreset,
+            appReadingFontSizePreset = values[8] as AppReadingFontSizePreset,
+            appFontFileName = values[9] as String,
+            appFontDisplayName = values[10] as String,
+            appUiScalePreset = values[11] as AppUiScalePreset,
+            appDpiOverridePercent = values[12] as Int
         )
     }
     
@@ -552,6 +566,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             appListItemStyle = ui1.appListItemStyle,
             appFontSizePreset = ui1.appFontSizePreset,
             appFontWeightPreset = ui1.appFontWeightPreset,
+            appLineHeightPreset = ui1.appLineHeightPreset,
+            appReadingFontSizePreset = ui1.appReadingFontSizePreset,
             appFontFileName = ui1.appFontFileName,
             appFontDisplayName = ui1.appFontDisplayName,
             appUiScalePreset = ui1.appUiScalePreset,
@@ -645,6 +661,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             colorContrast = core.colorContrast,
             appFontSizePreset = extra.appFontSizePreset,
             appFontWeightPreset = extra.appFontWeightPreset,
+            appLineHeightPreset = extra.appLineHeightPreset,
+            appReadingFontSizePreset = extra.appReadingFontSizePreset,
             appFontFileName = extra.appFontFileName,
             appFontDisplayName = extra.appFontDisplayName,
             appUiScalePreset = extra.appUiScalePreset,
@@ -713,6 +731,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             colorContrast = settings.colorContrast,
             appFontSizePreset = settings.appFontSizePreset,
             appFontWeightPreset = settings.appFontWeightPreset,
+            appLineHeightPreset = settings.appLineHeightPreset,
+            appReadingFontSizePreset = settings.appReadingFontSizePreset,
             appFontFileName = settings.appFontFileName,
             appFontDisplayName = settings.appFontDisplayName,
             appUiScalePreset = settings.appUiScalePreset,
@@ -1080,6 +1100,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
     fun setAppFontWeightPreset(preset: AppFontWeightPreset) {
         viewModelScope.launch { SettingsManager.setAppFontWeightPreset(context, preset) }
+    }
+    fun setAppLineHeightPreset(preset: AppLineHeightPreset) {
+        viewModelScope.launch { SettingsManager.setAppLineHeightPreset(context, preset) }
+    }
+    fun setAppReadingFontSizePreset(preset: AppReadingFontSizePreset) {
+        viewModelScope.launch { SettingsManager.setAppReadingFontSizePreset(context, preset) }
     }
     fun setAppFontFile(fileName: String, displayName: String) {
         viewModelScope.launch { SettingsManager.setAppFontFile(context, fileName, displayName) }
