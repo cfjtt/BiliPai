@@ -19,6 +19,7 @@ import com.android.purebilibili.core.ui.LocalSystemReduceMotion
 import com.android.purebilibili.core.ui.components.appActionClickable
 import com.android.purebilibili.core.ui.components.appActionWithFeedback
 
+import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import com.android.purebilibili.core.ui.AppContentColors
 
 import coil3.network.NetworkHeaders
@@ -317,6 +318,9 @@ internal object TransparentBoundsCropTransformation : Transformation() {
 }
 
 internal val ReplyItemTopPadding = 10.dp
+private val ReplyFooterMinHeight = 36.dp
+// 每个图标独占一列，按钮本身保持原生宽度，点击范围由 Compose 扩展。
+private val ReplyFooterIconSlot = Modifier.wrapContentWidth().height(ReplyFooterMinHeight)
 
 internal data class ReplyItemLayoutPolicy(
     val horizontalPaddingDp: Int,
@@ -532,11 +536,13 @@ internal fun shouldShowReplySubPreview(
 
 internal fun normalizeCollapsedSubReplyPreviewLimit(value: Int): Int = value.coerceIn(1, 10)
 
+private const val SERVER_UP_LIKED_LABEL = "UP主觉得很赞"
+
 internal fun resolveReplySpecialLabelText(
     cardLabels: List<ReplyCardLabel>?,
     showUpFlag: Boolean,
     upAction: ReplyUpAction?,
-    upLikedLabel: String = "UP主觉得很赞",
+    upLikedLabel: String = SERVER_UP_LIKED_LABEL,
 ): String? {
     val serverLabel = cardLabels.orEmpty()
         .asSequence()
@@ -1765,7 +1771,7 @@ fun ReplyItemView(
         }
     }
     val upLikedLabel = stringResource(R.string.vp_cmt_up_liked)
-    val specialLabelText = remember(item.cardLabels, showUpFlag, item.upAction, upLikedLabel) {
+    val specialLabelText = remember(item.cardLabels, showUpFlag, item.upAction, upLikedLabel, lightweightMode) {
         if (!shouldShowReplySpecialLabel(lightweightMode)) return@remember null
         resolveReplySpecialLabelText(
             cardLabels = item.cardLabels,
@@ -1774,6 +1780,7 @@ fun ReplyItemView(
             upLikedLabel = upLikedLabel,
         )
     }
+    val showCreatorLike = specialLabelText == upLikedLabel || specialLabelText == SERVER_UP_LIKED_LABEL
     val displayLikeCount = reaction?.likeCount ?: resolveReplyDisplayLikeCount(
         baseLikeCount = item.like,
         initialAction = item.action,
@@ -2211,6 +2218,7 @@ fun ReplyItemView(
             ).dp
             // Avatar push geometry is explicitly opt-in in every material style.
             // Disabled retains native avatar dimensions and narrow-window defaults.
+            val compactReactionIcons = onConversationClick != null && onDeleteClick != null && maxWidth < 312.dp
             val pushAvatar = avatarListState != null
             val avatarSize = if (pushAvatar) NAGRAM_CHAT_AVATAR_SIZE_DP.dp else layoutPolicy.avatarSizeDp.dp
             val pushedContentHeightPx = if (avatarContentHeightPx == null) null else {
@@ -2319,6 +2327,7 @@ fun ReplyItemView(
                             locationBadgeLabel = locationBadgeLabel,
                             locationAccessibilityText = locationBadgeLabel?.let { ipLocationFormat.format(it) },
                             sexBadgeLabel = sexBadgeLabel,
+                            creatorLikeLabel = if (showCreatorLike) upLikedLabel else null,
                             secondaryTextColor = appearance.secondaryTextColor,
                         )
                     }
@@ -2334,8 +2343,8 @@ fun ReplyItemView(
                             if (bodyCollapseMotionEnabled) Modifier.animateContentSize(animationSpec = bodyCollapseSpring)
                             else Modifier
                         )
-                        .padding(start = startPadding)
                 ) {
+                    Column(Modifier.padding(start = startPadding)) {
                     val threadParentLabel = when {
                         threadParentUnavailable -> stringResource(R.string.sub_reply_thread_parent_unavailable)
                         threadReplyToName != null && (collapseFilteredBody || collapseHatedBody ||
@@ -2447,20 +2456,40 @@ fun ReplyItemView(
                         }
                     }
 
-                    // Footer Actions；"隐藏回复"开启时收起回复快捷入口（长按菜单仍可回复）。
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    }
+
+                    // Only borrow space below a stationary avatar if it avoids a second row.
+                    val footerModifier = if (!pushAvatar && onConversationClick != null) {
+                        Modifier.layout { measurable, constraints ->
+                            val spare = constraints.maxWidth - measurable.maxIntrinsicWidth(constraints.maxHeight)
+                            val indent = startPadding.roundToPx().coerceAtMost(constraints.maxWidth)
+                            val inset = if (spare in 0 until indent) spare else indent
+                            val width = constraints.maxWidth - inset
+                            val footer = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                            layout(constraints.maxWidth, footer.height) {
+                                footer.placeRelative(inset, 0)
+                            }
+                        }
+                    } else Modifier.padding(start = startPadding)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().then(footerModifier),
+                        verticalArrangement = Arrangement.Center,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                     if (hasFilteredBody && filteredBodyExpanded) {
                         ReplyTextAction(
                             label = stringResource(R.string.ai_reply_filter_collapse),
                             appearance = appearance,
                             onClick = { filteredBodyExpanded = false },
+                            minHeight = ReplyFooterMinHeight,
                         )
                     }
                     if (replyButtonVisible && !collapseFilteredBody) {
                         ReplyTextAction(
                             label = stringResource(R.string.vp_cmt_act_reply),
                             appearance = appearance,
-                            onClick = { onReplyClick?.invoke() ?: onSubClick(previewRoot, 0L) }
+                            onClick = { onReplyClick?.invoke() ?: onSubClick(previewRoot, 0L) },
+                            minHeight = ReplyFooterMinHeight,
                         )
                     }
 
@@ -2484,7 +2513,7 @@ fun ReplyItemView(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp)
+                                modifier = Modifier.heightIn(min = ReplyFooterMinHeight).padding(horizontal = 6.dp, vertical = 4.dp)
                             ) {
                                 AppIcon(
                                     imageVector = Icons.Outlined.Translate,
@@ -2502,13 +2531,13 @@ fun ReplyItemView(
                         }
                     }
 
-                    if (!specialLabelText.isNullOrEmpty()) {
+                    if (!showCreatorLike && !specialLabelText.isNullOrEmpty()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         ReplySpecialLabelChip(text = specialLabelText)
                     }
 
                     if (onConversationClick != null) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         AppText(
                             text = stringResource(R.string.vp_cmt_view_thread),
                             fontSize = VideoCommentTypographyTokens.action,
@@ -2517,26 +2546,15 @@ fun ReplyItemView(
                                 .sizeIn(minHeight = 32.dp)
                                 .testTag("$SUB_REPLY_DETAIL_CONVERSATION_TAG_PREFIX${item.rpid}")
                                 .appActionClickable(onClick = onConversationClick)
+                                .heightIn(min = ReplyFooterMinHeight)
                                 .wrapContentHeight(),
                         )
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    if (onDeleteClick != null) {
-                        Box(modifier = Modifier.height(32.dp)) {
-                            AppIconButton(onClick = onDeleteClick) {
-                                AppIcon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.common_delete),
-                                    tint = appearance.actionTint,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-
                     ReplyReactionActions(
+                        modifier = Modifier.weight(1f),
+                        onDelete = onDeleteClick,
+                        compactIcons = compactReactionIcons,
                         replyId = item.rpid,
                         liked = effectiveIsLiked,
                         hated = effectiveIsHated,
@@ -2553,7 +2571,7 @@ fun ReplyItemView(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // This preview is already inside the indented body column.
+                            .padding(start = startPadding)
                             .clip(AppShapes.container(ContainerLevel.Chip))
                             .background(appearance.subReplyPreviewBackgroundColor)
                             .padding(start = 8.dp, top = 6.dp, end = 8.dp),
@@ -3779,14 +3797,15 @@ internal fun ReplyTextAction(
     label: String,
     appearance: VideoCommentAppearance,
     onClick: () -> Unit,
-    icon: ImageVector = Icons.AutoMirrored.Outlined.Reply
+    icon: ImageVector = Icons.AutoMirrored.Outlined.Reply,
+    minHeight: Dp = AppChromeSizeTokens.MinimumTouchTarget,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .heightIn(min = 32.dp)
             .appActionClickable { onClick() }
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .sizeIn(minWidth = AppChromeSizeTokens.MinimumTouchTarget, minHeight = minHeight)
             .padding(end = 4.dp)
     ) {
         AppIcon(
@@ -4368,10 +4387,11 @@ private fun ReplyMetadataRow(
     locationBadgeLabel: String?,
     locationAccessibilityText: String?,
     sexBadgeLabel: String?,
+    creatorLikeLabel: String?,
     secondaryTextColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    if (locationBadgeLabel == null && sexBadgeLabel == null) {
+    if (locationBadgeLabel == null && sexBadgeLabel == null && creatorLikeLabel == null) {
         AppText(
             text = timeText,
             fontSize = VideoCommentTypographyTokens.metadata,
@@ -4408,6 +4428,9 @@ private fun ReplyMetadataRow(
                 contentDescription = null,
                 textColor = secondaryTextColor,
             )
+        }
+        if (creatorLikeLabel != null) {
+            ReplySpecialLabelChip(text = creatorLikeLabel)
         }
     }
 }
@@ -4446,9 +4469,12 @@ private fun ReplyMetaPillBadge(
     }
 }
 
-/** 在 FlowRow 中作为一组换行，两个按钮分别保留独立的点击和读屏操作。 */
+/** 删除和赞踩一起靠右，换行后也不拆开。 */
 @Composable
 private fun ReplyReactionActions(
+    modifier: Modifier,
+    onDelete: (() -> Unit)?,
+    compactIcons: Boolean,
     replyId: Long,
     liked: Boolean,
     hated: Boolean,
@@ -4457,7 +4483,24 @@ private fun ReplyReactionActions(
     onLike: (() -> Unit)?,
     onHate: (() -> Unit)?,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val iconSlot = Modifier
+            .width(if (compactIcons) 40.dp else AppChromeSizeTokens.MinimumTouchTarget)
+            .then(ReplyFooterIconSlot)
+        if (onDelete != null) {
+            AppIconButton(modifier = iconSlot, onClick = onDelete) {
+                AppIcon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.common_delete),
+                    tint = appearance.actionTint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
         ReplyLikeAction(
             replyId = replyId,
             effectiveIsLiked = liked,
@@ -4466,7 +4509,7 @@ private fun ReplyReactionActions(
             effectiveOnLikeClick = onLike,
         )
         AppIconButton(
-            modifier = Modifier.size(48.dp),
+            modifier = iconSlot,
             onClick = { onHate?.invoke() },
             enabled = onHate != null,
         ) {
@@ -4521,7 +4564,7 @@ private fun ReplyLikeAction(
         modifier = Modifier
             .appActionClickable(enabled = effectiveOnLikeClick != null) { effectiveOnLikeClick?.invoke() }
             .semantics(mergeDescendants = true) { selected = effectiveIsLiked }
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .sizeIn(minWidth = AppChromeSizeTokens.MinimumTouchTarget, minHeight = ReplyFooterMinHeight)
             .padding(4.dp)
     ) {
         AppIcon(
