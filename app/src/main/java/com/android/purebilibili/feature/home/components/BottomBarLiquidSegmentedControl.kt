@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.android.purebilibili.core.ui.components.AppBlurredNumericText
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.AppNativeTabRow
 import com.android.purebilibili.core.ui.components.AppSegmentOption
@@ -760,7 +761,7 @@ internal fun AndroidNativeUnderlinedSegmentedControl(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    AppText(
+                    AppBlurredNumericText(
                         text = label,
                         modifier = Modifier.then(
                             if (effectiveAllowLabelOverflow) {
@@ -770,7 +771,7 @@ internal fun AndroidNativeUnderlinedSegmentedControl(
                             }
                         ),
                         tapToCopyEnabled = false,
-                        color = ColorProducer {
+                        colorProducer = ColorProducer {
                             val weight = (1f - kotlin.math.abs(currentPosition() - index)).coerceIn(0f, 1f)
                             lerp(unselectedTextColor, selectedTextColor, weight)
                         },
@@ -903,7 +904,7 @@ internal fun BottomBarLiquidSegmentedLabels(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                AppText(
+                AppBlurredNumericText(
                     text = label,
                     tapToCopyEnabled = false,
                     color = textColor,
