@@ -19,7 +19,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.purebilibili.core.ui.AppSpacingTokens
-import com.android.purebilibili.core.ui.animation.DissolvableVideoCard
+import com.android.purebilibili.core.ui.AppSurfaceTokens
+import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.core.ui.animation.MaybeDissolvableVideoCard
+import com.android.purebilibili.core.ui.blur.LocalAppGlassContainer
 import com.android.purebilibili.core.ui.components.AppIcon
 import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.appActionClickable
@@ -95,7 +98,7 @@ private fun HomeRefreshUndoOverlay(
                 bottom = undoPillBottomPadding,
             )
         ) {
-            DissolvableVideoCard(
+            MaybeDissolvableVideoCard(
                 isDissolving = undoDissolving,
                 onDissolveComplete = {
                     undoDissolving = false
