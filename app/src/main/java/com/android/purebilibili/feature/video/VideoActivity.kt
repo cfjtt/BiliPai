@@ -462,6 +462,8 @@ open class VideoActivity : FragmentActivity() {
                 colorContrast = themeSettings.colorContrast,
                 fontSizePreset = themeSettings.appFontSizePreset,
                 appFontWeightPreset = themeSettings.appFontWeightPreset,
+                appLineHeightPreset = themeSettings.appLineHeightPreset,
+                appReadingFontSizePreset = themeSettings.appReadingFontSizePreset,
                 appFontFileName = themeSettings.appFontFileName,
                 appIconStyle = themeSettings.appIconStyle,
                 appLineIconColor = themeSettings.appLineIconColor,
@@ -674,6 +676,9 @@ open class VideoActivity : FragmentActivity() {
 
     override fun onPause() {
         com.android.purebilibili.core.input.gamepad.GamepadControlEngine.detachActivity(this)
+        if (managesPlayback) {
+            MiniPlayerManager.getInstance(this).prepareForBackgroundTransition()
+        }
         super.onPause()
     }
 

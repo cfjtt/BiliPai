@@ -357,7 +357,9 @@ internal fun AppNavigationBottomBarDock(
                                             coverUrl = audioNowPlayingItem.cover,
                                             title = audioNowPlayingItem.title,
                                         )
-                                        if (audioNowPlayingBarOpensAudioMode) {
+                                        val expandsToAudioMode = audioNowPlayingBarOpensAudioMode ||
+                                            com.android.purebilibili.core.store.isLocalAudioId(audioNowPlayingItem.bvid)
+                                        if (expandsToAudioMode) {
                                             onNavigateToSystemCardWindowOrPush(
                                                 legacyRouteToBiliPaiNavKey(expandRoute),
                                                 hasRecordedSource,
@@ -700,7 +702,9 @@ internal fun AppNavigationIndependentAudioNowPlayingHost(
                         coverUrl = audioNowPlayingItem.cover,
                         title = audioNowPlayingItem.title,
                     )
-                    if (audioNowPlayingBarOpensAudioMode) {
+                    val expandsToAudioMode = audioNowPlayingBarOpensAudioMode ||
+                        com.android.purebilibili.core.store.isLocalAudioId(audioNowPlayingItem.bvid)
+                    if (expandsToAudioMode) {
                         onNavigateToSystemCardWindowOrPush(
                             legacyRouteToBiliPaiNavKey(expandRoute),
                             hasRecordedSource,
@@ -730,7 +734,9 @@ internal fun AppNavigationIndependentAudioNowPlayingHost(
                     playbackManager.pausePlayback()
                     AudioNowPlayingSession.dismiss()
                 },
-                expandDestinationLabel = if (audioNowPlayingBarOpensAudioMode) {
+                expandDestinationLabel = if (audioNowPlayingBarOpensAudioMode ||
+                    com.android.purebilibili.core.store.isLocalAudioId(audioNowPlayingItem.bvid)
+                ) {
                     stringResource(R.string.w15_listen_video)
                 } else {
                     stringResource(R.string.w15_video_detail_page)

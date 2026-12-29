@@ -341,6 +341,11 @@ internal fun resolveMainActivityVideoRoute(
     )
 }
 
+internal fun shouldNavigateFromActivePlaybackNotification(
+    isInVideoDetail: Boolean,
+    isInAudioModeRoute: Boolean,
+): Boolean = !isInVideoDetail && !isInAudioModeRoute
+
 internal fun resolveActivePlaybackReturnRoute(
     isActive: Boolean,
     bvid: String?,
@@ -1301,6 +1306,8 @@ class MainActivity : AppCompatActivity() {
             val themeColorIndex = appThemeSettings.themeColorIndex
             val appFontSizePreset = appThemeSettings.appFontSizePreset
             val appFontWeightPreset = appThemeSettings.appFontWeightPreset
+            val appLineHeightPreset = appThemeSettings.appLineHeightPreset
+            val appReadingFontSizePreset = appThemeSettings.appReadingFontSizePreset
             val appFontFileName = appThemeSettings.appFontFileName
             val appUiScalePreset = appThemeSettings.appUiScalePreset
             val appDpiOverridePercent = appThemeSettings.appDpiOverridePercent
@@ -1446,6 +1453,8 @@ class MainActivity : AppCompatActivity() {
                 colorContrast = colorContrast,
                 fontSizePreset = appFontSizePreset,
                 appFontWeightPreset = appFontWeightPreset,
+                appLineHeightPreset = appLineHeightPreset,
+                appReadingFontSizePreset = appReadingFontSizePreset,
                 appFontFileName = appFontFileName,
                 appIconStyle = appThemeSettings.appIconStyle,
                 appLineIconColor = appThemeSettings.appLineIconColor,
@@ -2954,6 +2963,7 @@ class MainActivity : AppCompatActivity() {
         pausedSinceLaunch = true
         com.android.purebilibili.core.input.gamepad.GamepadControlEngine.detachActivity(this)
         if (!startupRecoveryRedirected) {
+            miniPlayerManager.prepareForBackgroundTransition()
             StartupRecovery.onMainPaused(this)
         }
         super.onPause()
@@ -3135,17 +3145,29 @@ class MainActivity : AppCompatActivity() {
 
         if (intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_PLAYBACK, false)) {
             val activePlayer = miniPlayerManager.player
+            val activeController = miniPlayerManager.activeMediaPlayer
             val activeBvid = miniPlayerManager.currentBvid
             val activeCid = miniPlayerManager.currentCid
-            val activePositionMs = activePlayer?.currentPosition
+            val activePositionMs = activeController?.currentPosition
                 ?.coerceAtLeast(0L)
                 ?: miniPlayerManager.currentPosition.coerceAtLeast(0L)
             val activePlaybackRoute = resolveActivePlaybackReturnRoute(
-                isActive = miniPlayerManager.isActive && activePlayer != null,
+                isActive = miniPlayerManager.isActive && activeController != null,
                 bvid = activeBvid,
                 cid = activeCid,
                 currentPositionMs = activePositionMs,
             )
+            if (!shouldNavigateFromActivePlaybackNotification(
+                    isInVideoDetail = isInVideoDetail,
+                    isInAudioModeRoute = isInAudioModeRoute,
+                )
+            ) {
+                Logger.d(
+                    TAG,
+                    "🎵 Already on active playback host (video=$isInVideoDetail, audio=$isInAudioModeRoute); keep playback untouched"
+                )
+                return
+            }
             if (activePlaybackRoute != null) {
                 // ON_PAUSE saved the position at the moment the app left the foreground. Refresh
                 // that cache before navigation so an emergency re-prepare cannot seek back to it
@@ -3161,9 +3183,7 @@ class MainActivity : AppCompatActivity() {
                         durationMs = activePlayer.duration.coerceAtLeast(0L),
                     )
                 }
-                if (!isInVideoDetail) {
-                    pendingNavigationRoute = activePlaybackRoute
-                }
+                pendingNavigationRoute = activePlaybackRoute
                 Logger.d(
                     TAG,
                     "🎵 Restore active playback from system media entry: " +
