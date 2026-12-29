@@ -444,7 +444,6 @@ private data class SubReplyDetailPage(
     val rootReply: ReplyItem?,
     val replies: List<ReplyItem>,
     val threadRows: List<SubReplyThreadRow>,
-    val connectsRoot: Boolean,
     val collapsedBranches: Set<Long>,
     val conversationMode: Boolean,
     val listState: LazyListState,
@@ -611,9 +610,6 @@ internal fun SubReplyDetailContent(
         threadRows.visibleThreadRows(displayedCollapsedBranches)
     }
     val hasHiddenThreadReplies = displayedThreadRows.size < threadRows.size
-    val connectsRoot = remember(threadRows) {
-        threadRows.any { it.depth == 1 && it.showsParentElbow }
-    }
     val allRepliesListState = key(threadRootId) { rememberLazyListState() }
     val conversationListState = key(threadRootId, activeConversationId) { rememberLazyListState() }
     // Keep separate states: the outgoing list must not jump when the next level resets.
@@ -876,7 +872,6 @@ internal fun SubReplyDetailContent(
                 rootReply = rootReply,
                 replies = visibleReplies,
                 threadRows = displayedThreadRows,
-                connectsRoot = connectsRoot,
                 collapsedBranches = displayedCollapsedBranches,
                 conversationMode = effectiveConversationMode,
                 listState = listState,
@@ -920,12 +915,6 @@ internal fun SubReplyDetailContent(
                 ) {
                     item(key = "root_reply") {
                         val threaded = page.threadRows.isNotEmpty()
-                        val connectRoot = page.connectsRoot
-                        val sectionStartPadding = if (threaded) {
-                            resolveReplyItemLayoutPolicy().dividerStartPaddingDp.dp
-                        } else {
-                            16.dp
-                        }
                         if (rootReply != null) {
                             val rootMenuBindings = resolveSubReplyDetailRowBindings(
                                 item = rootReply,
@@ -938,14 +927,7 @@ internal fun SubReplyDetailContent(
                                 onToggleTopComment = onToggleTopComment,
                             )
                             // The page transition owns reveal; avoid resizing the lazy-list anchor again.
-                            Box(
-                                modifier = Modifier.testTag(SUB_REPLY_DETAIL_ROOT_TAG).then(
-                                    if (connectRoot) Modifier.subReplyRootConnector(
-                                        color = threadConnectorColor,
-                                        startBelowAvatar = true,
-                                    ) else Modifier,
-                                ),
-                            ) {
+                            Box(modifier = Modifier.testTag(SUB_REPLY_DETAIL_ROOT_TAG)) {
                                 ReplyItemView(
                                     avatarListState = listState.takeIf { avatarPushEnabled && !threaded },
                                     avatarItemKey = "root_reply",
@@ -979,10 +961,7 @@ internal fun SubReplyDetailContent(
                                 )
                             }
                         }
-                        Column(
-                            modifier = if (connectRoot) Modifier.subReplyRootConnector(threadConnectorColor)
-                            else Modifier,
-                        ) {
+                        Column {
                             AppHorizontalDivider(
                                 thickness = layoutPolicy.sectionDividerThicknessDp.dp,
                                 color = appearance.sectionDividerColor
@@ -991,7 +970,7 @@ internal fun SubReplyDetailContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(
-                                        start = sectionStartPadding,
+                                        start = 16.dp,
                                         end = 16.dp,
                                         top = layoutPolicy.sectionVerticalPaddingDp.dp,
                                         bottom = layoutPolicy.sectionVerticalPaddingDp.dp,
@@ -1105,7 +1084,7 @@ internal fun SubReplyDetailContent(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 maxIndent = maxThreadIndent,
-                            ) { indent ->
+                            ) { indent, branchAction ->
                                 val itemMenuBindings = resolveSubReplyDetailRowBindings(
                                     item = item,
                                     currentMid = currentMid,
@@ -1153,6 +1132,8 @@ internal fun SubReplyDetailContent(
                                     threadReplyToName = threadRow?.takeIf { it.depth > maxThreadIndent }
                                         ?.parentSourceIndex?.let { visibleReplies[it].member.uname },
                                     threadParentUnavailable = threadRow?.parentUnavailable == true,
+                                    isThreadRow = threadRow != null,
+                                    threadBranchAction = branchAction,
                                     onConversationClick = if (shouldRenderSubReplyConversationAction(item, true)) {
                                         {
                                             captureListScrollForConversation()

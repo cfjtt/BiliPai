@@ -318,7 +318,7 @@ internal object TransparentBoundsCropTransformation : Transformation() {
 }
 
 internal val ReplyItemTopPadding = 10.dp
-private val ReplyFooterMinHeight = 36.dp
+internal val ReplyFooterMinHeight = 36.dp
 // 每个图标独占一列，按钮本身保持原生宽度，点击范围由 Compose 扩展。
 private val ReplyFooterIconSlot = Modifier.wrapContentWidth().height(ReplyFooterMinHeight)
 
@@ -1676,15 +1676,21 @@ fun ReplyItemView(
     enableAiFeedback: Boolean = false,
     threadReplyToName: String? = null,
     threadParentUnavailable: Boolean = false,
+    isThreadRow: Boolean = false,
+    threadBranchAction: (@Composable () -> Unit)? = null,
     onAvatarClick: (String) -> Unit
 ) {
     if (item.localCommentBlocked) {
-        AppText(
-            text = stringResource(R.string.comment_block_hidden),
-            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppContentColors.secondaryText(),
-        )
+        val start = if (isThreadRow) resolveReplyItemLayoutPolicy().dividerStartPaddingDp.dp else 16.dp
+        Column(modifier.fillMaxWidth().padding(start = start, end = 16.dp)) {
+            AppText(
+                text = stringResource(R.string.comment_block_hidden),
+                modifier = Modifier.padding(vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppContentColors.secondaryText(),
+            )
+            threadBranchAction?.invoke()
+        }
         return
     }
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
@@ -2224,7 +2230,8 @@ fun ReplyItemView(
             val pushedContentHeightPx = if (avatarContentHeightPx == null) null else {
                 { avatarContentHeightPx.intValue }
             }
-            val startPadding = if (pushAvatar) {
+            // Tree rails continue below the avatar, including between deep siblings.
+            val startPadding = if (pushAvatar || isThreadRow) {
                 avatarSize + layoutPolicy.avatarContentSpacingDp.dp
             } else {
                 resolveReplyItemContentStartPaddingDp(maxWidth, layoutPolicy).dp
@@ -2333,8 +2340,6 @@ fun ReplyItemView(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
                 // Content
                 Column(
                     modifier = Modifier
@@ -2344,7 +2349,7 @@ fun ReplyItemView(
                             else Modifier
                         )
                 ) {
-                    Column(Modifier.padding(start = startPadding)) {
+                    Column(Modifier.padding(start = startPadding).padding(vertical = 4.dp)) {
                     val threadParentLabel = when {
                         threadParentUnavailable -> stringResource(R.string.sub_reply_thread_parent_unavailable)
                         threadReplyToName != null && (collapseFilteredBody || collapseHatedBody ||
@@ -2443,8 +2448,6 @@ fun ReplyItemView(
                     }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
-
                     if (item.aiBotFolded && filteredBodyExpanded && replyMemberMid > 0L) {
                         AppTextButton(onClick = {
                             val appContext = context.applicationContext
@@ -2459,7 +2462,7 @@ fun ReplyItemView(
                     }
 
                     // Only borrow space below a stationary avatar if it avoids a second row.
-                    val footerModifier = if (!pushAvatar && onConversationClick != null) {
+                    val footerModifier = if (!pushAvatar && !isThreadRow && onConversationClick != null) {
                         Modifier.layout { measurable, constraints ->
                             val spare = constraints.maxWidth - measurable.maxIntrinsicWidth(constraints.maxHeight)
                             val indent = startPadding.roundToPx().coerceAtMost(constraints.maxWidth)
@@ -2471,8 +2474,9 @@ fun ReplyItemView(
                             }
                         }
                     } else Modifier.padding(start = startPadding)
+                    Column(Modifier.fillMaxWidth().then(footerModifier)) {
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth().then(footerModifier),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.Center,
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2563,6 +2567,8 @@ fun ReplyItemView(
                         onLike = effectiveOnLikeClick,
                         onHate = effectiveOnHateClick,
                     )
+                    }
+                    threadBranchAction?.invoke()
                 }
 
                 // Sub-comments (Threaded view)
