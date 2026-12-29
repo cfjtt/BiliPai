@@ -341,6 +341,7 @@ object DynamicRepository {
         offset: String = "",
         updateBaseline: String = "",
         hostMid: Long? = null,
+        includeCommentPreviews: Boolean = true,
     ): Result<DynamicFeedFetchResult> = withContext(Dispatchers.IO) {
         val identity = TokenManager.accountIdentity.value
         try {
@@ -396,7 +397,7 @@ object DynamicRepository {
                 }
                 if (!fetchNext) break
             }
-            val enriched = DynamicCommentPreviewRepository.enrich(items)
+            val enriched = if (includeCommentPreviews) DynamicCommentPreviewRepository.enrich(items) else items
             ensureCurrentAccount(identity)
             Result.success(DynamicFeedFetchResult(
                 items = enriched,
