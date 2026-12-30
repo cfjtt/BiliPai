@@ -89,7 +89,7 @@ import com.android.purebilibili.core.ui.AppStatusPillBus
 internal fun VideoDetailPhoneAutoRotateEffects(
     context: Context,
     activity: Activity?,
-    autoRotateEnabled: Boolean,
+    appOrientationPolicy: com.android.purebilibili.core.store.AppOrientationPolicy,
     sensorAutoRotateEnabled: Boolean,
     systemAutoRotateEnabled: Boolean,
     isFullscreenMode: Boolean,
@@ -114,6 +114,7 @@ internal fun VideoDetailPhoneAutoRotateEffects(
     lastPortraitAppliedAtMsState: MutableState<Long?>,
 ) {
     PhoneAutoRotateSensorEffect(
+        appOrientationPolicy = appOrientationPolicy,
         activity = activity,
         displayContext = displayContext,
         enabled = orientationRequestsAllowed &&

@@ -2424,6 +2424,7 @@ internal fun VideoDetailScreenStateHolder(
             activity = activity,
             displayContext = displayContext,
             fullscreenMode = fullscreenMode,
+            systemAutoRotateEnabled = systemAutoRotateEnabled,
             appOrientationPolicy = appOrientationPolicy,
         )
     }
@@ -2502,7 +2503,7 @@ internal fun VideoDetailScreenStateHolder(
     VideoDetailPhoneAutoRotateEffectsHost(
         context = context,
         activity = activity,
-        autoRotateEnabled = autoRotateEnabled,
+        appOrientationPolicy = appOrientationPolicy,
         sensorAutoRotateEnabled = sensorAutoRotateEnabled,
         systemAutoRotateEnabled = systemAutoRotateEnabled,
         isFullscreenMode = isFullscreenMode,
@@ -2843,6 +2844,7 @@ internal fun VideoDetailScreenStateHolder(
             orientationPolicyDevice = orientationPolicyDevice,
             fullscreenMode = fullscreenMode,
             horizontalAdaptationEnabled = effectiveHorizontalAdaptation,
+            systemAutoRotateEnabled = systemAutoRotateEnabled,
             appOrientationPolicy = appOrientationPolicy,
             displayContext = displayContext,
             fullscreenRequestState = fullscreenRequestState,
@@ -3048,6 +3050,8 @@ internal fun VideoDetailScreenStateHolder(
             val engagementState by engagementStateHandle
             val sponsorSegment by detailSettingsState.sponsorSegmentHandle
             val showSponsorSkipButton by detailSettingsState.showSponsorSkipButtonHandle
+            val sponsorUndoSkipState by detailSettingsState.sponsorUndoSkipStateHandle
+            val sponsorMuteBannerState by detailSettingsState.sponsorMuteBannerStateHandle
             val sponsorContributionState by detailSettingsState.sponsorContributionStateHandle
             val sleepTimerMinutes by playerHandlesAndQueue.sleepTimerMinutesHandle
             val showDanmakuDialog by inputState.showDanmaku
@@ -3100,6 +3104,8 @@ internal fun VideoDetailScreenStateHolder(
             residentCoverSource = residentCoverSource,
             sponsorSegment = sponsorSegment,
             showSponsorSkipButton = showSponsorSkipButton,
+            sponsorUndoSkipState = sponsorUndoSkipState,
+            sponsorMuteBannerState = sponsorMuteBannerState,
             sponsorContributionState = sponsorContributionState,
             sleepTimerMinutes = sleepTimerMinutes,
             viewPoints = playerHandlesAndQueue.viewPointsHandle.value,
@@ -4666,6 +4672,7 @@ private fun applyVideoDetailContinuousFullscreenDecision(
     activity: Activity?,
     displayContext: AppDisplayContext,
     fullscreenMode: FullscreenMode,
+    systemAutoRotateEnabled: Boolean,
     appOrientationPolicy: AppOrientationPolicy,
 ) {
     var continuousPlayerPhase by continuousPlayerPhaseState
@@ -4692,7 +4699,7 @@ private fun applyVideoDetailContinuousFullscreenDecision(
         }
         ContinuousPlayerOrientationRequest.Portrait -> {
             fullscreenRequest = VideoDetailFullscreenRequest.None
-            if (appOrientationPolicy == com.android.purebilibili.core.store.AppOrientationPolicy.AUTO) {
+            if (shouldHoldPortraitAfterPhoneExit(appOrientationPolicy, systemAutoRotateEnabled)) {
                 manualPortraitHoldActive = true
                 activity?.applyPlayerRequestedOrientation(
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
@@ -5105,6 +5112,7 @@ private fun changeVideoDetailFullscreen(
     orientationPolicyDevice: Boolean,
     fullscreenMode: FullscreenMode,
     horizontalAdaptationEnabled: Boolean,
+    systemAutoRotateEnabled: Boolean,
     appOrientationPolicy: AppOrientationPolicy,
     displayContext: AppDisplayContext,
     fullscreenRequestState: MutableState<VideoDetailFullscreenRequest>,
@@ -5159,6 +5167,7 @@ private fun changeVideoDetailFullscreen(
         isVerticalVideo = isVerticalVideo,
         preferPortraitForFlatFoldable = false,
         horizontalAdaptationEnabled = horizontalAdaptationEnabled,
+        systemAutoRotateEnabled = systemAutoRotateEnabled,
         appOrientationPolicy = appOrientationPolicy,
         displayContext = displayContext,
         onFullscreenRequestChange = { request ->
@@ -5466,6 +5475,10 @@ private fun createVideoDetailPlaybackActions(
     skipListedSponsorSegment = viewModel::skipSponsorSegment,
     dismissSponsorSkipButton = viewModel::dismissSponsorSkipButton,
     voteSponsorSegment = viewModel::voteCurrentSponsorSegment,
+    undoSponsorSkip = viewModel::undoLastSponsorSkip,
+    dismissSponsorUndoSkip = viewModel::dismissSponsorUndoSkip,
+    voteSponsorUndoSkip = viewModel::voteSponsorUndoSkip,
+    unmuteSponsorSegmentNow = viewModel::unmuteSponsorSegmentNow,
     openSponsorContributionEditor = viewModel::openSponsorContributionEditor,
     markWholeVideoAsSponsor = viewModel::markWholeVideoAsSponsor,
     editSponsorContribution = viewModel::editSponsorContribution,
@@ -5669,6 +5682,8 @@ private class VideoDetailSettingsAndOverlayState(
     val hazeState: dev.chrisbanes.haze.HazeState,
     val sponsorSegmentHandle: State<com.android.purebilibili.data.model.response.SponsorSegment?>,
     val showSponsorSkipButtonHandle: State<Boolean>,
+    val sponsorUndoSkipStateHandle: State<com.android.purebilibili.feature.video.viewmodel.SponsorUndoSkipUiState?>,
+    val sponsorMuteBannerStateHandle: State<com.android.purebilibili.feature.video.viewmodel.SponsorMuteBannerUiState?>,
     val sponsorContributionStateHandle: State<com.android.purebilibili.feature.video.viewmodel.SponsorContributionUiState>,
 )
 
@@ -5718,6 +5733,8 @@ private fun rememberVideoDetailSettingsAndOverlayState(
     val hazeState = rememberRecoverableHazeState()
     val sponsorSegmentHandle = viewModel.currentSponsorSegment.collectAsStateWithLifecycle()
     val showSponsorSkipButtonHandle = viewModel.showSkipButton.collectAsStateWithLifecycle()
+    val sponsorUndoSkipStateHandle = viewModel.sponsorUndoSkipUiState.collectAsStateWithLifecycle()
+    val sponsorMuteBannerStateHandle = viewModel.sponsorMuteBannerUiState.collectAsStateWithLifecycle()
     val sponsorContributionStateHandle = viewModel.sponsorContributionUiState.collectAsStateWithLifecycle()
     return remember(
         commentMemberDecorationsEnabledHandle,
@@ -5730,6 +5747,8 @@ private fun rememberVideoDetailSettingsAndOverlayState(
         hazeState,
         sponsorSegmentHandle,
         showSponsorSkipButtonHandle,
+        sponsorUndoSkipStateHandle,
+        sponsorMuteBannerStateHandle,
         sponsorContributionStateHandle,
     ) {
         VideoDetailSettingsAndOverlayState(
@@ -5743,6 +5762,8 @@ private fun rememberVideoDetailSettingsAndOverlayState(
             hazeState = hazeState,
             sponsorSegmentHandle = sponsorSegmentHandle,
             showSponsorSkipButtonHandle = showSponsorSkipButtonHandle,
+            sponsorUndoSkipStateHandle = sponsorUndoSkipStateHandle,
+            sponsorMuteBannerStateHandle = sponsorMuteBannerStateHandle,
             sponsorContributionStateHandle = sponsorContributionStateHandle,
         )
     }
@@ -5765,7 +5786,7 @@ private fun VideoDetailExternalQueueVisibilityEffect(
 private fun VideoDetailPhoneAutoRotateEffectsHost(
     context: android.content.Context,
     activity: android.app.Activity?,
-    autoRotateEnabled: Boolean,
+    appOrientationPolicy: AppOrientationPolicy,
     sensorAutoRotateEnabled: Boolean,
     systemAutoRotateEnabled: Boolean,
     isFullscreenMode: Boolean,
@@ -5792,7 +5813,7 @@ private fun VideoDetailPhoneAutoRotateEffectsHost(
     VideoDetailPhoneAutoRotateEffects(
         context = context,
         activity = activity,
-        autoRotateEnabled = autoRotateEnabled,
+        appOrientationPolicy = appOrientationPolicy,
         sensorAutoRotateEnabled = sensorAutoRotateEnabled,
         systemAutoRotateEnabled = systemAutoRotateEnabled,
         isFullscreenMode = isFullscreenMode,
