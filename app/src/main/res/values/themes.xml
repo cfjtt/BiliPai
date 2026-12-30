@@ -6,7 +6,7 @@
     <color name="splash_bilipai_white_background">#EAF8FD</color>
     
     <!-- 🚀 启动屏主题 (浅色模式) - 使用白色背景 -->
-    <style name="Theme.PureBiliBili" parent="Theme.SplashScreen.IconBackground">
+    <style name="Theme.PureBiliBili" parent="Theme.SplashScreen">
         <!-- 🎨 Splash Screen 背景色 - 浅色模式使用白色 -->
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_no_icon</item>
@@ -76,8 +76,6 @@
 
     <style name="Theme.PureBiliBili.Splash.NoIcon" parent="Theme.PureBiliBili">
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_no_icon</item>
-        <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <item name="windowSplashScreenAnimationDuration">0</item>
     </style>
     
     <!-- 主应用主题 (浅色模式) -->

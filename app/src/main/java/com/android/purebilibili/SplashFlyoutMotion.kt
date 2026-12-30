@@ -196,24 +196,8 @@ internal fun splashOverlayFadeScale(overlayAlpha: Float): Float {
     return 1f + SPLASH_OVERLAY_FADE_ZOOM * (1f - alpha)
 }
 
-internal fun splashFlyoutCornerRadiusPx(sizePx: Int): Float {
-    return sizePx.coerceAtLeast(0) * 0.24f
-}
-
-internal fun resolveSplashFlyoutTargetSizePx(
-    systemIconWidthPx: Int,
-    systemIconHeightPx: Int,
-    density: Float,
-): Int {
+internal fun canAnimateSplashIcon(widthPx: Int, heightPx: Int, density: Float): Boolean {
     val safeDensity = density.coerceAtLeast(0.1f)
-    return if (hasSplashFlyoutIconSize(systemIconWidthPx, systemIconHeightPx, safeDensity)) {
-        minOf(systemIconWidthPx, systemIconHeightPx)
-    } else {
-        (112f * safeDensity).roundToInt().coerceAtLeast(1)
-    }
-}
-
-internal fun hasSplashFlyoutIconSize(widthPx: Int, heightPx: Int, density: Float): Boolean {
     val shortSidePx = minOf(widthPx, heightPx)
     return maxOf(widthPx, heightPx) <= shortSidePx * 1.2f && shortSidePx / density in 72f..160f
 }
@@ -223,18 +207,14 @@ internal fun splashProgressAfter(progress: Float, start: Float): Float =
 
 internal enum class SplashFlyoutTargetType {
     SYSTEM_ICON,
-    FALLBACK_ICON,
     SPLASH_ROOT
 }
 
-internal fun resolveSplashFlyoutTargetType(
-    hasSystemIcon: Boolean,
-    hasFallbackIcon: Boolean
-): SplashFlyoutTargetType {
-    return when {
-        hasSystemIcon -> SplashFlyoutTargetType.SYSTEM_ICON
-        hasFallbackIcon -> SplashFlyoutTargetType.FALLBACK_ICON
-        else -> SplashFlyoutTargetType.SPLASH_ROOT
+internal fun resolveSplashFlyoutTargetType(hasSystemIcon: Boolean): SplashFlyoutTargetType {
+    return if (hasSystemIcon) {
+        SplashFlyoutTargetType.SYSTEM_ICON
+    } else {
+        SplashFlyoutTargetType.SPLASH_ROOT
     }
 }
 

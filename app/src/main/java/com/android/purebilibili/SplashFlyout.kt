@@ -15,7 +15,6 @@ private const val TAG = "SplashFlyout"
 internal fun Context.exitSplash(
     provider: SplashScreenViewProvider,
     animate: Boolean,
-    iconResId: Int,
     onBackgroundFade: () -> Unit,
     onRemoved: () -> Unit,
 ) {
@@ -36,7 +35,7 @@ internal fun Context.exitSplash(
     try {
         startSplashCrossFade(provider, iconResId, onBackgroundFade, ::finish)
     } catch (error: RuntimeException) {
-        Logger.w(TAG, "Splash setup failed", error)
+        Logger.w(TAG, "Splash exit animation failed", error)
         finish()
     }
 }
@@ -48,7 +47,6 @@ internal fun Context.exitSplash(
  */
 private fun Context.startSplashCrossFade(
     provider: SplashScreenViewProvider,
-    iconResId: Int,
     onBackgroundFade: () -> Unit,
     finish: () -> Unit,
 ) {
@@ -72,7 +70,7 @@ private fun Context.startSplashCrossFade(
             splashView.alpha = 1f - animation.animatedFraction
         }
     }
-    // 首次绘制前窗口也可能被移除，此时 doOnPreDraw 不会再运行。
+
     val mainHandler = Handler(Looper.getMainLooper())
     val detachListener = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = Unit
