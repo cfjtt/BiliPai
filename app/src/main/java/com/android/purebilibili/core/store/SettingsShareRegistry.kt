@@ -12,6 +12,7 @@ import com.android.purebilibili.core.store.SettingsManager.MiniPlayerMode
 import com.android.purebilibili.core.ui.resolveAppIconStylePreference
 import com.android.purebilibili.core.ui.resolveAppListItemStylePreference
 import com.android.purebilibili.core.store.home.dynamicUpListVisiblePreferencesKey
+import com.android.purebilibili.core.store.home.dynamicUpListShowSelfPreferencesKey
 import com.android.purebilibili.core.store.home.dynamicCommentPreviewVisiblePreferencesKey
 import com.android.purebilibili.core.store.home.glassPopupPalettePreferencesKey
 import com.android.purebilibili.core.store.home.liquidGlassReadabilityModePreferencesKey
@@ -438,6 +439,10 @@ internal object SettingsShareRegistry {
                 KEY_LIQUID_GLASS_CHROMATIC_ABERRATION,
                 SettingsShareSection.APPEARANCE,
             ),
+            BooleanShareablePreferenceDefinition(
+                KEY_LIQUID_GLASS_FULL_EDGE_DRAG_DISPERSION,
+                SettingsShareSection.APPEARANCE,
+            ),
             FloatShareablePreferenceDefinition(
                 KEY_LIQUID_GLASS_CONTENT_DISTORTION,
                 SettingsShareSection.APPEARANCE,
@@ -814,6 +819,7 @@ internal object SettingsShareRegistry {
                 SettingsShareSection.NAVIGATION
             ),
             BooleanShareablePreferenceDefinition(dynamicUpListVisiblePreferencesKey, SettingsShareSection.NAVIGATION),
+            BooleanShareablePreferenceDefinition(dynamicUpListShowSelfPreferencesKey, SettingsShareSection.NAVIGATION),
             BooleanShareablePreferenceDefinition(
                 dynamicCommentPreviewVisiblePreferencesKey,
                 SettingsShareSection.NAVIGATION
@@ -852,6 +858,7 @@ internal object SettingsShareRegistry {
             glassPopupPalettePreferencesKey.name,
             KEY_LIQUID_GLASS_CONTENT_READABILITY.name,
             KEY_LIQUID_GLASS_CHROMATIC_ABERRATION.name,
+            KEY_LIQUID_GLASS_FULL_EDGE_DRAG_DISPERSION.name,
             KEY_LIQUID_GLASS_CONTENT_DISTORTION.name,
         )
         }
@@ -901,6 +908,7 @@ internal object SettingsShareRegistry {
             contentReadability = preferences[KEY_LIQUID_GLASS_CONTENT_READABILITY],
             chromaticAberration = preferences[KEY_LIQUID_GLASS_CHROMATIC_ABERRATION],
             contentDistortion = preferences[KEY_LIQUID_GLASS_CONTENT_DISTORTION],
+            fullEdgeDragDispersion = preferences[KEY_LIQUID_GLASS_FULL_EDGE_DRAG_DISPERSION],
         )
         return linkedMapOf(
             KEY_LIQUID_CONTROLS_USE_THEME_COLOR.name to JsonPrimitive(
@@ -946,6 +954,9 @@ internal object SettingsShareRegistry {
             ),
             KEY_LIQUID_GLASS_CHROMATIC_ABERRATION.name to JsonPrimitive(
                 advancedSettings.chromaticAberration
+            ),
+            KEY_LIQUID_GLASS_FULL_EDGE_DRAG_DISPERSION.name to JsonPrimitive(
+                advancedSettings.fullEdgeDragDispersion
             ),
             KEY_LIQUID_GLASS_CONTENT_DISTORTION.name to JsonPrimitive(
                 advancedSettings.contentDistortion

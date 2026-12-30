@@ -3332,6 +3332,7 @@ fun AppNavigation(
                         scrollChannels = scrollChannels,
                         hazeState = if (isBottomBarBlurEnabled) mainHazeState else null,
                         visibleItems = visibleBottomBarItems,
+                        homeSettings = bottomBarHomeSettings,
                         appNavigationSettings = appNavigationSettings,
                         uiSkinDecoration = bottomBarUiSkinDecoration,
                         onAccountSwitchClick = if (appNavigationSettings.sidebarAccountSwitcherEnabled) {
@@ -6375,6 +6376,7 @@ fun AppNavigation(
                     scrollChannels = scrollChannels,
                     hazeState = if (isBottomBarBlurEnabled) mainHazeState else null,
                     visibleItems = visibleBottomBarItems,
+                    homeSettings = bottomBarHomeSettings,
                     appNavigationSettings = appNavigationSettings,
                     uiSkinDecoration = bottomBarUiSkinDecoration,
                     onAccountSwitchClick = if (appNavigationSettings.sidebarAccountSwitcherEnabled) {
@@ -8083,6 +8085,7 @@ private fun AppNavigationSideBarSlot(
     scrollChannels: AppNavigationScrollChannels,
     hazeState: dev.chrisbanes.haze.HazeState?,
     visibleItems: List<BottomNavItem>,
+    homeSettings: com.android.purebilibili.core.store.HomeSettings,
     appNavigationSettings: com.android.purebilibili.core.store.AppNavigationSettings,
     uiSkinDecoration: com.android.purebilibili.feature.home.components.BottomBarUiSkinDecoration?,
     onAccountSwitchClick: (() -> Unit)?,
@@ -8120,6 +8123,7 @@ private fun AppNavigationSideBarSlot(
                 visibleItems = visibleItems,
                 itemColorIndices = appNavigationSettings.bottomBarItemColors,
                 itemLabels = appNavigationSettings.bottomBarItemLabels,
+                homeSettings = homeSettings,
                 uiSkinDecoration = uiSkinDecoration,
                 sidebarExpanded = appNavigationSettings.sidebarExpanded,
                 isRightSidebar = isRightSidebar,
