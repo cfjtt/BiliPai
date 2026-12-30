@@ -1154,6 +1154,7 @@ fun OfflineVideoPlayerScreen(
             offlineFullscreenMode != FullscreenMode.VERTICAL &&
             !(offlineFullscreenMode == FullscreenMode.AUTO && isVerticalVideo)
     com.android.purebilibili.feature.video.screen.PhoneAutoRotateSensorEffect(
+        appOrientationPolicy = appOrientationPolicy,
         activity = activity,
         displayContext = displayContext,
         enabled = fullscreenMode != null && !isScreenLocked,
