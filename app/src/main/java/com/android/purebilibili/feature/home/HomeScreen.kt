@@ -2652,6 +2652,7 @@ private fun rememberHomeVideoClickHandlers(
                     firstVisibleVideoKey = gridState.firstVisibleVideoKey(),
                     viewportWidthPx = gridState.viewportWidthPx,
                     columns = gridState.activeColumns,
+                    anchorItemViewportY = gridState.firstVisibleItemViewportY(),
                 )
             }
             feedNavigation.onVideoClick(request) {
