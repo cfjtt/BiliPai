@@ -226,4 +226,47 @@ class LiveContentFilterProjectionTest {
         )
     }
 
+
+    @Test
+    fun liveAreaBlocksMatchParentAreaAndRespectRecommendOnlyOnAreaTabs() = runBlocking {
+        val virtualRoom = target.copy(roomId = 10L, areaName = "虚拟日常", parentAreaName = "虚拟主播")
+        val normalRoom = control.copy(roomId = 11L, areaName = "手工", parentAreaName = "生活")
+        val raw = MutableStateFlow(
+            LiveListUiState(
+                selectedAreaIndex = LIVE_HOME_RECOMMEND_INDEX,
+                contentItems = listOf(virtualRoom, normalRoom),
+            ),
+        )
+        val snapshots = MutableStateFlow(
+            ContentFilterSnapshot(
+                keywordFilteringEnabled = true,
+                liveAreaBlocksRecommendOnly = true,
+                liveBlocks = LiveBlockRules(areas = setOf("虚拟主播")),
+            )
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val ui = raw.filteredLiveContent(scope, snapshots)
+            val rec = withTimeout(5000L) {
+                ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(11L) }
+            }
+            assertEquals(listOf(11L), rec.contentItems.map(LiveRoomItem::roomId))
+
+            raw.value = raw.value.copy(selectedAreaIndex = 2)
+            val areaTab = withTimeout(5000L) {
+                ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(10L, 11L) }
+            }
+            assertEquals(listOf(10L, 11L), areaTab.contentItems.map(LiveRoomItem::roomId))
+
+            snapshots.value = snapshots.value.copy(liveAreaBlocksRecommendOnly = false)
+            val areaTabBlocked = withTimeout(5000L) {
+                ui.first { it.contentItems.map(LiveRoomItem::roomId) == listOf(11L) }
+            }
+            assertEquals(listOf(11L), areaTabBlocked.contentItems.map(LiveRoomItem::roomId))
+        } finally {
+            scope.cancel()
+            ContentFilterHistory.clear(FilteredContentKind.LIVE)
+        }
+    }
+
 }
