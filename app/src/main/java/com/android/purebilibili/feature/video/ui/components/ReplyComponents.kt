@@ -3765,7 +3765,7 @@ internal fun normalizeHttpImageUrl(url: String?): String {
 
 internal fun resolveDecorationImageUrl(url: String?): String {
     val trimmed = url?.trim().orEmpty()
-    if (trimmed.startsWith("file://") || trimmed.startsWith("/")) return trimmed
+    if (trimmed.startsWith("file://") || (trimmed.startsWith("/") && !trimmed.startsWith("//"))) return trimmed
     return normalizeHttpImageUrl(trimmed)
 }
 
