@@ -4353,38 +4353,6 @@ fun CommentPictures(
     }
 }
 
-@Composable
-private fun BoxScope.CommentPictureTopRightBadge(
-    picture: ReplyPicture,
-    showBadge: Boolean,
-    imageLoader: ImageLoader,
-    isGridCell: Boolean,
-) {
-    val badgeUrl = remember(picture.topRightIcon, showBadge) {
-        com.android.purebilibili.data.repository.resolveCommentPictureTopRightIconUrl(
-            picture = picture,
-            showBadge = showBadge,
-        )
-    } ?: return
-    val context = LocalContext.current
-    val request = remember(badgeUrl, context) {
-        ImageRequest.Builder(context)
-            .data(badgeUrl)
-            .crossfade(false)
-            .build()
-    }
-    PageAwareAsyncImage(
-        model = request,
-        contentDescription = null,
-        imageLoader = imageLoader,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .padding(if (isGridCell) 4.dp else 6.dp)
-            .height(if (isGridCell) 16.dp else 20.dp),
-    )
-}
-
 /** 评论时间行：去掉「IP归属地：」前缀并以紧凑圆角标签展示 IP 与性别，避免窄屏或大字下拆字折行。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
