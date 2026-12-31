@@ -6449,6 +6449,7 @@ fun AppNavigation(
                 canShowProcessMemoryOverlay = hostWindowFocused && hostWindowResumed && !isInPipMode &&
                     !entryDialogsBlocked && currentNavigation3Key != BiliPaiNavKey.ProcessMemory,
                 onNavItemClick = handleNavItemClick,
+                onBottomReselect = performBottomReselect,
                 onSearchClick = { requestSearchFromBottomBar() },
                 onSearchKeywordSubmit = submitBottomBarSearchKeyword,
                 onNavigateToSystemCardWindowOrPush = { key, useRecorded ->
@@ -8119,6 +8120,9 @@ private fun AppNavigationSideBarSlot(
                         DynamicScrollRequest.SCROLL_TO_TOP_AND_REFRESH
                     )
                 },
+                onHistoryDoubleTap = {
+                    scrollChannels.historyRefreshChannel.trySend(Unit)
+                },
                 hazeState = hazeState,
                 visibleItems = visibleItems,
                 itemColorIndices = appNavigationSettings.bottomBarItemColors,
@@ -8206,6 +8210,7 @@ private fun androidx.compose.foundation.layout.BoxScope.AppNavigationBottomChrom
     imagePreviewPageMotion: com.android.purebilibili.feature.dynamic.components.ImagePreviewPageMotion,
     canShowProcessMemoryOverlay: Boolean,
     onNavItemClick: (BottomNavItem) -> Unit,
+    onBottomReselect: (BottomNavItem) -> Unit,
     onSearchClick: () -> Unit,
     onSearchKeywordSubmit: (String) -> Unit,
     onNavigateToSystemCardWindowOrPush: (BiliPaiNavKey, Boolean) -> Unit,
@@ -8326,6 +8331,9 @@ private fun androidx.compose.foundation.layout.BoxScope.AppNavigationBottomChrom
                 onNavItemClick = onNavItemClick,
                 homeScrollChannel = scrollChannels.homeScrollChannel,
                 dynamicScrollChannel = scrollChannels.dynamicScrollChannel,
+                onHomeDoubleTap = { onBottomReselect(BottomNavItem.HOME) },
+                onDynamicDoubleTap = { onBottomReselect(BottomNavItem.DYNAMIC) },
+                onHistoryDoubleTap = { onBottomReselect(BottomNavItem.HISTORY) },
                 onSearchClick = onSearchClick,
                 onSearchKeywordSubmit = onSearchKeywordSubmit,
                 bottomBarSearchSuggestionEnabled = bottomBarSearchAutocompleteEnabled,

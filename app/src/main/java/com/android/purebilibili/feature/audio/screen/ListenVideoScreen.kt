@@ -204,7 +204,6 @@ internal fun ListenVideoRoute(
     val sectionPrefs = remember(hiddenSectionsRaw, defaultSectionRaw) {
         reconcileListenVideoSectionPreferences(hiddenSectionsRaw, defaultSectionRaw)
     }
-    val prefsScope = rememberCoroutineScope()
 
     LaunchedEffect(sectionPrefsLoaded, sectionPrefs) {
         if (sectionPrefsLoaded) {

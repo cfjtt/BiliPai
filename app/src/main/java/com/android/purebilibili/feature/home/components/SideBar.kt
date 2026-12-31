@@ -199,6 +199,7 @@ fun FrostedSideBar(
                     hazeState = hazeState,
                     onHomeDoubleTap = onHomeDoubleTap,
                     onDynamicDoubleTap = onDynamicDoubleTap,
+                    onHistoryDoubleTap = onHistoryDoubleTap,
                     visibleItems = visibleItems,
                     itemLabels = itemLabels,
                     uiSkinDecoration = uiSkinDecoration,

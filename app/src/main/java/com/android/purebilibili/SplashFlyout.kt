@@ -33,7 +33,7 @@ internal fun Context.exitSplash(
     }
     if (!animate) return finish()
     try {
-        startSplashCrossFade(provider, iconResId, onBackgroundFade, ::finish)
+        startSplashCrossFade(provider, onBackgroundFade, ::finish)
     } catch (error: RuntimeException) {
         Logger.w(TAG, "Splash exit animation failed", error)
         finish()
@@ -53,7 +53,6 @@ private fun Context.startSplashCrossFade(
     val splashView = provider.view
     val targetType = resolveSplashFlyoutTargetType(
         hasSystemIcon = provider.iconView != null,
-        hasFallbackIcon = iconResId != 0,
     )
     val durationMs = splashSystemFadeDurationMs()
     Logger.d(TAG, "Splash exit crossfade: target=$targetType, duration=${durationMs}ms")
