@@ -12,19 +12,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** 听视频/音乐播放记录：最近播放列表（含播放次数）+ 冷启动续播会话。 */
-@Serializable
-data class PlayHistoryEntry(
-    val bvid: String,
-    val cid: Long = 0L,
-    val title: String = "",
-    val cover: String = "",
-    val owner: String = "",
-    val durationSec: Long = 0L,
-    val playCount: Int = 1,
-    val lastPlayedAtMs: Long = 0L
-)
-
 @Serializable
 data class PlayLastSession(
     val bvid: String,
