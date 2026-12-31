@@ -4327,6 +4327,8 @@ private fun VideoPageItem(
                 anime4kActive = enhancement.pipelineActive,
                 isInPipMode = isInPipMode,
                 fullscreenAmbientGlowEnabled = portraitAmbient?.layoutEnabled == true,
+                exposesLetterboxOutsideVideo = !portraitPagerFillContainer ||
+                    (aspectRatio != VideoAspectRatio.FILL && aspectRatio != VideoAspectRatio.STRETCH),
             ) && !isAudioOnly
         val portraitDanmakuSurfaceVisible = portraitDanmakuVisible && (
             !useIndependentPortraitDanmakuSurface ||

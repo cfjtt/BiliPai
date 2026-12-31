@@ -641,16 +641,10 @@ internal fun VideoPlayerDanmakuLayerHost(
     val hdrDanmakuComposeRenderEffect = remember(danmakuBrightnessFactor) {
         createDanmakuBrightnessRenderEffect(danmakuBrightnessFactor)
     }
-    // 独立弹幕 SurfaceView 会挖空窗口中弹幕视口覆盖的区域。全屏自动比例下，
-    // 弹幕视口可覆盖黑边，因此氛围光开启时让弹幕留在窗口绘制层。
+    // 独立弹幕 SurfaceView 会挖空窗口中弹幕视口覆盖的区域。全屏自动比例或视频比例与视口不一致时，
+    // 弹幕视口会覆盖视频外留白区域，需留在窗口绘制层避免切后台/旋转露出窗口底色白块。
     val fullscreenAmbientGlowEnabled = isFullscreen &&
         LocalAmbientPresentation.current?.layoutEnabled == true
-    val useIndependentSurface = shouldUseIndependentDanmakuSurface(
-        useTextureVideoSurface = useTextureVideoSurface,
-        anime4kActive = anime4kActive,
-        isInPipMode = isInPipMode,
-        fullscreenAmbientGlowEnabled = fullscreenAmbientGlowEnabled,
-    )
     val renderingPaused = !shouldShowDanmakuLayer ||
         !danmakuRenderWorkActive ||
         pauseDanmakuForTransition
@@ -699,14 +693,20 @@ internal fun VideoPlayerDanmakuLayerHost(
         // 而是直接透出窗口下方内容（进场转场期间即首页）。非全屏 FIT 时把弹幕视口收窄到
         // 与原生 FIT 视频画面等大并居中，洞只落在不透明的视频 Surface 上，两侧留白由
         // 不透明窗口底色绘制，避免转场期间两侧黑边漏出下层页面。
+        val preliminaryIndependentSurface = shouldUseIndependentDanmakuSurface(
+            useTextureVideoSurface = useTextureVideoSurface,
+            anime4kActive = anime4kActive,
+            isInPipMode = isInPipMode,
+            fullscreenAmbientGlowEnabled = fullscreenAmbientGlowEnabled,
+        )
         val viewportLayout = remember(
             containerViewportLayout,
             viewportAspectRatio,
             videoSizeState,
             isFullscreen,
-            useIndependentSurface,
+            preliminaryIndependentSurface,
         ) {
-            if (!isFullscreen && useIndependentSurface) {
+            if (!isFullscreen && preliminaryIndependentSurface) {
                 resolveAnime4kOutputSurfaceLayout(
                     viewportLayout = containerViewportLayout,
                     aspectRatio = viewportAspectRatio,
@@ -717,6 +717,22 @@ internal fun VideoPlayerDanmakuLayerHost(
                 containerViewportLayout
             }
         }
+        // 弹幕视口覆盖视频外留白时保持窗口层绘制，避免旋转/切后台露出窗口底色白块（#1585）。
+        val exposesLetterboxOutsideVideo = com.android.purebilibili.feature.video.danmaku
+            .doesDanmakuViewportExposeLetterbox(
+                viewportWidth = viewportLayout.width,
+                viewportHeight = viewportLayout.height,
+                videoWidth = videoSizeState.first,
+                videoHeight = videoSizeState.second,
+                aspectRatio = viewportAspectRatio,
+            )
+        val useIndependentSurface = shouldUseIndependentDanmakuSurface(
+            useTextureVideoSurface = useTextureVideoSurface,
+            anime4kActive = anime4kActive,
+            isInPipMode = isInPipMode,
+            fullscreenAmbientGlowEnabled = fullscreenAmbientGlowEnabled,
+            exposesLetterboxOutsideVideo = exposesLetterboxOutsideVideo,
+        )
         val independentSurfaceReady = !useIndependentSurface ||
             (videoSizeState.first > 0 && videoSizeState.second > 0)
         val danmakuSurfaceVisible = surfaceOverlayVisible && independentSurfaceReady
