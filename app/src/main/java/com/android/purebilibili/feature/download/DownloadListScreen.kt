@@ -829,6 +829,7 @@ fun DownloadListScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val entryKeys = displayEntries.map { it.key }
                 if (selectionMode) {
                     item(
                         key = "batch_management",

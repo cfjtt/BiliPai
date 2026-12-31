@@ -8070,6 +8070,8 @@ private fun BoxScope.VideoPlayerSectionInteractiveAndSuccessStage(
             ),
         )
     }
+}
+
 @Composable
 private fun rememberSectionInteractionSettings(
     context: android.content.Context,
