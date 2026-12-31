@@ -82,6 +82,6 @@ class SettingsAssistantCatalogPolicyTest {
         val serialized = body.toString()
         assertTrue(serialized.contains("BiliPai 设置分类总览"))
         assertTrue(serialized.contains("液态玻璃"))
-        assertTrue(serialized.contains("退出时停止播放"))
+        assertTrue(serialized.contains("离开播放页后停止"))
     }
 }

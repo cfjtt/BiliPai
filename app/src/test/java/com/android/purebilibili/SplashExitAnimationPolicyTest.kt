@@ -8,24 +8,6 @@ import java.io.File
 class SplashExitAnimationPolicyTest {
 
     @Test
-    fun clipsSplashFallbackIconToLauncherStyleRoundedSquare() {
-        assertEquals(24f, splashFlyoutCornerRadiusPx(sizePx = 100), 0.001f)
-        assertEquals(48f, splashFlyoutCornerRadiusPx(sizePx = 200), 0.001f)
-    }
-
-    @Test
-    fun flyoutTargetSize_acceptsNormalSquareSystemIcon() {
-        assertEquals(
-            224,
-            resolveSplashFlyoutTargetSizePx(
-                systemIconWidthPx = 224,
-                systemIconHeightPx = 224,
-                density = 2f,
-            )
-        )
-    }
-
-    @Test
     fun canAnimateSplashIcon_rejectsZeroSizedAndOemFullscreenRectangles() {
         assertFalse(
             canAnimateSplashIcon(

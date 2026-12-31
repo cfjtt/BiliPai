@@ -39,7 +39,7 @@ internal object LiveUpdateNotificationFactory {
     private const val CLIP_COMPLETED_TIMEOUT_MS = 15_000L
 
     fun ensureLiveUpdateChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (manager.getNotificationChannel(LIVE_UPDATE_NOTIFICATION_CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             LIVE_UPDATE_NOTIFICATION_CHANNEL_ID,
@@ -174,7 +174,7 @@ internal object LiveUpdateNotificationFactory {
         remainingCount: Int = 1,
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val notification = buildDownloadNotification(
             context = context,
             state = LiveUpdateDownloadState(
@@ -193,7 +193,7 @@ internal object LiveUpdateNotificationFactory {
         context: Context,
         taskId: String,
     ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.cancel(downloadPausedTag(taskId), DOWNLOAD_PAUSED_LIVE_UPDATE_NOTIFICATION_ID)
     }
 
@@ -205,7 +205,7 @@ internal object LiveUpdateNotificationFactory {
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         if (!LiveUpdatePreferences.isFeatureEnabledSync(context, LiveUpdateFeature.DOWNLOAD_AND_CLIP)) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureLiveUpdateChannel(context)
         val notification = buildDownloadNotification(
             context = context,
@@ -319,7 +319,7 @@ internal object LiveUpdateNotificationFactory {
     ) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         if (!LiveUpdatePreferences.isFeatureEnabledSync(context, LiveUpdateFeature.DOWNLOAD_AND_CLIP)) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureLiveUpdateChannel(context)
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(outputUri, mimeType)
@@ -368,7 +368,7 @@ internal object LiveUpdateNotificationFactory {
         contentIntent: PendingIntent?,
         routeToBackgroundService: Boolean = false,
     ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled() ||
             !LiveUpdatePreferences.isFeatureEnabledSync(context, LiveUpdateFeature.SLEEP_TIMER)
         ) {
@@ -386,7 +386,7 @@ internal object LiveUpdateNotificationFactory {
     }
 
     fun cancelSleepTimerNotification(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.cancel(SLEEP_TIMER_LIVE_UPDATE_NOTIFICATION_ID)
     }
 
@@ -500,7 +500,7 @@ internal object LiveUpdateNotificationFactory {
         seekForwardIntent: PendingIntent?,
         stopIntent: PendingIntent?,
     ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled() ||
             !LiveUpdatePreferences.isFeatureEnabledSync(context, LiveUpdateFeature.CAST)
         ) {
@@ -520,7 +520,7 @@ internal object LiveUpdateNotificationFactory {
     }
 
     fun cancelCastNotification(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.cancel(CAST_LIVE_UPDATE_NOTIFICATION_ID)
     }
 
@@ -655,7 +655,7 @@ internal object LiveUpdateNotificationFactory {
         context: Context,
         state: LiveUpdatePreviewState,
     ) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureLiveUpdateChannel(context)
         val clamped = state.progressPercent.coerceIn(0, 100)
         val contentText = when {
@@ -725,7 +725,7 @@ internal object LiveUpdateNotificationFactory {
     }
 
     fun cancelPreviewNotification(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.cancel(PREVIEW_LIVE_UPDATE_NOTIFICATION_ID)
     }
 

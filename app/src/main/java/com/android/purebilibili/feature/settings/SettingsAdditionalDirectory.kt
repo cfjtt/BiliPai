@@ -50,7 +50,7 @@ internal val additionalSettingsDirectory: List<PlaybackSettingItem>
         observeValue = null,
         aliases = listOf(
             "AI", "BiliPai AI", "AI助手", "AI 助手", "AI 设置助手", "问设置", "智能助手", "自由对话", "自定义提示词", "视频 AI",
-            "模型配置", "AI 配置", "导入模型", "API Key", "Magpie", "CC Switch", "中转站", "Ollama", "LM Studio",
+            "模型配置", "AI 配置", "导入模型", "API Key", "MCP", "Magpie", "CC Switch", "中转站", "Ollama", "LM Studio",
             "DeepSeek", "OpenAI", "Claude", "Anthropic", "Gemini", "OpenRouter", "Kimi", "Grok", "GLM", "通义千问", "硅基流动",
         ),
         target = SettingsSearchTarget.PLUGINS,

@@ -200,7 +200,7 @@ internal data class AiToolStreamResponse(
 )
 
 private val completeLeakedToolBlockPatterns = listOf(
-    Regex("""[<\uFF1C]\s*[\uFF5C|]{1,2}\s*DSML\s*[\uFF5C|]{1,2}\s*(?:function_)?calls\s*[>\uFF1E][\s\S]*?[<\uFF1C]\s*/\s*[\uFF5C|]{1,2}\s*DSML\s*[\uFF5C|]{1,2}\s*(?:function_)?calls\s*[>\uFF1E]""", RegexOption.IGNORE_CASE),
+    Regex("""[<\uFF1C]\s*(?:[\uFF5C|]\s*){1,2}DSML\s*(?:[\uFF5C|]\s*){1,2}(?:function_)?calls\s*[>\uFF1E][\s\S]*?[<\uFF1C]\s*/\s*(?:[\uFF5C|]\s*){1,2}DSML\s*(?:[\uFF5C|]\s*){1,2}(?:function_)?calls\s*[>\uFF1E]""", RegexOption.IGNORE_CASE),
     Regex("""[<\uFF1C]\s*[\uFF5C|]{1,2}\s*tool[\u2581_\s]?calls[\u2581_\s]?begin\s*[\uFF5C|]{1,2}\s*[>\uFF1E][\s\S]*?[<\uFF1C]\s*[\uFF5C|]{1,2}\s*tool[\u2581_\s]?calls[\u2581_\s]?end\s*[\uFF5C|]{1,2}\s*[>\uFF1E]""", RegexOption.IGNORE_CASE),
     Regex("""<\|tool_calls_section_begin\|>[\s\S]*?<\|tool_calls_section_end\|>""", RegexOption.IGNORE_CASE),
     Regex("""<tool_call>[\s\S]*?</tool_call>""", RegexOption.IGNORE_CASE),
@@ -208,12 +208,12 @@ private val completeLeakedToolBlockPatterns = listOf(
 )
 
 private val standaloneLeakedToolTagPattern = Regex(
-    """[<\uFF1C]\s*/?\s*[\uFF5C|]{1,2}\s*(?:DSML\s*[\uFF5C|]{1,2}[^>\uFF1E]*|tool[\u2581_\s]?(?:calls|call|sep)[^>\uFF1E]*)[>\uFF1E]""",
+    """[<\uFF1C]\s*/?\s*(?:[\uFF5C|]\s*){1,2}(?:DSML\s*(?:[\uFF5C|]\s*){1,2}[^>\uFF1E]*|tool[\u2581_\s]?(?:calls|call|sep)[^>\uFF1E]*)[>\uFF1E]""",
     RegexOption.IGNORE_CASE,
 )
 
 private val unclosedLeakedToolStartPattern = Regex(
-    """[<\uFF1C]\s*/?\s*(?:[\uFF5C|]{1,2}\s*(?:DSML|tool[\u2581_\s]?calls|tool_calls_section_begin)|(?:tool_call|function_calls)\b)""",
+    """[<\uFF1C]\s*/?\s*(?:(?:[\uFF5C|]\s*){1,2}(?:DSML|tool[\u2581_\s]?calls|tool_calls_section_begin)|(?:tool_call|function_calls)\b)""",
     RegexOption.IGNORE_CASE,
 )
 

@@ -399,8 +399,8 @@ class LivePlaybackPolicyTest {
 
     @Test
     fun `live media item locks playback speed to 1x to prevent resampling av drift`() {
+        // JVM 单测中 android.net.Uri.parse 为桩实现（返回 null），这里校验直播变速配置本身。
         val item = buildLiveMediaItem("https://hls.example.com/live.m3u8")
-        assertEquals("https://hls.example.com/live.m3u8", item.localConfiguration?.uri?.toString())
         assertEquals(1.0f, item.liveConfiguration.minPlaybackSpeed)
         assertEquals(1.0f, item.liveConfiguration.maxPlaybackSpeed)
     }
