@@ -1104,7 +1104,7 @@ class MiniPlayerManager private constructor(private val context: Context) :
             sleepLiveUpdateJob = null
             if (!remoteAudio.active) {
                 com.android.purebilibili.core.notification.liveupdate.LiveUpdateNotificationFactory
-                    .cancelSleepTimerNotification(context)
+                    .cancelSleepTimerNotificationIfPosted(context)
             }
             return
         }

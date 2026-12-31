@@ -11,6 +11,7 @@ import com.android.purebilibili.data.model.response.UgcSeason
 import com.android.purebilibili.data.model.response.UgcSection
 import com.android.purebilibili.data.model.response.ViewInfo
 import com.android.purebilibili.feature.video.player.ExternalPlaylistSource
+import com.android.purebilibili.feature.video.player.MiniPlayerManager
 import com.android.purebilibili.feature.video.player.PlaylistItem
 import com.android.purebilibili.feature.video.player.PlaylistManager
 import com.android.purebilibili.feature.video.playback.next.PiliPlaybackOrder
@@ -287,6 +288,10 @@ class PlayInOrderNextPolicyTest {
         block: (VideoPlaybackViewModel, (PlaybackCompletionBehavior) -> Unit, (ViewInfo) -> Unit) -> Unit
     ) {
         mockkObject(SettingsManager)
+        // 避免初始化真实 MiniPlayerManager 单例：其 init 会启动 Main 作用域的 DataStore 收集协程，
+        // 在测试 resetMain 后由 IO 线程恢复时抛出异常并污染后续用例。
+        mockkObject(MiniPlayerManager.Companion)
+        every { MiniPlayerManager.getInstance(any()) } returns mockk(relaxed = true)
         val application = mockk<Application>(relaxed = true)
         every { application.applicationContext } returns application
         every { SettingsManager.getPlaybackCdnPreference(application) } returns flowOf("base_url")
@@ -303,6 +308,7 @@ class PlayInOrderNextPolicyTest {
             block(owner, { behavior = it }, { state.value = VideoPlaybackUiState.Success(info = it, playUrl = "") })
         } finally {
             owner.viewModelScope.cancel()
+            unmockkObject(MiniPlayerManager.Companion)
             unmockkObject(SettingsManager)
         }
     }

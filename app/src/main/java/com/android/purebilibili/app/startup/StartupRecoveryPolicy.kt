@@ -1,8 +1,11 @@
 package com.android.purebilibili.app
 
-internal const val STARTUP_RECOVERY_THRESHOLD = 2
+// 连续 3 次启动未稳定才进入恢复模式：避免用户/系统在短时间内快速 force-stop 重启时误报，
+// 同时仍能在真正的启动崩溃循环中于第 3 次启动前拦住。
+internal const val STARTUP_RECOVERY_THRESHOLD = 3
 internal const val STARTUP_RECOVERY_WINDOW_MS = 5 * 60_000L
-internal const val STARTUP_STABLE_FOREGROUND_MS = 2_500L
+// 首帧后前台稳定 1.5s 即可确认启动成功并清除标记，缩短误判窗口。
+internal const val STARTUP_STABLE_FOREGROUND_MS = 1_500L
 private const val MARKER_FORMAT_VERSION = "v1"
 
 internal data class StartupRecoveryDecision(val failedAttempts: Int, val recover: Boolean)

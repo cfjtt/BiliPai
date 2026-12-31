@@ -16,27 +16,28 @@ class StartupRecoveryPolicyTest {
     ) = resolveStartupRecovery(attempts, pending, latched, sameBuild, 1_000L, 1_000L + elapsed)
 
     @Test
-    fun twoInterruptedLaunchesEnterRecoveryOnThirdLaunch() {
+    fun threeInterruptedLaunchesEnterRecoveryOnFourthLaunch() {
         assertFalse(decide(0, pending = false).recover)
         assertEquals(StartupRecoveryDecision(1, false), decide(1))
-        assertEquals(StartupRecoveryDecision(2, true), decide(2))
+        assertEquals(StartupRecoveryDecision(2, false), decide(2))
+        assertEquals(StartupRecoveryDecision(3, true), decide(3))
     }
 
     @Test
     fun healthyOrNormallyBackgroundedLaunchDoesNotAccumulateFailures() {
-        assertEquals(StartupRecoveryDecision(0, false), decide(2, pending = false))
+        assertEquals(StartupRecoveryDecision(0, false), decide(3, pending = false))
     }
 
     @Test
     fun staleMarkersClockRollbackAndNewBuildDoNotTriggerRecovery() {
-        assertFalse(decide(2, elapsed = STARTUP_RECOVERY_WINDOW_MS + 1).recover)
-        assertFalse(decide(2, elapsed = -1).recover)
-        assertFalse(decide(2, latched = true, sameBuild = false).recover)
+        assertFalse(decide(3, elapsed = STARTUP_RECOVERY_WINDOW_MS + 1).recover)
+        assertFalse(decide(3, elapsed = -1).recover)
+        assertFalse(decide(3, latched = true, sameBuild = false).recover)
     }
 
     @Test
     fun closingRecoveryDoesNotResumeBrokenStartupAutomatically() {
-        assertTrue(decide(2, pending = false, latched = true, elapsed = Long.MAX_VALUE / 2).recover)
+        assertTrue(decide(3, pending = false, latched = true, elapsed = Long.MAX_VALUE / 2).recover)
     }
 
     @Test

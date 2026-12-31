@@ -1,7 +1,13 @@
 package com.android.purebilibili.core.store
 
+import android.content.Context
+import android.content.SharedPreferences
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TodayWatchFeedbackStoreTest {
@@ -80,6 +86,38 @@ class TodayWatchFeedbackStoreTest {
 
         assertEquals(setOf("BV1"), snapshot.dislikedBvids)
         assertTrue(snapshot.dislikedCreatorMids.isEmpty())
+    }
+
+    @Test
+    fun snapshotIsCachedInMemoryUntilSavedOrCleared() {
+        val prefs = mockk<SharedPreferences>(relaxed = true)
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { editor.putString(any(), any()) } returns editor
+        every { editor.remove(any()) } returns editor
+        every { editor.commit() } returns true
+        every { prefs.edit() } returns editor
+        every { prefs.getString("feedback_payload_v1", null) } returns null
+        val context = mockk<Context>(relaxed = true)
+        every { context.applicationContext } returns context
+        every { context.getSharedPreferences("today_watch_feedback", Context.MODE_PRIVATE) } returns prefs
+
+        val first = TodayWatchFeedbackStore.getSnapshot(context)
+        val second = TodayWatchFeedbackStore.getSnapshot(context)
+        assertSame(first, second)
+        verify(exactly = 1) { prefs.getString("feedback_payload_v1", null) }
+
+        TodayWatchFeedbackStore.saveSnapshot(
+            context,
+            TodayWatchFeedbackSnapshot(dislikedBvids = setOf("BV1"), dislikedKeywords = setOf("吵闹")),
+        )
+        val afterSave = TodayWatchFeedbackStore.getSnapshot(context)
+        assertEquals(setOf("BV1"), afterSave.dislikedBvids)
+        assertEquals(setOf("吵闹"), afterSave.dislikedKeywords)
+        verify(exactly = 1) { prefs.getString("feedback_payload_v1", null) }
+
+        assertTrue(TodayWatchFeedbackStore.clear(context))
+        assertTrue(TodayWatchFeedbackStore.getSnapshot(context).dislikedBvids.isEmpty())
+        verify(exactly = 1) { prefs.getString("feedback_payload_v1", null) }
     }
 
     @Test

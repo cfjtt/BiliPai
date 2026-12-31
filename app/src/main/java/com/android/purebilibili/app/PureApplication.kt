@@ -413,6 +413,44 @@ class PureApplication :
             return
         }
         Logger.init(this)
+        initializeProcessObservers()
+
+        // StrictMode 必须装在任何业务代码之前，否则紧接着的 applyThemePreference()
+        // 里那次同步偏好读取就漏检了——而那恰恰是最该被看见的一处。
+        installStrictModeForDebugBuilds()
+
+        //  [关键] 必须在 super.onCreate() 之前设置！
+        // 这样系统在初始化时就能读取到正确的夜间模式配置
+        // 新用户内置默认值不再阻塞主线程:profile 不含 theme_mode/语言键,
+        // applyThemePreference 不依赖它;应用动作移入 initializeNormalRuntime 的
+        // 后台协程,并与首页视觉默认值迁移串行,保证内置 profile 先落地。
+        applyThemePreference()
+        
+        super.onCreate()
+        // 避免冷启动在主线程同步执行 ConnectivityManager Binder IPC 与 data_saver SP 加载。
+        com.android.purebilibili.core.store.DataSaverState.get(this)
+        initializeNormalRuntime()
+    }
+
+    /** Called only by the private recovery Activity after an explicit user retry. */
+    internal fun retryStartupFromRecovery() {
+        if (!StartupRecovery.isRecoveryMode) return
+        StartupRecovery.prepareRetry(this)
+        Logger.init(this)
+        // 恢复模式在 onCreate 中提前返回，跳过了这些进程级收集器；重试路径必须补齐，
+        // 否则 ContentFilterRules.current 永远为 null，首页过滤投影不会发出任何状态（骨架屏不消失）。
+        initializeProcessObservers()
+        installStrictModeForDebugBuilds()
+        applyThemePreference()
+        com.android.purebilibili.core.store.DataSaverState.get(this)
+        initializeNormalRuntime()
+    }
+
+    /**
+     * 进程级观察器：内容过滤规则、触摸反馈、评论发布后校验、异常退出快照。
+     * 正常启动与恢复模式重试共用，避免两条路径初始化不一致。
+     */
+    private fun initializeProcessObservers() {
         com.android.purebilibili.core.store.ContentFilterRules.prepareProcessCollector()
         AppScope.ioScope.launch {
             com.android.purebilibili.core.store.ContentFilterRules.collectLocalCommentRules(this@PureApplication)
@@ -451,32 +489,6 @@ class PureApplication :
             com.android.purebilibili.core.performance.Android17Diagnostics
                 .persistLatestAbnormalExitSnapshot(this@PureApplication)
         }
-
-        // StrictMode 必须装在任何业务代码之前，否则紧接着的 applyThemePreference()
-        // 里那次同步偏好读取就漏检了——而那恰恰是最该被看见的一处。
-        installStrictModeForDebugBuilds()
-
-        //  [关键] 必须在 super.onCreate() 之前设置！
-        // 这样系统在初始化时就能读取到正确的夜间模式配置
-        // 新用户内置默认值不再阻塞主线程:profile 不含 theme_mode/语言键,
-        // applyThemePreference 不依赖它;应用动作移入 initializeNormalRuntime 的
-        // 后台协程,并与首页视觉默认值迁移串行,保证内置 profile 先落地。
-        applyThemePreference()
-        
-        super.onCreate()
-        // 避免冷启动在主线程同步执行 ConnectivityManager Binder IPC 与 data_saver SP 加载。
-        com.android.purebilibili.core.store.DataSaverState.get(this)
-        initializeNormalRuntime()
-    }
-
-    /** Called only by the private recovery Activity after an explicit user retry. */
-    internal fun retryStartupFromRecovery() {
-        if (!StartupRecovery.isRecoveryMode) return
-        StartupRecovery.prepareRetry(this)
-        Logger.init(this)
-        installStrictModeForDebugBuilds()
-        applyThemePreference()
-        initializeNormalRuntime()
     }
 
     private fun initializeNormalRuntime() {

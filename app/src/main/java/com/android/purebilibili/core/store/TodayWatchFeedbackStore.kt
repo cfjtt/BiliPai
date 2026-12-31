@@ -120,53 +120,68 @@ object TodayWatchFeedbackStore {
         encodeDefaults = true
     }
 
+    // 进程内内存缓存：避免主线程（片尾推荐、首页过滤、弹窗）反复同步读 SP 并解码 JSON。
+    // 所有写入都经由本对象的 saveSnapshot/clear 完成，写后同步更新缓存即可保证一致。
+    private var cachedContext: Context? = null
+    private var cachedSnapshot: TodayWatchFeedbackSnapshot? = null
+
     fun getSnapshot(context: Context): TodayWatchFeedbackSnapshot {
+        val appContext = context.applicationContext ?: context
         return synchronized(lock) {
+            if (cachedContext === appContext) {
+                cachedSnapshot?.let { return@synchronized it }
+            }
             val raw = context
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_PAYLOAD, null)
                 .orEmpty()
-            if (raw.isBlank()) return@synchronized TodayWatchFeedbackSnapshot()
-
-            runCatching {
-                json.decodeFromString<TodayWatchFeedbackPayload>(raw)
-            }.map { payload ->
-                TodayWatchFeedbackSnapshot(
-                    dislikedBvids = payload.dislikedBvids
-                        .filter { it.isNotBlank() }
-                        .takeLast(MAX_DISLIKED_BVIDS)
-                        .toSet(),
-                    dislikedCreatorMids = payload.dislikedCreatorMids
-                        .filter { it > 0L }
-                        .takeLast(MAX_DISLIKED_CREATORS)
-                        .toSet(),
-                    dislikedKeywords = payload.dislikedKeywords
-                        .map { it.trim().lowercase() }
-                        .filter { it.isNotBlank() }
-                        .takeLast(MAX_DISLIKED_KEYWORDS)
-                        .toSet(),
-                    recentDislikedVideos = payload.recentDislikedVideos
-                        .mapNotNull { item ->
-                            val bvid = item.bvid.trim()
-                            if (bvid.isBlank()) {
-                                null
-                            } else {
-                                TodayWatchDislikedVideoSnapshot(
-                                    bvid = bvid,
-                                    title = item.title.trim(),
-                                    creatorName = item.creatorName.trim(),
-                                    creatorMid = item.creatorMid,
-                                    dislikedAtMillis = item.dislikedAtMillis
-                                )
+            val snapshot = if (raw.isBlank()) {
+                TodayWatchFeedbackSnapshot()
+            } else {
+                runCatching {
+                    json.decodeFromString<TodayWatchFeedbackPayload>(raw)
+                }.map { payload ->
+                    TodayWatchFeedbackSnapshot(
+                        dislikedBvids = payload.dislikedBvids
+                            .filter { it.isNotBlank() }
+                            .takeLast(MAX_DISLIKED_BVIDS)
+                            .toSet(),
+                        dislikedCreatorMids = payload.dislikedCreatorMids
+                            .filter { it > 0L }
+                            .takeLast(MAX_DISLIKED_CREATORS)
+                            .toSet(),
+                        dislikedKeywords = payload.dislikedKeywords
+                            .map { it.trim().lowercase() }
+                            .filter { it.isNotBlank() }
+                            .takeLast(MAX_DISLIKED_KEYWORDS)
+                            .toSet(),
+                        recentDislikedVideos = payload.recentDislikedVideos
+                            .mapNotNull { item ->
+                                val bvid = item.bvid.trim()
+                                if (bvid.isBlank()) {
+                                    null
+                                } else {
+                                    TodayWatchDislikedVideoSnapshot(
+                                        bvid = bvid,
+                                        title = item.title.trim(),
+                                        creatorName = item.creatorName.trim(),
+                                        creatorMid = item.creatorMid,
+                                        dislikedAtMillis = item.dislikedAtMillis
+                                    )
+                                }
                             }
-                        }
-                        .takeLast(MAX_RECENT_DISLIKED_VIDEOS)
-                )
-            }.getOrDefault(TodayWatchFeedbackSnapshot())
+                            .takeLast(MAX_RECENT_DISLIKED_VIDEOS)
+                    )
+                }.getOrDefault(TodayWatchFeedbackSnapshot())
+            }
+            cachedContext = appContext
+            cachedSnapshot = snapshot
+            snapshot
         }
     }
 
     fun saveSnapshot(context: Context, snapshot: TodayWatchFeedbackSnapshot) {
+        val appContext = context.applicationContext ?: context
         synchronized(lock) {
             val payload = TodayWatchFeedbackPayload(
                 dislikedBvids = snapshot.dislikedBvids
@@ -198,16 +213,40 @@ object TodayWatchFeedbackStore {
                 .edit()
                 .putString(KEY_PAYLOAD, raw)
                 .apply()
+            cachedContext = appContext
+            cachedSnapshot = TodayWatchFeedbackSnapshot(
+                dislikedBvids = payload.dislikedBvids.toSet(),
+                dislikedCreatorMids = payload.dislikedCreatorMids.toSet(),
+                dislikedKeywords = payload.dislikedKeywords.toSet(),
+                recentDislikedVideos = payload.recentDislikedVideos.map { item ->
+                    TodayWatchDislikedVideoSnapshot(
+                        bvid = item.bvid,
+                        title = item.title,
+                        creatorName = item.creatorName,
+                        creatorMid = item.creatorMid,
+                        dislikedAtMillis = item.dislikedAtMillis
+                    )
+                }
+            )
         }
     }
 
     fun clear(context: Context): Boolean {
+        val appContext = context.applicationContext ?: context
         return synchronized(lock) {
-            context
+            val cleared = context
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .remove(KEY_PAYLOAD)
                 .commit()
+            if (cleared) {
+                cachedContext = appContext
+                cachedSnapshot = TodayWatchFeedbackSnapshot()
+            } else {
+                cachedContext = null
+                cachedSnapshot = null
+            }
+            cleared
         }
     }
 }
