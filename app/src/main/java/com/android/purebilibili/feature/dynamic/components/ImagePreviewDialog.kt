@@ -1419,7 +1419,7 @@ private fun ImagePreviewOverlayContent(
                     // scrollable node when a drag starts; its hit path must survive until release.
                     userScrollEnabled = !isDismissing && !isPreparingDismiss &&
                         activeZoomScale <= 1.01f,
-                    key = { images.getOrElse(it) { "" } }
+                    key = { page -> resolveImagePreviewPagerKey(page, images) }
                 ) { page ->
                     // 所有图片默认平面横滑，可由同一个设置启用轻量 3D。
                     Box(
@@ -3671,3 +3671,7 @@ internal fun LivePhotoIcon(
         }
     }
 }
+
+/** 保持页码唯一，避免多图预览（如个人主页轮播头图）含重复 URL 时 HorizontalPager 因 key 冲突崩溃。 */
+internal fun resolveImagePreviewPagerKey(page: Int, images: List<String>): String =
+    "$page:${images.getOrElse(page) { "" }}"
