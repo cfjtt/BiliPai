@@ -1474,6 +1474,7 @@ internal fun HomeScreen(
     val hasRefreshDivider = chromeBackdropAndRefresh.hasRefreshDivider
     var refreshLocatorDismissed by chromeBackdropAndRefresh.refreshLocatorDismissedState
     val refreshLocatorVisible = chromeBackdropAndRefresh.refreshLocatorVisible
+    val refreshPillBackdropSource = chromeBackdropAndRefresh.refreshPillBackdropSource
     val refreshLocator = remember(refreshNewItemsKey) { HomeRefreshLocator() }
     PublishHomeDockFeed(
         dock = dockFeed,
@@ -4233,6 +4234,7 @@ private class HomeChromeBackdropAndRefreshState(
     val refreshLocatorDismissedState: MutableState<Boolean>,
     val refreshLocatorVisible: Boolean,
     val locatorNeedsBackdrop: Boolean,
+    val refreshPillBackdropSource: com.android.purebilibili.core.ui.blur.ChromeBackdropSource?,
     val videoPreviewPeekSession: VideoPreviewPeekSession,
 )
 
@@ -4294,13 +4296,27 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         isTopLevelActive && pageOnScreen && homeFeedUnobscured &&
         refreshUndoVisible && !refreshUndoDismissedState.value
     val pinchHudNeedsBackdrop = refreshOverlayGlassEnabled() && isPinchPillVisible
-    val mountHomeChromeBackdrop = shouldCaptureHomeChromeBackdrop ||
+    val hasRefreshDivider = shouldShowRecommendOldContentDivider(
+        currentCategory = HomeCategory.RECOMMEND,
+        refreshNewItemsKey = refreshNewItemsKey,
+        revealedRefreshKey = recommendOldContentRevealKey,
+        anchorBvid = recommendOldContentAnchorBvid,
+        oldContentStartIndex = recommendOldContentStartIndex,
+        refreshTipVisible = homeSettings.homeRefreshTipVisible,
+    )
+    val refreshLocatorDismissedState = rememberSaveable(refreshNewItemsKey) { mutableStateOf(false) }
+    val refreshLocatorVisible = homeSettings.refreshLocatorButtonVisible &&
+        hasRefreshDivider && !refreshLocatorDismissedState.value
+    val locatorNeedsBackdrop = currentCategory == HomeCategory.RECOMMEND &&
+        refreshLocatorVisible && isTopLevelActive && pageOnScreen && homeFeedUnobscured &&
+        refreshOverlayGlassEnabled() && !com.android.purebilibili.core.ui.performance.isLowBlurBudgetForced()
+    val mountHomeChromeBackdrop = locatorNeedsBackdrop || shouldCaptureHomeChromeBackdrop ||
         sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop || refreshUndoNeedsBackdrop
     val homeChromeRecordingAllowed = LocalChromeBackdropRecordingAllowed.current
     val progressiveHeader = progressiveTopBlurEnabled && !isHeaderBlurEnabled
     val recordHeader = headerNeedsBackdrop && com.android.purebilibili.core.ui.blur.chromeBackdropAllowed(progressiveHeader)
     val recordOverlays = homeChromeRecordingAllowed && (
-        (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop ||
+        (drawerMounted && isLiquidGlassEnabled) || previewNeedsBackdrop || locatorNeedsBackdrop ||
             sleepReminderNeedsBackdrop || pinchHudNeedsBackdrop || refreshUndoNeedsBackdrop
         )
     val keepRecordingBackdropForDock = shouldKeepHomeBackdropRecordingForDock(
@@ -4378,6 +4394,13 @@ private fun rememberHomeChromeBackdropAndRefreshState(
             previewNeedsBackdrop || keepRecordingHazeForDock
         )
     val readyHomeHaze = hazeState?.takeIf { recordHomeHaze && recoverableBlurEnabled(it) }
+    // 仅内层 LastPositionPill 需要单独的 refreshPillBackdropSource，避免嵌套二次全屏录制。
+    val refreshPillCaptureNeeded = currentCategory == HomeCategory.RECOMMEND && refreshLocatorVisible
+    val refreshPillBackdropSource = if (refreshPillCaptureNeeded && refreshOverlayGlassEnabled()) {
+        rememberChromeBackdropSource(
+            recordingEnabled = homeChromeRecordingAllowed && pageOnScreen && homeFeedUnobscured,
+        )
+    } else null
     val videoPreviewPeekSession = remember { VideoPreviewPeekSession() }
     LaunchedEffect(targetVideoItem) {
         if (targetVideoItem == null) {
@@ -4403,6 +4426,7 @@ private fun rememberHomeChromeBackdropAndRefreshState(
         refreshLocatorDismissedState = refreshLocatorDismissedState,
         refreshLocatorVisible = refreshLocatorVisible,
         locatorNeedsBackdrop = locatorNeedsBackdrop,
+        refreshPillBackdropSource = refreshPillBackdropSource,
         videoPreviewPeekSession = videoPreviewPeekSession,
     )
 }

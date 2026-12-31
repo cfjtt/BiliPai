@@ -1,6 +1,15 @@
 package com.android.purebilibili.feature.video.ui.overlay
 
 import androidx.lifecycle.Lifecycle
+import com.android.purebilibili.core.store.DanmakuSettings
+import com.android.purebilibili.danmaku.engine.DanmakuRenderConfig
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuPinnedDurationMillis
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuScrollDurationMillis
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuStrokeWidthPx
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuTextSizePx
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuTypeface
+import com.android.purebilibili.feature.video.danmaku.resolveDanmakuVisibleLineCount
+import com.android.purebilibili.feature.video.ui.section.shouldRunDanmakuRenderWork
 
 internal fun shouldKeepLiveDanmakuActiveInMultiWindow(
     pageActive: Boolean,

@@ -98,7 +98,7 @@ internal fun LiveLandscapeInteractionWindow(
                     source = source?.takeIf { it.isAvailable },
                     // 布局锚点放在右上安全边距；形变仍捕获真实按钮来源。
                     anchorBounds = with(density) {
-                        val right = configuration.screenWidthDp.dp.toPx() - 16.dp.toPx()
+                        val right = windowWidthDp.dp.toPx() - 16.dp.toPx()
                         val top = 56.dp.toPx()
                         Rect(right, top, right, top)
                     },
@@ -106,7 +106,7 @@ internal fun LiveLandscapeInteractionWindow(
                     dragOffsetPx = { with(density) { androidx.compose.ui.geometry.Offset(glassDragX.dp.toPx(), glassDragY.dp.toPx()) } },
                     minWidth = panelWidth,
                     maxWidth = panelWidth,
-                    maxHeight = (configuration.screenHeightDp * 0.85f).dp,
+                    maxHeight = (windowHeightDp * 0.85f).dp,
                     interactiveContent = true,
                     useAvailableHeight = true,
                     modifier = Modifier.graphicsLayer { alpha = effectiveAlpha },
@@ -133,7 +133,7 @@ internal fun LiveLandscapeInteractionWindow(
                                     glassDragX = (glassDragX + with(density) { amount.x.toDp().value })
                                         .coerceIn(-windowWidthDp * 0.55f, 0f)
                                     glassDragY = (glassDragY + with(density) { amount.y.toDp().value })
-                                        .coerceIn(-configuration.screenHeightDp * 0.5f, configuration.screenHeightDp * 0.5f)
+                                        .coerceIn(-windowHeightDp * 0.5f, windowHeightDp * 0.5f)
                                 },
                                 headerAction = headerAction,
                                 content = content,

@@ -3,6 +3,8 @@ package com.android.purebilibili.feature.video.ui.overlay
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import com.android.purebilibili.danmaku.engine.DanmakuClickCapture
@@ -94,6 +96,7 @@ fun LiveDanmakuOverlay(
     val latestUserClick by rememberUpdatedState(onUserClick)
     val latestReport by rememberUpdatedState(onReport)
     var inViewport by remember { mutableStateOf(false) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     val renderingActive = active && inViewport
     val adaptiveLightBackground = com.android.purebilibili.feature.video.danmaku.rememberDanmakuAdaptiveLightBackground(
         enabled = renderingActive &&
@@ -183,6 +186,7 @@ fun LiveDanmakuOverlay(
         modifier = modifier
             .fillMaxWidth()
             .fillMaxHeight(safeDisplayArea)
+            .onSizeChanged { viewportSize = it }
             .onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInWindow()
                 inViewport = coordinates.isAttached && bounds.width > 0f && bounds.height > 0f &&
@@ -194,6 +198,8 @@ fun LiveDanmakuOverlay(
                 view.engine.setTargetFrameRateHz(targetFrameRateHz)
                 lastTargetFrameRateRef[0] = targetFrameRateHz
             }
+            val viewportWidthPx = viewportSize.width.takeIf { it > 0 } ?: view.width
+            val viewportHeightPx = viewportSize.height.takeIf { it > 0 } ?: view.height
             val configKey = LiveDanmakuConfigKey(
                 opacity = danmakuSettings.opacity,
                 fontScale = danmakuSettings.fontScale,
@@ -211,8 +217,8 @@ fun LiveDanmakuOverlay(
                 safeDisplayArea = safeDisplayArea,
                 isFullscreen = isFullscreen,
                 density = density,
-                viewportWidthPx = view.width,
-                viewportHeightPx = view.height,
+                viewportWidthPx = viewportWidthPx,
+                viewportHeightPx = viewportHeightPx,
             )
             if (lastAppliedConfigKey != configKey) {
                 lastAppliedConfigKey = configKey

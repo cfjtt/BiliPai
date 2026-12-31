@@ -4610,6 +4610,8 @@ private fun VideoPlayerDanmakuOverlay(
             danmakuFontScale = danmakuSettings.fontScale,
             danmakuLineHeight = danmakuSettings.lineHeight,
             danmakuFontWeight = danmakuSettings.fontWeight,
+            danmakuTextColor = danmakuSettings.textColor,
+            danmakuDisplayArea = danmakuSettings.displayArea,
             useFullscreenDanmakuBaseline = useFullscreenDanmakuBaseline,
             advancedDanmakuList = advancedDanmakuList,
             basDanmakuList = basDanmakuList,

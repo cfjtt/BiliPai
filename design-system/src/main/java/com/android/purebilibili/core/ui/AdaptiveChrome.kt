@@ -419,6 +419,7 @@ fun AdaptiveScaffold(
                     else Modifier
                 ),
         ) { content(padding) }
+        }
     }
     when (scaffoldRenderer) {
         AdaptiveScaffoldRenderer.MIUIX_SCAFFOLD_WITH_POPUP_HOST -> {

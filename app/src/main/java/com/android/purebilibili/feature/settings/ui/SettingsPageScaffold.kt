@@ -4,6 +4,7 @@ import com.android.purebilibili.app.StatusBarScrollableContent
 import com.android.purebilibili.core.ui.AppContentColors
 
 import com.android.purebilibili.core.ui.globalWallpaperAwareBackground
+import com.android.purebilibili.core.ui.LocalBottomBarVisible
 import com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible
 import com.android.purebilibili.core.ui.components.LocalMiuixPreferenceWallpaperGroups
 import com.android.purebilibili.feature.home.LocalRootOwnsMovingWallpaper

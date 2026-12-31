@@ -121,6 +121,13 @@ import com.android.purebilibili.core.util.rememberHapticFeedback
 import com.android.purebilibili.R
 import androidx.compose.ui.res.stringResource
 
+private val LivePlayerTopScrimBrush = Brush.verticalGradient(
+    listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)
+)
+private val LivePlayerBottomScrimBrush = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+)
+
 @Composable
 private fun LivePlayerIconButton(
     icon: ImageVector?,
